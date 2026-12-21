@@ -2,7 +2,7 @@ const $ = id => document.getElementById(id)
 const api = window.go.app.App
 const LABEL = { running: 'rodando', done: 'terminou', interrupted: 'interrompido', stopped: 'parado', waiting: 'precisa de você' }
 
-let sid = '', agent = '', offset = 0, state = { agents: [], pending: [] }
+let sid = '', agent = '', offset = 0, loaded = false, state = { agents: [], pending: [] }
 let view = 0        // bumped on every thread switch, so late replies are dropped
 let echoes = []     // messages shown before they reach the transcript
 let requestId = ''
@@ -65,7 +65,7 @@ function appendTool(text) {
 }
 
 function open(id) {
-  agent = id; doc = ''; offset = 0; view++; lastTool = ''
+  agent = id; doc = ''; offset = 0; loaded = false; view++; lastTool = ''
   $('log').replaceChildren()
   render()
   renderDocs()
@@ -356,11 +356,12 @@ let refreshing = false
 async function refresh() {
   if (!sid || refreshing) return
   refreshing = true
-  const v = view, first = offset === 0
+  // Not offset === 0: a new conversation has no transcript for a few seconds, and every poll would show the echoes again.
+  const v = view, first = !loaded
   try {
     const [s, t] = await Promise.all([api.State(sid), api.Thread(sid, agent, offset)])
     if (v === view) {
-      state = s; offset = t.offset
+      state = s; offset = t.offset; loaded = true
       append(t.entries.filter(e => {
         const i = agent || e.role !== 'user' ? -1 : echoes.findIndex(m => m.text === e.text && Date.parse(e.time) >= m.at)
         if (i >= 0) echoes.splice(i, 1)
