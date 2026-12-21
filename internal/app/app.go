@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,14 +18,16 @@ import (
 )
 
 type App struct {
-	ctx     context.Context
-	mu      sync.Mutex
-	version string
-	project string
-	procs   map[string]*proc    // PM processes started by this app, by session id
-	outside map[string]external // sessions open in a terminal or IDE, by session id
-	errs    map[string]string
-	usage   Usage
+	ctx      context.Context
+	mu       sync.Mutex
+	version  string
+	latest   release // on GitHub
+	updating sync.Mutex
+	project  string
+	procs    map[string]*proc    // PM processes started by this app, by session id
+	outside  map[string]external // sessions open in a terminal or IDE, by session id
+	errs     map[string]string
+	usage    Usage
 
 	focused    bool
 	tallies    claude.Tallies
@@ -103,6 +106,14 @@ func (a *App) startup(ctx context.Context) {
 		for ctx.Err() == nil {
 			a.refreshUsage()
 			time.Sleep(time.Minute)
+		}
+	}()
+	go func() {
+		for ctx.Err() == nil {
+			if err := a.checkUpdate(latestReleaseURL); err != nil {
+				log.Print("update: ", err)
+			}
+			time.Sleep(6 * time.Hour)
 		}
 	}()
 }

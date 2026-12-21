@@ -88,6 +88,7 @@ nav small { display: block; padding-left: 16px; font-size: 12px; color: var(--mu
 #share summary { cursor: default; }
 #share dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin: 5px 0 0; max-height: 110px; overflow-y: auto; }
 #share dd { margin: 0; color: var(--text); font-variant-numeric: tabular-nums; }
+#update { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 5px; font-size: 12px; }
 #muted { margin-top: 8px; color: var(--warn); }
 #big, #limited, #invite { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 7px 8px 7px 13px; border: 1px solid var(--line); border-radius: 8px; background: var(--side); font-size: 13px; }
 #big span, #limited span, #invite span { flex: 1; }
@@ -127,9 +128,22 @@ header button { padding: 3px 9px; white-space: nowrap; }
 #empty { position: absolute; top: 40%; left: calc(50% + 136px); translate: -50%; color: var(--muted); max-width: 40ch; text-align: center; }
 .meta { font-size: 12px; color: var(--muted); margin-bottom: 3px; }
 .meta b { color: var(--text); }
-.user { background: var(--mine); padding: 9px 13px; border-radius: 8px; }
+.user { background: var(--mine); padding: 9px 13px; border-radius: 12px 12px 3px 12px; }
+#log > .user { width: fit-content; max-width: min(85%, 660px); margin-inline: auto max(0px, (100% - 780px) / 2); }
+/* An answer is a card. Text followed by actions is only a step on the way: lighter, tied to its actions by a line. */
+.assistant { padding: 12px 16px 14px; border: 1px solid var(--line); border-radius: 10px; }
+.assistant:has(+ .tools) { padding: 0 0 4px 14px; border-width: 0 0 0 2px; border-radius: 0; font-size: 13px; }
+#log > .assistant:has(+ .tools) { margin-bottom: 0; }
+.assistant:has(+ .tools) .meta > * { display: none; }
+.assistant:has(+ .tools) .meta { margin: 0; font-size: 11px; }
+.assistant + .tools { padding-left: 14px; border-left: 2px solid var(--line); }
+.assistant .section { margin-top: 16px; padding-top: 13px; border-top: 1px solid var(--line); }
+.assistant .lead { margin-top: 15px; }
+.assistant .section:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.assistant li + li { margin-top: 5px; }
 .user .body { white-space: pre-wrap; }
-.note { color: var(--muted); font-size: 13px; text-align: center; }
+.note { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 12px; }
+.note::before, .note::after { content: ""; flex: 1; min-width: 20px; border-top: 1px solid var(--line); }
 .tools { color: var(--muted); font: 12px/1.5 ui-monospace, monospace; }
 .tools summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 0; }
 .tools[open] summary span { display: none; }

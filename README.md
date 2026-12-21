@@ -62,13 +62,20 @@ Cole, arraste ou escolha arquivos de até 20 MB. O PM repassa o caminho ao agent
 
 ## Instalar
 
-Ainda não há versão pronta para baixar: é preciso compilar.
+Você precisa de um Mac com macOS 12 ou mais novo e do [Claude Code](https://code.claude.com) instalado e logado.
 
-**Você precisa de**
+1. Baixe o DMG da [última versão](https://github.com/stolato/maestro-ai/releases/latest). Serve para Macs Intel e Apple Silicon.
+2. Arraste o Maestro para a pasta Aplicativos e abra de lá.
+3. O macOS vai bloquear na primeira vez, porque o app não tem assinatura paga da Apple. Vá em **Ajustes do Sistema → Privacidade e Segurança** e clique em **Abrir Mesmo Assim**.
+4. Escolha a pasta do projeto no canto superior esquerdo.
 
-- macOS
-- [Claude Code](https://code.claude.com) instalado e logado
-- Go 1.26 ou mais novo
+**Atualizações:** o app consulta o GitHub ao abrir e a cada 6 horas. Quando sai uma versão nova, aparece o botão **Atualizar**. Ele troca o app e reabre, sem interromper quem está trabalhando.
+
+**Notificações:** o macOS só as libera para apps assinados com um certificado. A versão do DMG não tem, então para recebê-las é preciso compilar em um Mac com certificado "Apple Development".
+
+### Compilar
+
+Com Go 1.26 ou mais novo:
 
 ```sh
 go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
@@ -78,9 +85,7 @@ cd maestro-ai
 open build/bin/Maestro.app
 ```
 
-Na primeira vez, escolha a pasta do projeto no canto superior esquerdo.
-
-**Notificações:** o macOS só as libera para apps assinados. O `build.sh` usa o seu certificado "Apple Development", se houver. Sem ele, o resto do app funciona normalmente.
+O `build.sh` assina com o seu certificado, se houver. As atualizações pelo app mantêm essa assinatura.
 
 ## Atalhos
 
@@ -114,10 +119,21 @@ CLAUDE_AGENTS_DIR=/tmp/maestro-dev wails dev
 | `internal/app` | A janela, os processos do PM, permissões, anexos, mudanças e ajustes |
 | `internal/claude` | Leitura das conversas do Claude Code e cálculo do gasto |
 | `frontend/dist` | Interface em HTML, CSS e JavaScript puros, sem npm |
-| `build` | Ícone e configuração do pacote para macOS |
+| `build` | Ícone, configuração do pacote e do DMG para macOS |
 | `docs` | Imagens deste README |
 
 A versão fica em `info.productVersion`, no `wails.json`.
+
+### Publicar uma versão
+
+Mude `info.productVersion` no `wails.json`, faça o commit e envie a tag com o mesmo número:
+
+```sh
+git tag v0.3.0
+git push origin main v0.3.0
+```
+
+O GitHub Actions roda os testes, gera o DMG e publica em Releases.
 
 ## Licença
 

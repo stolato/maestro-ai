@@ -33,16 +33,26 @@ function append(entries) {
   for (const e of entries) {
     lastTool = e.role === 'tool' ? e.text : ''
     if (e.role === 'tool') appendTool(e.text)
-    else if (e.role === 'note') log.append(el('p', { className: 'note', textContent: e.text }))
+    else if (e.role === 'note') log.append(el('p', { className: 'note', textContent: e.text.replace(/^Agent "(.*)" finished$/s, 'Agente terminou: $1') }))
     else if (e.text.startsWith('[Request interrupted by user')) log.append(el('p', { className: 'note', textContent: 'Você interrompeu' }))
     else {
       const who = e.role === 'user' ? (agent ? boss() : 'Você') : agent ? current().type : boss()
       const time = new Date(e.time || e.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-      log.append(el('div', { className: e.role }, el('div', { className: 'meta' }, el('b', { textContent: who }), ' · ' + time),
-        e.html ? el('div', { className: 'body md' }, richText(e.html, '')) : messageBody(e.text)))
+      log.append(el('div', { className: e.role }, el('div', { className: 'meta' }, el('b', { textContent: who }), el('span', { textContent: ' · ' }), time),
+        e.html ? el('div', { className: 'body md' }, sections(richText(e.html, ''))) : messageBody(e.text)))
     }
   }
   if (atEnd) scrollToEnd()
+}
+
+// Subjects of an answer are often marked only by bold text: give them the look of a title.
+function sections(html) {
+  for (const x of html.children) {
+    const bold = x.tagName === 'P' && x.firstChild?.nodeName === 'STRONG' && x.firstChild
+    if (/^H[1-4]$/.test(x.tagName) || (bold && bold.textContent === x.textContent.trim())) x.classList.add('section')
+    else if (bold) x.classList.add('lead')
+  }
+  return html
 }
 
 // Consecutive tool calls share one collapsed line, so the answers stay readable.
@@ -641,7 +651,32 @@ function resetText(ms) {
   return `reseta ${d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })} ${time}`
 }
 
+// --- New version of the app
+let updating = false
+async function refreshUpdate() {
+  const v = await api.NewVersion()
+  $('update').hidden = !v
+  $('update').firstElementChild.textContent = updating ? `Baixando a versão ${v}…` : `Versão ${v} disponível`
+  $('updateyes').disabled = updating
+}
+$('updateyes').onclick = async () => {
+  updating = true; sendError = ''
+  refreshUpdate()
+  // The app closes and opens again: what was not sent yet must survive.
+  const keep = () => localStorage.setItem('draft', JSON.stringify({ text: $('text').value, attached }))
+  const timer = setInterval(keep, 200)
+  keep()
+  try { await api.Update() } catch (e) {
+    clearInterval(timer); localStorage.removeItem('draft'); updating = false
+    fail(e); refreshUpdate()
+  }
+}
+const draft = JSON.parse(localStorage.getItem('draft') || 'null')
+localStorage.removeItem('draft')
+if (draft) { $('text').value = draft.text; attached = draft.attached; renderAttached() }
+
 async function refreshUsage() {
+  refreshUpdate().catch(() => {})
   const u = await api.Usage()
   $('muted').hidden = await api.CanNotify()
   if (!u.session) return

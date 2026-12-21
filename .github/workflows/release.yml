@@ -1,0 +1,37 @@
+name: Release
+# Every push to main is tested and packed; a tag like v1.2.3 is also published.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Test
+        run: go vet ./... && go test -race ./...
+      - name: Build
+        run: |
+          version=$(plutil -extract info.productVersion raw wails.json)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match version $version in wails.json"; exit 1
+          fi
+          go install "github.com/wailsapp/wails/v2/cmd/wails@$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)"
+          ./build.sh -platform darwin/universal
+          codesign --verify --deep --strict build/bin/Maestro.app
+          lipo build/bin/Maestro.app/Contents/MacOS/Maestro -verify_arch arm64 x86_64
+          build/darwin/dmg.sh "Maestro-$version.dmg"
+      - name: Publish
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" Maestro-*.dmg --repo "$GITHUB_REPOSITORY" --verify-tag --title "Maestro ${GITHUB_REF_NAME#v}" --generate-notes
