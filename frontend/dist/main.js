@@ -66,6 +66,7 @@ function appendTool(text) {
 
 function open(id) {
   agent = id; doc = ''; offset = 0; loaded = false; view++; lastTool = ''
+  closeFind()
   $('log').replaceChildren()
   render()
   renderDocs()
@@ -564,6 +565,11 @@ $('log').onscroll = () => {
 new ResizeObserver(() => { if ($('bottom').hidden) scrollToEnd() }).observe($('log'))
 document.onkeydown = e => {
   if ($('settingsbox').open) return
+  if (e.key === 'Escape' && !$('find').hidden) return closeFind()
+  // No Close item in the Window menu: ⌘W does what the red button does.
+  if (e.metaKey && e.key === 'w') { e.preventDefault(); return window.runtime.Hide() }
+  if (e.metaKey && e.key === 'f' && sid) { e.preventDefault(); return openFind() }
+  if (e.metaKey && e.key === ',') { e.preventDefault(); return openSettings().catch(fail) }
   if (e.key === 'Escape' && (agent || doc)) open('')
   if (!e.metaKey || !sid) return
   if (e.key === 'n') { e.preventDefault(); newSession() }
@@ -571,6 +577,65 @@ document.onkeydown = e => {
   if (t) { e.preventDefault(); open(t.id) }
 }
 $('text').oninput = render
+
+// --- ⌘F: the web view has no find of its own
+let hits = [], hit = -1
+function openFind() {
+  $('find').hidden = false
+  $('findtext').select()
+  if ($('findtext').value) search()
+}
+function closeFind() {
+  if ($('find').hidden) return
+  $('find').hidden = true
+  clearMarks()
+}
+function clearMarks() {
+  for (const m of document.querySelectorAll('mark.hit')) {
+    const parent = m.parentNode
+    m.replaceWith(m.textContent)
+    parent.normalize()
+  }
+  hits = []; hit = -1
+  $('findcount').textContent = ''
+}
+function search() {
+  clearMarks()
+  const q = $('findtext').value.trim().toLowerCase()
+  if (!q) return
+  const walk = document.createTreeWalker(doc ? $('doc') : $('log'), NodeFilter.SHOW_TEXT), nodes = []
+  while (walk.nextNode()) nodes.push(walk.currentNode)
+  for (let node of nodes) {
+    const text = node.data.toLowerCase()
+    for (let i = text.indexOf(q), from = 0; i >= 0; i = text.indexOf(q, from)) {
+      const match = node.splitText(i - from)
+      node = match.splitText(q.length)
+      const m = el('mark', { className: 'hit' })
+      match.replaceWith(m); m.append(match); hits.push(m)
+      from = i + q.length
+    }
+  }
+  goTo(hits.length - 1) // the latest first, as the conversation is read from the end
+}
+function goTo(i) {
+  hits[hit]?.classList.remove('now')
+  hit = hits.length ? (i + hits.length) % hits.length : -1
+  const m = hits[hit]
+  if (m) {
+    m.classList.add('now')
+    for (let d = m.closest('details'); d; d = d.parentElement.closest('details')) d.open = true
+    m.scrollIntoView({ block: 'center' })
+  }
+  $('findcount').textContent = hits.length ? `${hit + 1} de ${hits.length}` : 'nada'
+}
+$('findtext').oninput = search
+$('findtext').onkeydown = e => {
+  if (e.key === 'Enter') { e.preventDefault(); goTo(hit + (e.shiftKey ? -1 : 1)) }
+  if (e.key === 'Escape') { e.stopPropagation(); closeFind() }
+}
+$('findprev').onclick = () => goTo(hit - 1)
+$('findnext').onclick = () => goTo(hit + 1)
+$('findclose').onclick = closeFind
 
 // Agents do not see the user's conversation, only what the PM writes to them: files travel as paths they can open.
 const ATTACHED = '[Anexos: abra com a ferramenta Read e repasse o caminho ao agente que precisar ver]'
@@ -746,6 +811,17 @@ setInterval(markSeen, 5000)
 $('inviteyes').onclick = $('propose').onclick = proposeTeam
 $('inviteno').onclick = () => { localStorage.setItem(inviteKey(), '1'); render() }
 $('settings').onclick = () => openSettings().catch(fail)
+
+// Look: kept in the page, it matters only to this window. Applied at load, before anything is drawn.
+function applyLooks() {
+  document.documentElement.style.colorScheme = localStorage.getItem('theme') || ''
+  document.documentElement.style.setProperty('--text-zoom', localStorage.getItem('textsize') || '1')
+}
+applyLooks()
+for (const id of ['theme', 'textsize']) {
+  $(id).value = localStorage.getItem(id) || ''
+  $(id).onchange = e => { e.target.value ? localStorage.setItem(id, e.target.value) : localStorage.removeItem(id); applyLooks() }
+}
 $('limitedauto').onclick = async () => {
   try { await api.SaveSettings({ ...await api.Settings(), autoResume: true }); autoResume = true; render() } catch (e) { fail(e) }
 }

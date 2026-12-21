@@ -102,7 +102,8 @@ nav small { display: block; padding-left: 16px; font-size: 12px; color: var(--mu
 #away ul { margin: 4px 0 0; padding-left: 20px; }
 .ask { margin-left: 8px; padding: 0 8px; font-size: 12px; color: var(--accent); border-color: var(--line); }
 #project { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-#settings { font-size: 12.5px; }
+#settings { display: grid; place-items: center; padding: 5px; color: var(--muted); }
+#settings:hover { color: var(--text); }
 dialog { width: min(480px, 90vw); border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); padding: 20px 22px; box-shadow: 0 16px 50px #0006; }
 #welcome { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 24px; background: var(--bg); overflow-y: auto; }
 #welcome[hidden] { display: none; }
@@ -117,12 +118,20 @@ dialog { width: min(480px, 90vw); border: 1px solid var(--line); border-radius: 
 #welcome li small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
 #welcome li button[hidden] { display: none; }
 #welcomeerror { color: var(--bad); white-space: pre-wrap; text-align: left; font-size: 12.5px; margin-top: 10px; }
+#find { position: absolute; top: 62px; right: 20px; z-index: 3; display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / .14); }
+#find[hidden] { display: none; }
+#find input { width: 220px; }
+#findcount { min-width: 4.5em; font-size: 12.5px; color: var(--muted); text-align: center; }
+mark.hit { background: light-dark(#fde68a, #5c4700); color: inherit; border-radius: 2px; }
+mark.hit.now { background: light-dark(#f5a623, #e0a030); color: light-dark(#1c1f24, #16181c); }
 dialog::backdrop { background: #0005; }
 dialog h2 { font-size: 17px; margin: 0; }
 dialog h3 { font-size: 13px; margin: 18px 0 6px; }
 dialog footer { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; }
 #version { color: var(--muted); user-select: text; -webkit-user-select: text; }
 .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+#looks label { display: grid; grid-template-columns: 1fr 170px; align-items: center; gap: 12px; padding: 4px 0; }
+#log, #doc { zoom: var(--text-zoom, 1); }
 #models label { display: grid; grid-template-columns: 1fr auto 170px; align-items: center; gap: 12px; padding: 4px 0; }
 #propose { margin-top: 10px; }
 #models small { color: var(--muted); }
@@ -133,7 +142,7 @@ dialog footer { display: flex; align-items: center; justify-content: space-betwe
 .bar-track i { display: block; height: 100%; background: var(--accent); }
 .high .bar-track i { background: var(--bad); }
 
-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 header { display: flex; align-items: center; gap: 12px; padding: 0 20px; height: 52px; flex: none; border-bottom: 1px solid var(--line); }
 h1 { font-size: 15px; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #status { color: var(--muted); font-size: 13px; flex: 1; white-space: nowrap; }

@@ -25,7 +25,7 @@ O app usa o Claude Code instalado no seu Mac, com o seu login e os agentes que v
 
 - Abrir a thread de um agente, ver o que ele está fazendo e voltar ao PM com `Esc`.
 - Parar um agente sem interromper os outros.
-- Fechar o app sem parar quem está trabalhando. Ao voltar, um resumo mostra o que terminou e o que foi commitado.
+- Fechar a janela sem parar quem está trabalhando: o app fica no Dock, como o Mail. Ao voltar, um resumo mostra o que terminou e o que foi commitado.
 - Receber notificação quando o PM responde ou precisa de você.
 - Ver no ícone do Dock quantos estão trabalhando, ou um **!** quando alguém espera você.
 
@@ -43,13 +43,14 @@ Veja as mudanças não commitadas por pasta e leia os documentos `.md` do projet
 
 ### Controlar modelo e gasto
 
-<img src="docs/ajustes.png" width="380" align="right" alt="Ajustes com o modelo e a parte do gasto do PM e de cada agente">
+<img src="docs/ajustes.png" width="380" align="right" alt="Ajustes com o modelo e a parte do gasto do PM e de cada agente, o tema e o tamanho do texto">
 
 - Escolher o modelo do PM e de cada agente.
 - Ver quanto cada um pesa no gasto da conversa. É uma estimativa pelos preços de tabela.
 - Acompanhar o limite da sessão e da semana, com a hora em que resetam.
 - Continuar sozinho quando o limite resetar, se você ligar a opção.
 - Manter o Mac acordado só enquanto há trabalho.
+- Escolher o tema (claro, escuro ou igual ao sistema) e o tamanho do texto da conversa.
 
 <br clear="both">
 
@@ -97,6 +98,10 @@ O `build.sh` assina com o seu certificado, se houver. As atualizações pelo app
 | `⌘1` | Ir para o PM |
 | `⌘2` a `⌘9` | Ir para um agente |
 | `⌘N` | Nova conversa |
+| `⌘F` | Buscar na conversa |
+| `⌘,` | Ajustes |
+| `⌘W` | Esconder a janela: os agentes continuam, e o ícone do Dock a traz de volta |
+| `⌘Q` | Fechar o app |
 | `Esc` | Voltar ao PM |
 | `Shift+Enter` | Quebrar linha na mensagem |
 

@@ -24,6 +24,8 @@ func Run(assets fs.FS, version string) error {
 		OnStartup:   a.startup,
 		OnShutdown:  a.shutdown,
 		Bind:        []any{a},
+		// The red button hides the app, as Mail does: agents, the Dock badge and staying awake go on; ⌘Q quits.
+		HideWindowOnClose: true,
 		// Without an Edit menu macOS sends no copy, paste or undo shortcuts to the window.
 		// No title bar: the window buttons sit on the sidebar, like in Mail or Notes. See the top of style.css.
 		Mac: &mac.Options{TitleBar: mac.TitleBarHiddenInset(), About: &mac.AboutInfo{

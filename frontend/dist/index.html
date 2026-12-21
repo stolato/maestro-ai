@@ -12,7 +12,7 @@
 <aside>
   <div class="row">
     <button id="project" title="Trocar de projeto"></button>
-    <button id="settings" class="quiet" title="Modelos e ajustes">Ajustes</button>
+    <button id="settings" class="quiet" title="Ajustes (⌘,)" aria-label="Ajustes"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
   </div>
   <div class="row">
     <select id="sessions" aria-label="Conversa"></select>
@@ -44,6 +44,13 @@
     <span id="status" role="status"></span>
     <button id="stop" hidden>Interromper PM</button>
   </header>
+  <div id="find" role="search" hidden>
+    <input id="findtext" type="search" placeholder="Buscar na conversa" aria-label="Buscar na conversa">
+    <span id="findcount" aria-live="polite"></span>
+    <button id="findprev" type="button" title="Anterior (Shift+Enter)" aria-label="Resultado anterior">↑</button>
+    <button id="findnext" type="button" title="Próximo (Enter)" aria-label="Próximo resultado">↓</button>
+    <button id="findclose" type="button" class="quiet" title="Fechar (Esc)" aria-label="Fechar a busca">✕</button>
+  </div>
   <div id="log" tabindex="0" role="log" aria-labelledby="title"></div>
   <article id="doc" class="md" tabindex="0" aria-labelledby="title" hidden></article>
   <p id="empty" hidden></p>
@@ -95,6 +102,11 @@
     <div id="models"></div>
     <button type="button" id="propose" hidden>Analisar e propor uma equipe de agentes</button>
     <p class="hint" id="modelshint">O do PM vale na hora. O dos agentes fica gravado em <code>.claude/agents</code>, vale também na IDE e entra na próxima mensagem com o PM parado.</p>
+    <h3>Aparência</h3>
+    <div id="looks">
+      <label><span>Tema</span><select id="theme"><option value="">Igual ao sistema</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label>
+      <label><span>Texto da conversa</span><select id="textsize"><option value="0.9">Pequeno</option><option value="">Normal</option><option value="1.15">Grande</option></select></label>
+    </div>
     <h3>Limite de uso</h3>
     <label><input type="checkbox" id="autoresume"> Continuar sozinho quando o limite resetar</label>
     <p class="hint">A conversa recebe uma mensagem para seguir de onde parou. O app precisa estar aberto.</p>
