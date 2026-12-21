@@ -608,11 +608,18 @@ async function attach(files) {
 
 $('attach').onclick = () => $('files').click()
 $('files').onchange = async e => { await attach(e.target.files); e.target.value = '' }
-document.onpaste = e => {
+document.onpaste = async e => {
   // Text copied from some apps also carries a picture of itself: text wins.
-  if (!e.clipboardData.files.length || e.clipboardData.getData('text/plain')) return
+  if (e.clipboardData.getData('text/plain')) return
   e.preventDefault()
-  attach(e.clipboardData.files)
+  if (e.clipboardData.files.length) return attach(e.clipboardData.files)
+  // The web view does not always see prints or files copied in Finder: ask macOS.
+  uploading++; render()
+  try {
+    const path = await api.PasteClipboard()
+    if (path) { attached.push(path); renderAttached(); $('text').focus() }
+  } catch (err) { sendError = String(err) }
+  uploading--; render()
 }
 document.ondragover = e => { e.preventDefault(); document.body.classList.toggle('dropping', e.dataTransfer.types.includes('Files')) }
 document.ondragleave = e => { if (!e.relatedTarget) document.body.classList.remove('dropping') }

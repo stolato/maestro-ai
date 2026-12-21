@@ -4,8 +4,10 @@ import (
 	"io/fs"
 
 	"github.com/wailsapp/wails/v2"
+	"github.com/wailsapp/wails/v2/pkg/menu"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/mac"
 )
 
 // Run opens the window and returns when it is closed.
@@ -20,6 +22,10 @@ func Run(assets fs.FS, version string) error {
 		OnStartup:   a.startup,
 		OnShutdown:  a.shutdown,
 		Bind:        []any{a},
+		// Without an Edit menu macOS sends no copy, paste or undo shortcuts to the window.
+		// No title bar: the window buttons sit on the sidebar, like in Mail or Notes. See the top of style.css.
+		Mac:  &mac.Options{TitleBar: mac.TitleBarHiddenInset()},
+		Menu: menu.NewMenuFromItems(menu.AppMenu(), menu.EditMenu(), menu.WindowMenu()),
 	})
 }
 
