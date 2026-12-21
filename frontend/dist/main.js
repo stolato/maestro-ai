@@ -259,7 +259,7 @@ function render() {
   if ($('status').textContent !== status) $('status').textContent = status
   const agentRunning = agent && !doc && cur.status !== 'done' && state.agents.find(a => a.id === agent)?.status === 'running'
   $('stop').hidden = state.owner !== 'app' || !(agentRunning || (state.busy && (!agent || doc)))
-  $('stop').textContent = agentRunning ? `Parar ${cur.type}` : 'Interromper ' + boss()
+  $('stop').lastChild.textContent = agentRunning ? `Parar ${cur.type}` : 'Interromper ' + boss()
   $('stop').onclick = () => (agentRunning ? api.StopAgent(sid, cur.id) : api.Interrupt(sid)).then(refresh, fail)
   $('working').hidden = !!doc || cur.status !== 'running'
   $('working').lastChild.textContent = `${cur.type} está trabalhando${lastTool ? ' · ' + lastTool : '…'}`
@@ -636,6 +636,7 @@ $('findtext').onkeydown = e => {
 $('findprev').onclick = () => goTo(hit - 1)
 $('findnext').onclick = () => goTo(hit + 1)
 $('findclose').onclick = closeFind
+$('findopen').onclick = () => sid && openFind()
 
 // Agents do not see the user's conversation, only what the PM writes to them: files travel as paths they can open.
 const ATTACHED = '[Anexos: abra com a ferramenta Read e repasse o caminho ao agente que precisar ver]'

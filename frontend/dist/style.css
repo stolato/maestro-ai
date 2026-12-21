@@ -147,6 +147,10 @@ header { display: flex; align-items: center; gap: 12px; padding: 0 20px; height:
 h1 { font-size: 15px; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #status { color: var(--muted); font-size: 13px; flex: 1; white-space: nowrap; }
 header button { padding: 3px 9px; white-space: nowrap; }
+button.icon { display: grid; place-items: center; padding: 5px 9px; }
+#findopen:hover { color: var(--text); }
+#stop { display: inline-flex; align-items: center; gap: 6px; }
+#stop[hidden] { display: none; }
 
 #log, #doc { flex: 1; overflow-y: auto; padding: 20px; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 #log > *, #doc > *, #foot > :not(#bottom) { max-width: 780px; margin-inline: auto; }
