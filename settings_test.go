@@ -1,0 +1,95 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestSetModel(t *testing.T) {
+	body := "corpo\nmodel: isto é texto\n"
+	for _, c := range []struct{ name, in, model, want string }{
+		{"adds", "---\nname: ux\n---\n" + body, "sonnet", "---\nname: ux\nmodel: sonnet\n---\n" + body},
+		{"replaces", "---\nmodel: opus\nname: ux\n---\n" + body, "haiku", "---\nname: ux\nmodel: haiku\n---\n" + body},
+		{"removes", "---\nname: ux\nmodel: opus\n---\n" + body, "", "---\nname: ux\n---\n" + body},
+		{"keeps CRLF", "---\r\nname: ux\r\n---\r\n" + body, "opus", "---\r\nname: ux\r\nmodel: opus\r\n---\r\n" + body},
+	} {
+		if got, err := setModel(c.in, c.model); err != nil || got != c.want {
+			t.Errorf("%s: %q %v", c.name, got, err)
+		}
+	}
+	if _, err := setModel("sem cabeçalho", "opus"); err == nil {
+		t.Error("a file without a header must not be changed")
+	}
+}
+
+func TestSetAgentModelStaysInsideAgents(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, ".claude", "agents"), 0o700)
+	f := filepath.Join(dir, ".claude", "agents", "ux.md")
+	os.WriteFile(f, []byte("---\nname: ux\n---\nx"), 0o600)
+	a := &App{project: dir}
+	if err := a.SetAgentModel("ux", "sonnet"); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.AgentModels(); len(got) != 1 || got[0] != (AgentModel{"ux", "sonnet"}) {
+		t.Errorf("%+v", got)
+	}
+	if a.SetAgentModel("ux", "x\nhooks: evil") == nil || a.SetAgentModel("../../../etc/x", "opus") == nil {
+		t.Error("unknown models and paths outside the project must be refused")
+	}
+}
+
+// A PM stopped by the limit goes on alone after the reset, but only if the user asked for it.
+func TestAutoResume(t *testing.T) {
+	home, bin := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CLAUDE_AGENTS_DIR", filepath.Join(home, "cfg"))
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	fake := `#!/bin/sh
+[ "$1" = agents ] && { echo '[]'; exit; }
+while read -r line; do echo "$line" >> "$HOME/got"; case "$line" in
+*Continue*) echo '{"type":"rate_limit_event","rate_limit_info":{"status":"allowed"}}'; echo '{"type":"result","subtype":"success","result":""}';;
+*'"type":"user"'*) echo '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":2000000000}}'; echo '{"type":"result","is_error":true,"result":"limit"}';;
+esac; done
+`
+	os.WriteFile(filepath.Join(bin, "claude"), []byte(fake), 0o700)
+	os.WriteFile(filepath.Join(bin, "caffeinate"), []byte("#!/bin/sh\nexec sleep 30\n"), 0o700)
+	a := &App{project: home, procs: map[string]*proc{}, outside: map[string]external{}, errs: map[string]string{}}
+	const sid = "21111111-2222-3333-4444-555555555555"
+	if err := a.Send(sid, "oi"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { a.keepAwake(false); a.releaseIdle(); time.Sleep(300 * time.Millisecond) })
+	eventually(t, "limit", func() bool { s := a.State(sid); return s.Limited == 2000000000000 && !s.Busy })
+	sent := func() bool {
+		b, _ := os.ReadFile(filepath.Join(home, "got"))
+		return strings.Contains(string(b), "Continue")
+	}
+	after := time.Unix(2000000000, 0).Add(2 * time.Minute)
+
+	a.watch(after)
+	if a.caffeinate != nil {
+		t.Error("nothing to stay awake for")
+	}
+	if err := a.SaveSettings(Settings{AutoResume: true}); err != nil {
+		t.Fatal(err)
+	}
+	a.watch(after.Add(-10 * time.Minute))
+	if a.caffeinate == nil {
+		t.Error("must stay awake until the reset")
+	}
+	time.Sleep(200 * time.Millisecond)
+	if sent() {
+		t.Fatal("sent before the user allowed it or before the reset")
+	}
+	a.watch(after)
+	eventually(t, "resume", sent)
+	eventually(t, "limit cleared", func() bool { s := a.State(sid); return s.Limited == 0 && !s.Busy })
+	a.watch(after)
+	if a.caffeinate != nil {
+		t.Error("must let the Mac sleep when the work ends")
+	}
+}

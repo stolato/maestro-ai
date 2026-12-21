@@ -1,0 +1,625 @@
+const $ = id => document.getElementById(id)
+const api = window.go.main.App
+const LABEL = { running: 'rodando', done: 'terminou', interrupted: 'interrompido', stopped: 'parado', waiting: 'precisa de você' }
+
+let sid = '', agent = '', offset = 0, state = { agents: [], pending: [] }
+let view = 0        // bumped on every thread switch, so late replies are dropped
+let echoes = []     // messages shown before they reach the transcript
+let requestId = ''
+let sendError = ''
+let attached = [], uploading = 0   // files waiting to go with the next message
+let projectDir = '', docs = [], doc = ''   // doc: path of the document on screen, empty while a thread is
+let lastTool = ''   // what the open thread is doing right now
+
+const el = (tag, props = {}, ...kids) => {
+  const e = Object.assign(document.createElement(tag), props)
+  e.append(...kids)
+  return e
+}
+
+const isAtEnd = () => { const l = $('log'); return l.scrollHeight - l.scrollTop - l.clientHeight < 60 }
+const scrollToEnd = () => { $('log').scrollTop = $('log').scrollHeight }
+
+function ago(ms) {
+  const min = Math.floor((Date.now() - ms) / 60000)
+  if (min < 1) return 'agora'
+  if (min < 60) return `há ${min} min`
+  if (min < 1440) return `há ${Math.floor(min / 60)} h`
+  return new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+}
+
+function append(entries) {
+  const log = $('log'), atEnd = isAtEnd()
+  for (const e of entries) {
+    lastTool = e.role === 'tool' ? e.text : ''
+    if (e.role === 'tool') appendTool(e.text)
+    else if (e.role === 'note') log.append(el('p', { className: 'note', textContent: e.text }))
+    else if (e.text.startsWith('[Request interrupted by user')) log.append(el('p', { className: 'note', textContent: 'Você interrompeu' }))
+    else {
+      const who = e.role === 'user' ? (agent ? 'PM' : 'Você') : agent ? current().type : 'PM'
+      const time = new Date(e.time || e.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+      log.append(el('div', { className: e.role }, el('div', { className: 'meta' }, el('b', { textContent: who }), ' · ' + time),
+        e.html ? el('div', { className: 'body md' }, richText(e.html, '')) : messageBody(e.text)))
+    }
+  }
+  if (atEnd) scrollToEnd()
+}
+
+// Consecutive tool calls share one collapsed line, so the answers stay readable.
+function appendTool(text) {
+  let box = $('log').lastElementChild
+  if (!box?.matches('.tools')) $('log').append(box = el('details', { className: 'tools' }, el('summary')))
+  box.append(el('div', { textContent: text }))
+  const n = box.children.length - 1
+  box.firstChild.replaceChildren(n === 1 ? '1 ação' : `${n} ações`, el('span', { textContent: ' · ' + text }))
+}
+
+function open(id) {
+  agent = id; doc = ''; offset = 0; view++; lastTool = ''
+  $('log').replaceChildren()
+  render()
+  renderDocs()
+  refresh()
+}
+
+function openSession(id) {
+  $('away').hidden = true
+  sid = id; echoes = []; sendError = ''; state = { agents: [], pending: [] }
+  open('')
+}
+
+function threads() {
+  const waiting = new Set(state.pending.map(r => r.agentId))
+  return [{ id: '', type: 'PM', description: state.owner === 'outside' ? 'aberto no terminal ou IDE' : 'conversa principal', status: state.busy ? 'running' : '', cost: state.cost, context: state.context, model: state.model }, ...state.agents]
+    .map(a => waiting.has(a.id) ? { ...a, status: 'waiting' } : a)
+}
+const current = () => threads().find(a => a.id === agent) || threads()[0]
+
+// Update in place: rebuilding every second would drop keyboard focus.
+function fillThreads(nav, items) {
+  items.forEach((a, i) => {
+    let b = nav.children[i]
+    if (!b) nav.append(b = el('button', { type: 'button' }, el('b', {}, el('i'), el('span'), el('span')), el('small')))
+    b.onclick = () => open(a.id)
+    a.id === agent && !doc ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')
+    const [dot, name, st] = b.firstChild.children
+    dot.className = 'dot ' + a.status
+    name.textContent = a.type
+    st.textContent = a.status === 'done' ? ago(a.updated) : LABEL[a.status] || 'aguardando'
+    st.className = a.status
+    b.lastChild.textContent = a.description
+    b.title = `${a.description} (${LABEL[a.status] || 'aguardando'})\n${percent(a.cost)} do gasto desta conversa · contexto de ${thousands(a.context)} tokens${a.model ? ' · ' + a.model : ''}`
+  })
+  while (nav.children.length > items.length) nav.lastChild.remove()
+}
+
+const thousands = n => n >= 1000 ? `${Math.round(n / 1000)} mil` : String(n || 0)
+const totalCost = () => state.agents.reduce((n, a) => n + a.cost, state.cost || 0)
+const percent = cost => { const p = 100 * (cost || 0) / (totalCost() || 1); return p > 0 && p < 1 ? '<1%' : Math.round(p) + '%' }
+
+// Who spends the most in this conversation, all runs of an agent added together.
+function renderShare() {
+  const byType = new Map([['PM', state.cost || 0]])
+  for (const a of state.agents) byType.set(a.type, (byType.get(a.type) || 0) + a.cost)
+  const rows = [...byType].filter(([, c]) => c > 0).sort((a, b) => b[1] - a[1])
+  $('share').hidden = !rows.length
+  if (!rows.length) return
+  $('share').title = 'Estimativa pelos tokens de cada agente, com os preços de tabela de cada modelo'
+  $('share').firstElementChild.textContent = `Nesta conversa: ${rows[0][0]} ${percent(rows[0][1])}`
+  $('share').lastElementChild.replaceChildren(...rows.flatMap(([type, c]) => [el('dt', { textContent: type }), el('dd', { textContent: percent(c) })]))
+}
+
+// Every request sends the whole conversation again. Claude Code only compacts by itself near 367 thousand tokens.
+const BIG = 200000
+const bigDismissed = new Set()
+function renderBig() {
+  $('big').hidden = !$('away').hidden || !!agent || !!doc || !(state.context > BIG) || bigDismissed.has(sid) || state.pending.length > 0
+  const text = `Conversa grande: ${thousands(state.context)} tokens relidos a cada passo do PM. Ao mudar de assunto, vale começar outra.`
+  if ($('big').firstElementChild.textContent !== text) $('big').firstElementChild.textContent = text
+}
+
+// --- Usage limit reached
+let autoResume = false
+function renderLimited() {
+  $('limited').hidden = !state.limited
+  if (!state.limited) return
+  const time = new Date(state.limited).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  const text = `O limite de uso acabou e volta às ${time}. ${autoResume ? 'O PM vai continuar sozinho.' : ''}`
+  if ($('limited').firstElementChild.textContent !== text) $('limited').firstElementChild.textContent = text
+  $('limitedauto').hidden = autoResume
+}
+
+// --- Backlog items can be handed to the PM
+function addAskButtons() {
+  for (const box of $('doc').querySelectorAll('li > input[type=checkbox]:not(:checked)')) {
+    const li = box.parentElement, copy = li.cloneNode(true)
+    copy.querySelectorAll('ul, ol, input').forEach(x => x.remove())
+    const text = copy.textContent.trim().replace(/\s+/g, ' ')
+    const b = el('button', { type: 'button', className: 'ask', textContent: 'Pedir ao PM', ariaLabel: 'Pedir ao PM: ' + text.slice(0, 80), onclick: () => {
+      open('')
+      const item = `Vamos fazer este item do backlog: "${text.length > 500 ? text.slice(0, 500) + '…' : text}"`
+      $('text').value = [$('text').value.trim(), item].filter(Boolean).join('\n\n')
+      render(); $('text').focus()
+    } })
+    li.insertBefore(b, li.querySelector(':scope > ul, :scope > ol'))
+  }
+}
+
+// --- While you were away
+const AWAY_MS = 10 * 60000
+const seenAt = () => Number(localStorage.getItem('seenAt')) || 0
+const markSeen = () => { if (document.hasFocus()) localStorage.setItem('seenAt', Date.now()) }
+async function showAway() {
+  const since = seenAt()
+  if (!sid || !since || Date.now() - since < AWAY_MS) return markSeen()
+  markSeen()
+  const [a, now] = await Promise.all([api.Since(sid, since), api.State(sid)]), lines = []
+  if (now.pending.length) lines.push(el('li', {}, el('b', { textContent: 'Uma decisão espera por você.' })))
+  for (const g of a.finished.slice(0, 5)) lines.push(el('li', {}, el('b', { textContent: g.type }), ' terminou: ' + g.description))
+  if (a.finished.length > 5) lines.push(el('li', { textContent: `e mais ${a.finished.length - 5} agentes` }))
+  for (const c of a.commits.slice(0, 5)) lines.push(el('li', { textContent: 'Commit: ' + c }))
+  if (a.commits.length > 5) lines.push(el('li', { textContent: `e mais ${a.commits.length - 5} commits` }))
+  $('away').hidden = !lines.length
+  render()
+  $('away').replaceChildren(el('header', {}, el('b', { textContent: `Enquanto você estava fora (${ago(since)})` }),
+    el('button', { className: 'quiet', textContent: '×', ariaLabel: 'Dispensar resumo', onclick: () => { $('away').hidden = true; render() } })), el('ul', {}, ...lines))
+}
+
+// --- Settings
+const MODELS = [['opus', 'Opus'], ['sonnet', 'Sonnet'], ['haiku', 'Haiku'], ['fable', 'Fable']]
+async function openSettings() {
+  const fault = e => { $('settingserror').hidden = !e; $('settingserror').textContent = e ? String(e) : '' }
+  fault('')
+  const [s, agents] = await Promise.all([api.Settings(), api.AgentModels()])
+  const total = type => state.agents.filter(a => a.type === type).reduce((n, a) => n + a.cost, 0)
+  const row = (name, model, none, cost, save) => {
+    const known = !model || MODELS.some(([v]) => v === model)
+    const select = el('select', {}, new Option(none, ''), ...(known ? [] : [new Option(model, model)]), ...MODELS.map(([v, t]) => new Option(t, v)))
+    select.value = model
+    select.onchange = () => { fault(''); save(select.value).catch(e => { fault(e); select.value = model }) }
+    return el('label', {}, el('span', { textContent: name }), el('small', { textContent: cost ? percent(cost) + ' do gasto' : '' }), select)
+  }
+  const saveSettings = change => api.SaveSettings(Object.assign(s, change))
+  $('models').replaceChildren(row('PM', s.model, 'Padrão', state.cost, model => saveSettings({ model })),
+    ...agents.map(a => row(a.name, a.model, 'Igual ao do PM', total(a.name), model => api.SetAgentModel(a.name, model))))
+  $('autoresume').checked = s.autoResume
+  $('autoresume').onchange = e => saveSettings({ autoResume: e.target.checked }).then(() => { autoResume = s.autoResume; render() }, fault)
+  if (!$('settingsbox').open) $('settingsbox').showModal()
+}
+
+function render() {
+  const items = threads(), active = a => !a.id || a.status === 'running' || a.status === 'waiting'
+  const over = items.filter(a => !active(a))
+  fillThreads($('threads'), items.filter(active))
+  fillThreads($('finishedlist'), over)
+  $('finished').hidden = !over.length
+  $('finished').firstElementChild.textContent = `Terminados (${over.length})`
+  renderShare()
+
+  const cur = current()
+  const running = state.agents.filter(a => a.status === 'running').length
+  $('log').hidden = !!doc
+  $('doc').hidden = !doc
+  $('title').textContent = doc === CHANGES ? 'Mudanças não commitadas' : doc || (agent ? `${cur.type}: ${cur.description}` : 'PM')
+  $('title').title = $('title').textContent
+  $('back').hidden = !agent && !doc
+  const status = running === 0 ? 'nenhum agente rodando' : running === 1 ? '1 agente rodando' : `${running} agentes rodando`
+  if ($('status').textContent !== status) $('status').textContent = status
+  const agentRunning = agent && !doc && cur.status !== 'done' && state.agents.find(a => a.id === agent)?.status === 'running'
+  $('stop').hidden = state.owner !== 'app' || !(agentRunning || (state.busy && (!agent || doc)))
+  $('stop').textContent = agentRunning ? `Parar ${cur.type}` : 'Interromper PM'
+  $('stop').onclick = () => (agentRunning ? api.StopAgent(sid, cur.id) : api.Interrupt(sid)).then(refresh, fail)
+  $('working').hidden = !!doc || cur.status !== 'running'
+  $('working').lastChild.textContent = `${cur.type} está trabalhando${lastTool ? ' · ' + lastTool : '…'}`
+  $('empty').hidden = !sid || !!doc || !!agent || offset > 0 || echoes.length > 0
+  $('blocked').hidden = state.owner !== 'outside'
+  $('send').disabled = !sid || state.owner === 'outside' || uploading > 0 || (!$('text').value.trim() && !attached.length)
+  const error = sendError || state.error || ''
+  $('error').hidden = !error
+  if ($('error').textContent !== error) $('error').textContent = error
+  const atEnd = isAtEnd()
+  renderBig(); renderLimited()
+  renderRequest(state.pending[0])
+  if (atEnd && $('bottom').hidden) scrollToEnd()
+}
+
+function renderRequest(r) {
+  const form = $('request')
+  form.hidden = !r
+  if (!r) { requestId = ''; return }
+  if (r.id === requestId) return
+  requestId = r.id
+  const who = state.agents.find(a => a.id === r.agentId)?.type || 'PM'
+  const questions = r.tool === 'AskUserQuestion' ? r.input.questions : null
+  const answer = (allow, answers = {}) => api.Answer(sid, r.id, allow, answers).then(refresh, fail)
+  if (questions) {
+    questionSteps(form, r.id, who, questions, answer)
+  } else {
+    form.replaceChildren(el('strong', { textContent: `${who} quer usar ${r.tool}` }),
+      el('pre', { textContent: r.input.command || JSON.stringify(r.input, null, 2) }),
+      el('button', { className: 'primary', textContent: 'Permitir' }), ' ',
+      el('button', { type: 'button', textContent: 'Negar', onclick: () => answer(false) }))
+    form.onsubmit = ev => { ev.preventDefault(); answer(true) }
+  }
+}
+
+// One question per step, then a review. Answers survive switching conversations.
+const drafts = new Map()
+
+function questionSteps(form, id, who, questions, answer) {
+  if (!drafts.has(id)) drafts.set(id, { step: 0, picks: questions.map(() => ({ labels: [], other: false, text: '' })) })
+  const d = drafts.get(id)
+  const reply = i => [...d.picks[i].labels, d.picks[i].other ? d.picks[i].text.trim() : ''].filter(Boolean).join(', ')
+  const answered = i => d.picks[i].other ? !!d.picks[i].text.trim() : d.picks[i].labels.length > 0
+  const go = step => { d.step = step; draw(); form.querySelector('input:checked, input, button.primary')?.focus() }
+  const finish = (allow, answers) => { drafts.delete(id); return answer(allow, answers) }
+
+  function draw() {
+    const i = d.step, review = i === questions.length, many = questions.length > 1
+    const next = el('button', { className: 'primary', textContent: review ? 'Enviar respostas' : !many ? 'Responder' : i === questions.length - 1 ? 'Revisar' : 'Próxima' })
+    next.disabled = !review && !answered(i)
+    form.replaceChildren(
+      el('div', { className: 'steps' }, el('strong', { textContent: many ? `${who} precisa de ${questions.length} decisões` : `${who} precisa de uma decisão` }),
+        many ? el('span', { textContent: review ? 'Revisão' : `${i + 1} de ${questions.length}` }) : ''),
+      review ? summary() : question(questions[i], d.picks[i], next, () => answered(i)),
+      el('div', { className: 'row' },
+        ...(i > 0 ? [el('button', { type: 'button', textContent: 'Voltar', onclick: () => go(i - 1) })] : []), next,
+        el('button', { type: 'button', className: 'quiet', textContent: 'Responder no chat', title: 'Dispensa as perguntas para você escrever ao PM', onclick: () => finish(false).then(() => $('text').focus()) })))
+    form.scrollTop = 0
+    form.onsubmit = ev => {
+      ev.preventDefault()
+      if (next.disabled) return
+      if (review || !many) finish(true, Object.fromEntries(questions.map((q, n) => [q.question, reply(n)])))
+      else go(i + 1)
+    }
+  }
+
+  function summary() {
+    return el('ol', { className: 'review' }, ...questions.map((q, n) => el('li', {}, el('span', { textContent: q.question }), el('b', { textContent: reply(n) }),
+      el('button', { type: 'button', className: 'quiet', textContent: 'Alterar', ariaLabel: 'Alterar: ' + q.question, onclick: () => go(n) }))))
+  }
+
+  function question(q, pick, next, ok) {
+    const type = q.multiSelect ? 'checkbox' : 'radio'
+    const text = el('input', { type: 'text', value: pick.text, ariaLabel: 'Outra resposta', placeholder: 'Escreva a sua' })
+    const other = el('input', { type, name: 'q', checked: pick.other })
+    const inputs = q.options.map(o => el('input', { type, name: 'q', value: o.label, checked: pick.labels.includes(o.label) }))
+    const save = () => {
+      pick.labels = inputs.filter(x => x.checked).map(x => x.value)
+      pick.other = other.checked; pick.text = text.value
+      next.disabled = !ok()
+    }
+    text.oninput = () => { other.checked = true; save() }
+    other.onchange = () => { save(); if (other.checked) text.focus() }
+    inputs.forEach(x => { x.onchange = save })
+    return el('fieldset', {}, el('legend', { textContent: q.question }), ...(q.multiSelect ? [el('small', { textContent: 'Pode marcar mais de uma' })] : []),
+      ...q.options.map((o, n) => el('label', { className: 'option' }, inputs[n], el('span', {}, el('b', { textContent: o.label }), el('small', { textContent: o.description || '' })))),
+      el('label', { className: 'option' }, other, el('span', {}, el('b', { textContent: 'Outra' }), text)))
+  }
+  draw()
+}
+
+function fail(e) { sendError = String(e); render() }
+
+let refreshing = false
+async function refresh() {
+  if (!sid || refreshing) return
+  refreshing = true
+  const v = view, first = offset === 0
+  try {
+    const [s, t] = await Promise.all([api.State(sid), api.Thread(sid, agent, offset)])
+    if (v === view) {
+      state = s; offset = t.offset
+      append(t.entries.filter(e => {
+        const i = agent || e.role !== 'user' ? -1 : echoes.findIndex(m => m.text === e.text && Date.parse(e.time) >= m.at)
+        if (i >= 0) echoes.splice(i, 1)
+        return i < 0 || first
+      }))
+      if (first && !agent) append(echoes)
+      render()
+    }
+  } catch (e) { fail(e) }
+  refreshing = false
+  if (v !== view) refresh()
+}
+
+async function loadProject(dir) {
+  $('project').textContent = dir ? dir.split('/').pop() : 'Escolher projeto…'
+  $('project').title = dir || ''
+  projectDir = dir; docs = []
+  if (!dir) return
+  refreshDocs(); refreshChanges()
+  const list = await api.Sessions()
+  $('sessions').replaceChildren(...list.map(s => new Option(s.title, s.id)))
+  list.length ? openSession(list[0].id) : newSession()
+  showAway().catch(() => {})
+}
+
+function newSession() {
+  const id = crypto.randomUUID()
+  $('sessions').prepend(new Option('Nova conversa', id))
+  $('sessions').value = id
+  openSession(id)
+  $('text').focus()
+}
+
+// projectPath turns a link into a path inside the project, relative to the document it is in.
+function projectPath(href, from) {
+  if (href.startsWith(projectDir + '/')) { href = href.slice(projectDir.length); from = '' }
+  try { return decodeURIComponent(new URL(href, 'http://x/' + from).pathname.slice(1)) } catch { return '' }
+}
+
+// richText prepares HTML already made safe by Goldmark: images come from the project, and paths of known documents become links.
+function richText(html, from) {
+  const t = el('template', { innerHTML: html })
+  for (const img of t.content.querySelectorAll('img')) {
+    img.src = '/project/' + projectPath(img.getAttribute('src'), from).split('/').map(encodeURIComponent).join('/')
+  }
+  for (const c of t.content.querySelectorAll('code')) {
+    if (!c.closest('a, pre') && docs.some(d => d.path === c.textContent)) {
+      const a = el('a', { href: '/' + c.textContent.split('/').map(encodeURIComponent).join('/') })
+      c.replaceWith(a); a.append(c)
+    }
+  }
+  return t.content
+}
+
+$('log').onclick = $('doc').onclick = e => {
+  const a = e.target.closest('a')
+  if (!a) return
+  e.preventDefault() // following a link would replace the app itself
+  const href = a.getAttribute('href')
+  if (/^(https?|mailto):/.test(href)) return window.runtime.BrowserOpenURL(a.href)
+  const path = projectPath(href, doc)
+  if (path !== doc && docs.some(d => d.path === path)) openDoc(path)
+}
+
+async function openDoc(path) {
+  if (path === CHANGES) return openChanges()
+  try {
+    const html = await api.ReadDoc(path)
+    const top = path === doc ? $('doc').scrollTop : 0
+    doc = path; $('bottom').hidden = true
+    $('doc').replaceChildren(richText(html, path))
+    if (/(^|\/)backlog\.md$/i.test(path)) addAskButtons()
+    render(); renderDocs()
+    $('doc').scrollTop = top
+  } catch (e) { fail(e) }
+}
+
+async function refreshDocs() {
+  const dir = projectDir, list = dir ? await api.Docs() : []
+  if (dir !== projectDir) return
+  const updated = path => list.find(d => d.path === path)?.updated
+  const changed = doc && updated(doc) && updated(doc) !== docs.find(d => d.path === doc)?.updated
+  docs = list
+  renderDocs()
+  if (changed) openDoc(doc) // an agent edited what is on screen
+}
+
+// --- Uncommitted changes, shown in the same place as a document
+const CHANGES = ':changes'
+let changes = [], changesKey = ''
+
+async function refreshChanges() {
+  const dir = projectDir, list = dir ? await api.Changes() : []
+  if (dir !== projectDir) return
+  const key = dir + JSON.stringify(list)
+  if (key === changesKey) return
+  changesKey = key; changes = list
+  const sum = k => list.reduce((n, c) => n + c[k], 0)
+  $('changes').hidden = !list.length && doc !== CHANGES
+  $('changes').lastElementChild.replaceChildren(`${list.length} ${list.length === 1 ? 'arquivo' : 'arquivos'} `, ...counts(sum('added'), sum('removed')))
+  if (doc === CHANGES) renderChanges()
+}
+
+const counts = (added, removed) => [added && el('span', { className: 'add', textContent: `+${added} ` }), removed && el('span', { className: 'del', textContent: `−${removed}` })].filter(Boolean)
+
+function openChanges() {
+  doc = CHANGES; $('bottom').hidden = true
+  $('doc').replaceChildren()
+  renderChanges(); render(); renderDocs()
+  $('doc').scrollTop = 0
+}
+
+function renderChanges() {
+  const top = $('doc').scrollTop
+  const old = new Map([...$('doc').querySelectorAll('.file')].map(d => [d.dataset.path, d]))
+  const groups = Map.groupBy(changes, c => c.path.includes('/') ? c.path.split('/')[0] : 'raiz')
+  const nodes = [...groups].flatMap(([dir, files]) => [el('h2', { textContent: `${dir} (${files.length})` }), ...files.map(c => {
+    const key = JSON.stringify(c), before = old.get(c.path)
+    if (before?.dataset.key === key) return before // untouched: keeps its diff and scroll
+    const pre = el('pre')
+    const load = () => api.FileDiff(c.path).then(text => pre.replaceChildren(...diffLines(text)), fail)
+    const d = el('details', { className: 'file', open: !!before?.open },
+      el('summary', {}, el('span', { textContent: dir === 'raiz' ? c.path : c.path.slice(dir.length + 1) }),
+        ...(c.status === 'new' ? [el('span', { className: 'add', textContent: 'novo' })] : c.status === 'deleted' ? [el('span', { className: 'del', textContent: 'removido' })] : []),
+        ...counts(c.added, c.removed)), pre)
+    d.dataset.path = c.path; d.dataset.key = key
+    d.ontoggle = () => { if (d.open && !pre.childNodes.length) load() }
+    return d
+  })])
+  $('doc').replaceChildren(...(nodes.length ? nodes : [el('p', { textContent: 'Tudo commitado.' })]))
+  $('doc').scrollTop = top
+}
+
+function diffLines(text) {
+  const lines = text.replace(/\n$/, '').split('\n'), start = lines.findIndex(l => l.startsWith('@@'))
+  if (start < 0) return [el('span', { textContent: 'Sem texto para comparar (arquivo binário, vazio ou já commitado).' })]
+  return lines.slice(start).map(l => el('span', { textContent: l, className: { '+': 'add', '-': 'del', '@': 'hunk' }[l[0]] || '' }))
+}
+$('changes').onclick = openChanges
+setInterval(() => refreshChanges().catch(() => {}), 5000)
+
+function renderDocs() {
+  doc === CHANGES ? $('changes').setAttribute('aria-current', 'true') : $('changes').removeAttribute('aria-current')
+  $('docs').hidden = !docs.length
+  const nav = $('doclist'), key = docs.map(d => d.path).join('\n')
+  if (nav.dataset.key !== key) { // rebuild only when the files or their order change
+    const opened = new Set([...nav.querySelectorAll('details[open]')].map(d => d.dataset.dir))
+    const focused = nav.contains(document.activeElement) ? document.activeElement.dataset.path : ''
+    const groups = new Map([['', []]])
+    for (const { path } of docs) {
+      const dir = path.includes('/') ? path.split('/')[0] : ''
+      const b = el('button', { type: 'button', title: path, onclick: () => openDoc(path) },
+        el('span', { textContent: path.slice(dir ? dir.length + 1 : 0).replace(/\.md$/i, '') }), el('time'))
+      b.dataset.path = path
+      groups.has(dir) ? groups.get(dir).push(b) : groups.set(dir, [b])
+    }
+    nav.replaceChildren(...groups.get(''), ...[...groups].filter(([dir]) => dir).sort(([a], [b]) => a.localeCompare(b)).map(([dir, files]) => {
+      const d = el('details', { open: opened.has(dir) }, el('summary', { textContent: `${dir} (${files.length})` }), ...files)
+      d.dataset.dir = dir
+      return d
+    }))
+    nav.dataset.key = key
+    if (focused) nav.querySelector(`[data-path="${CSS.escape(focused)}"]`)?.focus()
+  }
+  for (const b of nav.querySelectorAll('button')) {
+    b.lastChild.textContent = ago(docs.find(d => d.path === b.dataset.path).updated)
+    b.dataset.path === doc ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')
+  }
+}
+setInterval(() => refreshDocs().catch(() => {}), 5000)
+
+$('project').onclick = () => api.PickProject().then(loadProject).catch(fail)
+$('sessions').onchange = e => openSession(e.target.value)
+$('new').onclick = newSession
+$('bignew').onclick = newSession
+$('bigclose').onclick = () => { bigDismissed.add(sid); render() }
+$('back').onclick = () => open('')
+$('bottom').onclick = scrollToEnd
+// Only moving up counts as leaving the end: the log also gets shorter by itself when a notice appears below it.
+let lastTop = 0
+$('log').onscroll = () => {
+  const top = $('log').scrollTop
+  if (doc || isAtEnd()) $('bottom').hidden = true
+  else if (top < lastTop) $('bottom').hidden = false
+  lastTop = top
+}
+// The log shrinks when the window or the message box changes size: stay at the end if we were there.
+new ResizeObserver(() => { if ($('bottom').hidden) scrollToEnd() }).observe($('log'))
+document.onkeydown = e => {
+  if ($('settingsbox').open) return
+  if (e.key === 'Escape' && (agent || doc)) open('')
+  if (!e.metaKey || !sid) return
+  if (e.key === 'n') { e.preventDefault(); newSession() }
+  const t = threads()[e.key - 1] // ⌘1 is the PM, ⌘2 the first agent
+  if (t) { e.preventDefault(); open(t.id) }
+}
+$('text').oninput = render
+
+// Agents do not see the user's conversation, only what the PM writes to them: files travel as paths they can open.
+const ATTACHED = '[Anexos: abra com a ferramenta Read e repasse o caminho ao agente que precisar ver]'
+const MAX_MB = 20
+
+function fileItem(path, ...extra) {
+  const file = path.split('/').pop(), name = file.replace(/^\d{8}-\d{6}-\d+-/, '')
+  const image = /\.(png|jpe?g|gif|webp|svg)$/i.test(file)
+  return el('li', { title: name }, ...(image ? [el('img', { src: '/attachment/' + encodeURIComponent(file), alt: name })] : []), el('span', { textContent: name }), ...extra)
+}
+
+function messageBody(text) {
+  const [message, files] = text.split(ATTACHED)
+  const body = el('div', { className: 'body', textContent: message.trim() })
+  if (files) body.append(el('ul', { className: 'files' }, ...files.trim().split('\n').map(p => fileItem(p))))
+  return body
+}
+
+function renderAttached() {
+  $('attached').hidden = !attached.length
+  $('attached').replaceChildren(...attached.map(path => {
+    const remove = el('button', { type: 'button', textContent: '×', ariaLabel: 'Remover anexo', onclick: () => { attached = attached.filter(p => p !== path); renderAttached(); render(); $('text').focus() } })
+    return fileItem(path, remove)
+  }))
+}
+
+const toBase64 = file => new Promise((ok, no) => {
+  const r = new FileReader()
+  r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1))
+  r.onerror = () => no(`Não consegui ler "${file.name}". Pastas não podem ser anexadas.`)
+  r.readAsDataURL(file)
+})
+
+async function attach(files) {
+  sendError = ''
+  for (const f of [...files]) {
+    uploading++; render()
+    try {
+      if (f.size > MAX_MB << 20) throw `"${f.name}" passa de ${MAX_MB} MB.`
+      attached.push(await api.SaveAttachment(f.name, f.size ? await toBase64(f) : ''))
+    } catch (e) { sendError = String(e) }
+    uploading--
+  }
+  renderAttached(); render()
+  $('text').focus()
+}
+
+$('attach').onclick = () => $('files').click()
+$('files').onchange = async e => { await attach(e.target.files); e.target.value = '' }
+document.onpaste = e => {
+  // Text copied from some apps also carries a picture of itself: text wins.
+  if (!e.clipboardData.files.length || e.clipboardData.getData('text/plain')) return
+  e.preventDefault()
+  attach(e.clipboardData.files)
+}
+document.ondragover = e => { e.preventDefault(); document.body.classList.toggle('dropping', e.dataTransfer.types.includes('Files')) }
+document.ondragleave = e => { if (!e.relatedTarget) document.body.classList.remove('dropping') }
+document.ondrop = e => { e.preventDefault(); document.body.classList.remove('dropping'); attach(e.dataTransfer.files) }
+$('text').onkeydown = e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('composer').requestSubmit() }
+}
+$('composer').onsubmit = async e => {
+  e.preventDefault()
+  if ($('send').disabled) return
+  const text = [$('text').value.trim(), attached.length ? [ATTACHED, ...attached].join('\n') : ''].filter(Boolean).join('\n\n')
+  sendError = ''
+  const echo = { role: 'user', text, at: Date.now() }
+  try {
+    await api.Send(sid, text)
+    $('text').value = ''
+    attached = []; renderAttached()
+    $('send').disabled = true
+    echoes.push(echo)
+    agent || doc ? open('') : append([echo])
+    refresh()
+  } catch (err) { fail(err) }
+}
+
+function resetText(ms) {
+  const left = Math.ceil((ms - Date.now()) / 60000)
+  if (!ms) return ''
+  if (left <= 0) return 'resetando…'
+  const d = new Date(ms), time = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  if (left < 1440) return `reseta ${time} · ${left < 60 ? left + ' min' : `${Math.floor(left / 60)}h${String(left % 60).padStart(2, '0')}`}`
+  return `reseta ${d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })} ${time}`
+}
+
+async function refreshUsage() {
+  const u = await api.Usage()
+  $('muted').hidden = await api.CanNotify()
+  if (!u.session) return
+  $('limits').title = 'Atualizado às ' + new Date(u.updated).toLocaleTimeString('pt-BR')
+  $('limits').replaceChildren(...[['Sessão', u.session], ['Semana', u.week]].filter(([, l]) => l).map(([name, l]) =>
+    el('div', { className: l.percent >= 80 ? 'high' : '' },
+      el('p', {}, el('span', {}, name + ' ', el('b', { textContent: l.percent + '%' })), el('span', { textContent: resetText(l.resetsAt) })),
+      el('div', { className: 'bar-track' }, el('i', { style: `width: ${Math.min(l.percent, 100)}%` })))))
+}
+setInterval(() => refreshUsage().catch(() => {}), 5000)
+
+// Notifications are only sent while the window is not in use.
+onfocus = () => { api.SetFocused(true); showAway().catch(() => {}) }
+onblur = () => { api.SetFocused(false); localStorage.setItem('seenAt', Date.now()) }
+setInterval(markSeen, 5000)
+$('settings').onclick = () => openSettings().catch(fail)
+$('limitedauto').onclick = async () => {
+  try { await api.SaveSettings({ ...await api.Settings(), autoResume: true }); autoResume = true; render() } catch (e) { fail(e) }
+}
+api.Settings().then(s => { autoResume = s.autoResume })
+api.SetFocused(document.hasFocus())
+window.runtime.EventsOn('open', id => { // a notification was clicked
+  if (id === sid || ![...$('sessions').options].some(o => o.value === id)) return
+  $('sessions').value = id
+  openSession(id)
+})
+api.Project().then(loadProject).catch(fail)
+setInterval(refresh, 1000)

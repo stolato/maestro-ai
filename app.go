@@ -1,0 +1,194 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+)
+
+type App struct {
+	ctx     context.Context
+	mu      sync.Mutex
+	project string
+	procs   map[string]*proc    // PM processes started by this app, by session id
+	outside map[string]external // sessions open in a terminal or IDE, by session id
+	errs    map[string]string
+	usage   Usage
+
+	focused    bool
+	tallies    tallies
+	caffeinate *exec.Cmd // used only by watch
+}
+
+type external struct {
+	SessionID string `json:"sessionId"`
+	Status    string `json:"status"`
+	StartedAt int64  `json:"startedAt"`
+}
+
+// Request is a permission prompt or a question waiting for the user.
+type Request struct {
+	ID      string         `json:"id"`
+	Tool    string         `json:"tool"`
+	AgentID string         `json:"agentId"`
+	Input   map[string]any `json:"input"`
+}
+
+type State struct {
+	Owner   string    `json:"owner"` // app | outside | ""
+	Busy    bool      `json:"busy"`
+	Agents  []Agent   `json:"agents"`
+	Pending []Request `json:"pending"`
+	Error   string    `json:"error"`
+	Model   string    `json:"model"`
+	Context int       `json:"context"` // tokens the PM sends on each request
+	Cost    float64   `json:"cost"`
+	Limited int64     `json:"limited"` // when the usage limit that stopped the PM resets, 0 if none
+}
+
+func NewApp() *App {
+	// Loaded before the window exists: the page may call in before startup runs.
+	useShellPath()
+	a := &App{procs: map[string]*proc{}, outside: map[string]external{}, errs: map[string]string{}}
+	if b, err := os.ReadFile(configFile()); err == nil {
+		a.project = strings.TrimSpace(string(b))
+	}
+	a.attach()
+	return a
+}
+
+// configDir keeps the name from before the app was called Maestro: running PMs and old conversations point to it.
+// It can be moved with CLAUDE_AGENTS_DIR, to run a development copy next to the real app.
+func configDir() string {
+	if dir := os.Getenv("CLAUDE_AGENTS_DIR"); dir != "" {
+		return dir
+	}
+	dir, _ := os.UserConfigDir()
+	return filepath.Join(dir, "claude-agents")
+}
+
+func configFile() string { return filepath.Join(configDir(), "project") }
+
+// sessionDir looks in every project: a PM may still be working in one that is no longer on screen.
+func (a *App) sessionDir(sid string) string {
+	dir := transcriptDir(a.project)
+	if found, _ := filepath.Glob(filepath.Join(filepath.Dir(dir), "*", sid)); len(found) > 0 {
+		return found[0]
+	}
+	return filepath.Join(dir, sid)
+}
+
+func (a *App) startup(ctx context.Context) {
+	a.ctx = ctx
+	go a.setupNotifications()
+	go func() {
+		for ctx.Err() == nil {
+			a.refreshOutside()
+			a.watch(time.Now())
+			time.Sleep(3 * time.Second)
+		}
+	}()
+	go func() {
+		for ctx.Err() == nil {
+			a.refreshUsage()
+			time.Sleep(time.Minute)
+		}
+	}()
+}
+
+// useShellPath: apps opened from Finder get a minimal PATH, without claude, go, flutter or node.
+func useShellPath() {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	out, _ := exec.CommandContext(ctx, os.Getenv("SHELL"), "-ilc", `printf '\n__PATH__%s\n' "$PATH"`).Output()
+	if _, rest, ok := strings.Cut(string(out), "__PATH__"); ok {
+		path, _, _ := strings.Cut(rest, "\n")
+		os.Setenv("PATH", path)
+	}
+}
+
+func (a *App) refreshOutside() error {
+	out, err := exec.Command("claude", "agents", "--json").Output()
+	if err != nil {
+		return fmt.Errorf("claude agents --json: %w", err)
+	}
+	var list []external
+	if err := json.Unmarshal(out, &list); err != nil {
+		return err
+	}
+	m := map[string]external{}
+	for _, s := range list {
+		m[s.SessionID] = s
+	}
+	a.mu.Lock()
+	a.outside = m
+	a.mu.Unlock()
+	return nil
+}
+
+func (a *App) Project() string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.project
+}
+
+func (a *App) PickProject() (string, error) {
+	dir, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: "Pasta do projeto"})
+	if err != nil || dir == "" {
+		return a.Project(), err
+	}
+	a.mu.Lock()
+	a.project = dir
+	a.mu.Unlock()
+	if err := os.MkdirAll(filepath.Dir(configFile()), 0o700); err != nil {
+		return dir, err
+	}
+	return dir, os.WriteFile(configFile(), []byte(dir), 0o600)
+}
+
+func (a *App) Sessions() []Session { return listSessions(transcriptDir(a.Project())) }
+
+// Thread reads the PM conversation (agentID empty) or one subagent's.
+func (a *App) Thread(sid, agentID string, offset int64) (Thread, error) {
+	path := filepath.Join(transcriptDir(a.Project()), sid)
+	if agentID == "" {
+		return readThread(path+".jsonl", offset)
+	}
+	return readThread(filepath.Join(path, "subagents", "agent-"+agentID+".jsonl"), offset)
+}
+
+func (a *App) State(sid string) State {
+	a.mu.Lock()
+	s := State{Pending: []Request{}, Error: a.errs[sid]}
+	var since time.Time
+	if p := a.procs[sid]; p != nil {
+		s.Owner, s.Busy, since = "app", p.busy, p.started
+		s.Pending = append(s.Pending, p.pending...)
+		if !p.limitedUntil.IsZero() {
+			s.Limited = p.limitedUntil.UnixMilli()
+		}
+	} else if o, ok := a.outside[sid]; ok {
+		s.Owner, s.Busy, since = "outside", o.Status == "busy", time.UnixMilli(o.StartedAt)
+	}
+	dir := a.sessionDir(sid)
+	a.mu.Unlock()
+	s.Agents = listAgents(dir, since)
+	s.Cost, s.Context, s.Model = a.tallies.read(dir + ".jsonl")
+	for i, g := range s.Agents {
+		s.Agents[i].Cost, s.Agents[i].Context, s.Agents[i].Model = a.tallies.read(filepath.Join(dir, "subagents", "agent-"+g.ID+".jsonl"))
+	}
+	return s
+}
+
+func (a *App) shutdown(ctx context.Context) {
+	a.releaseIdle()
+	runtime.CleanupNotifications(ctx)
+}
