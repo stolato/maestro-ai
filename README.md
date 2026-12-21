@@ -94,7 +94,7 @@ Na primeira vez, escolha a pasta do projeto no canto superior esquerdo.
 
 ## Antes de usar
 
-- **O PM age sem perguntar em boa parte dos casos.** Ele roda no modo de permissão `auto` do Claude Code. Para mudar, edite `--permission-mode` em `process.go`.
+- **O PM age sem perguntar em boa parte dos casos.** Ele roda no modo de permissão `auto` do Claude Code. Para mudar, edite `--permission-mode` em `internal/app/process.go`.
 - **Uma atualização do Claude Code pode quebrar algo.** O app lê as conversas em `~/.claude/projects`, que é um formato interno.
 - **O app em si só altera a linha `model:` dos agentes**, quando você escolhe um modelo. O resto quem altera são o PM e os agentes.
 - **Uma conversa aberta no terminal ou na IDE fica só para leitura** no Maestro até você fechá-la lá.
@@ -108,7 +108,16 @@ CLAUDE_AGENTS_DIR=/tmp/maestro-dev wails dev
 
 `CLAUDE_AGENTS_DIR` separa os dados de teste dos do app de verdade. O `wails dev` grava por cima de `build/bin/Maestro.app`, então rode `./build.sh` ao terminar.
 
-A interface fica em `frontend/dist`, em HTML, CSS e JavaScript puros, sem npm. A versão fica em `info.productVersion`, no `wails.json`.
+| Pasta | O que tem |
+|---|---|
+| `main.go` | Entrada do app |
+| `internal/app` | A janela, os processos do PM, permissões, anexos, mudanças e ajustes |
+| `internal/claude` | Leitura das conversas do Claude Code e cálculo do gasto |
+| `frontend/dist` | Interface em HTML, CSS e JavaScript puros, sem npm |
+| `build` | Ícone e configuração do pacote para macOS |
+| `docs` | Imagens deste README |
+
+A versão fica em `info.productVersion`, no `wails.json`.
 
 ## Licença
 

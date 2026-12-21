@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id)
-const api = window.go.main.App
+const api = window.go.app.App
 const LABEL = { running: 'rodando', done: 'terminou', interrupted: 'interrompido', stopped: 'parado', waiting: 'precisa de você' }
 
 let sid = '', agent = '', offset = 0, state = { agents: [], pending: [] }

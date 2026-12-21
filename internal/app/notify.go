@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"fmt"
@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"github.com/stolato/maestro-ai/internal/claude"
 )
 
 // SetFocused is called by the page: no notification while the user is looking at the app.
@@ -60,7 +62,7 @@ func (a *App) notifyRequest(sid string, r Request) {
 	a.mu.Lock()
 	dir := a.sessionDir(sid)
 	a.mu.Unlock()
-	for _, g := range listAgents(dir, time.Time{}) {
+	for _, g := range claude.ListAgents(dir, time.Time{}) {
 		if g.ID == r.AgentID {
 			who = g.Type
 		}
@@ -75,5 +77,5 @@ func (a *App) notifyRequest(sid string, r Request) {
 		a.notify(sid, who+" precisa de uma decisão", body)
 		return
 	}
-	a.notify(sid, who+" precisa de você", "Quer usar "+r.Tool+toolDetail(r.Input))
+	a.notify(sid, who+" precisa de você", "Quer usar "+r.Tool+claude.ToolDetail(r.Input))
 }

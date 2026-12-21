@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"os"
@@ -118,5 +118,12 @@ func TestChanges(t *testing.T) {
 		if d, _ := a.FileDiff(path); d != "" {
 			t.Errorf("%s must not be shown: %q", path, d)
 		}
+	}
+}
+
+func TestStartRefusesSessionOpenElsewhere(t *testing.T) {
+	a := &App{procs: map[string]*proc{}, outside: map[string]external{"s": {}}, errs: map[string]string{}}
+	if _, err := a.start("s"); err == nil || len(a.procs) != 0 {
+		t.Fatal("two processes would write to the same conversation")
 	}
 }

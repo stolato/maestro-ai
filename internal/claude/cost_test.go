@@ -1,4 +1,4 @@
-package main
+package claude
 
 import (
 	"math"
@@ -14,10 +14,10 @@ func TestTally(t *testing.T) {
 		w.WriteString(s)
 		w.Close()
 	}
-	var ts tallies
+	var ts Tallies
 	check := func(what string, cost float64, context int) {
 		t.Helper()
-		if c, n, _ := ts.read(f); math.Abs(c-cost) > 1e-9 || n != context {
+		if c, n, _ := ts.Read(f); math.Abs(c-cost) > 1e-9 || n != context {
 			t.Errorf("%s: got %v and %d, want %v and %d", what, c, n, cost, context)
 		}
 	}

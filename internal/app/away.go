@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"fmt"
@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/stolato/maestro-ai/internal/claude"
 )
 
 const resumeMessage = "O limite de uso resetou. Continue de onde parou, incluindo o trabalho de agentes que pararam no meio."
@@ -22,7 +24,7 @@ func (a *App) working(p *proc) bool {
 	if p.busy && len(p.pending) == 0 {
 		return true
 	}
-	for _, g := range listAgents(a.sessionDir(p.sid), p.started) {
+	for _, g := range claude.ListAgents(a.sessionDir(p.sid), p.started) {
 		if g.Status == "running" && !waiting[g.ID] {
 			return true
 		}
@@ -71,13 +73,13 @@ func (a *App) keepAwake(on bool) {
 }
 
 type Away struct {
-	Finished []Agent  `json:"finished"`
-	Commits  []string `json:"commits"`
+	Finished []claude.Agent `json:"finished"`
+	Commits  []string       `json:"commits"`
 }
 
 // Since tells what happened in a conversation and in the project after a moment.
 func (a *App) Since(sid string, ms int64) Away {
-	out := Away{Finished: []Agent{}, Commits: []string{}}
+	out := Away{Finished: []claude.Agent{}, Commits: []string{}}
 	for _, g := range a.State(sid).Agents {
 		if g.Status == "done" && g.Updated > ms {
 			out.Finished = append(out.Finished, g)

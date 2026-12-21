@@ -1,4 +1,4 @@
-package main
+package claude
 
 import (
 	"bufio"
@@ -19,9 +19,9 @@ import (
 	"github.com/yuin/goldmark/renderer/html"
 )
 
-// Goldmark drops raw HTML and javascript: links unless html.WithUnsafe is set. Keep it off:
+// Markdown is shared by the threads and the project documents. Goldmark drops raw HTML and javascript: links unless html.WithUnsafe is set. Keep it off:
 // the page can call Send, and transcripts quote untrusted text.
-var markdown = goldmark.New(goldmark.WithExtensions(extension.GFM), goldmark.WithRendererOptions(html.WithHardWraps()))
+var Markdown = goldmark.New(goldmark.WithExtensions(extension.GFM), goldmark.WithRendererOptions(html.WithHardWraps()))
 
 // The transcript layout under ~/.claude/projects is internal to Claude Code.
 // shortcut: read directly from disk, revisit if a CLI update changes the format.
@@ -57,7 +57,7 @@ type Session struct {
 
 var nonAlnum = regexp.MustCompile(`[^a-zA-Z0-9]`)
 
-func transcriptDir(project string) string {
+func TranscriptDir(project string) string {
 	home, _ := os.UserHomeDir()
 	if p, err := filepath.EvalSymlinks(project); err == nil {
 		project = p
@@ -65,8 +65,8 @@ func transcriptDir(project string) string {
 	return filepath.Join(home, ".claude", "projects", nonAlnum.ReplaceAllString(project, "-"))
 }
 
-// readThread returns the entries after offset. A half-written last line is left for the next call.
-func readThread(path string, offset int64) (Thread, error) {
+// ReadThread returns the entries after offset. A half-written last line is left for the next call.
+func ReadThread(path string, offset int64) (Thread, error) {
 	t := Thread{Entries: []Entry{}, Offset: offset}
 	f, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -134,7 +134,7 @@ func parseLine(line []byte) []Entry {
 		e := Entry{Role: d.Type, Text: strings.TrimSpace(b.Text), Time: d.Timestamp}
 		switch {
 		case b.Type == "tool_use":
-			e.Role, e.Text = "tool", b.Name+toolDetail(b.Input)
+			e.Role, e.Text = "tool", b.Name+ToolDetail(b.Input)
 		case b.Type != "text" || e.Text == "":
 			continue
 		case d.Origin.Kind == "task-notification":
@@ -143,7 +143,7 @@ func parseLine(line []byte) []Entry {
 			e.Role, e.Text = "note", "Conversa anterior resumida"
 		case d.Type == "assistant":
 			var buf bytes.Buffer
-			if markdown.Convert([]byte(e.Text), &buf) == nil {
+			if Markdown.Convert([]byte(e.Text), &buf) == nil {
 				e.HTML = buf.String()
 			}
 		}
@@ -172,7 +172,7 @@ func decisions(result json.RawMessage) string {
 	return strings.Join(out, "\n\n")
 }
 
-func toolDetail(in map[string]any) string {
+func ToolDetail(in map[string]any) string {
 	for _, k := range []string{"description", "command", "file_path", "pattern", "query", "url", "skill"} {
 		if s, ok := in[k].(string); ok && s != "" {
 			return ": " + s
@@ -190,8 +190,8 @@ func between(s, from, to string) string {
 	return "Agente terminou uma tarefa"
 }
 
-// listAgents reports the subagents of a session. aliveSince is zero when no process owns the session.
-func listAgents(sessionDir string, aliveSince time.Time) []Agent {
+// ListAgents reports the subagents of a session. aliveSince is zero when no process owns the session.
+func ListAgents(sessionDir string, aliveSince time.Time) []Agent {
 	out := []Agent{}
 	metas, _ := filepath.Glob(filepath.Join(sessionDir, "subagents", "agent-*.meta.json"))
 	for _, m := range metas {
@@ -237,7 +237,7 @@ func listAgents(sessionDir string, aliveSince time.Time) []Agent {
 	return out
 }
 
-func listSessions(dir string) []Session {
+func ListSessions(dir string) []Session {
 	out := []Session{}
 	files, _ := filepath.Glob(filepath.Join(dir, "*.jsonl"))
 	for _, f := range files {

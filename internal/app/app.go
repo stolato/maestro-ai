@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"context"
@@ -12,11 +12,14 @@ import (
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"github.com/stolato/maestro-ai/internal/claude"
 )
 
 type App struct {
 	ctx     context.Context
 	mu      sync.Mutex
+	version string
 	project string
 	procs   map[string]*proc    // PM processes started by this app, by session id
 	outside map[string]external // sessions open in a terminal or IDE, by session id
@@ -24,7 +27,7 @@ type App struct {
 	usage   Usage
 
 	focused    bool
-	tallies    tallies
+	tallies    claude.Tallies
 	caffeinate *exec.Cmd // used only by watch
 }
 
@@ -43,15 +46,15 @@ type Request struct {
 }
 
 type State struct {
-	Owner   string    `json:"owner"` // app | outside | ""
-	Busy    bool      `json:"busy"`
-	Agents  []Agent   `json:"agents"`
-	Pending []Request `json:"pending"`
-	Error   string    `json:"error"`
-	Model   string    `json:"model"`
-	Context int       `json:"context"` // tokens the PM sends on each request
-	Cost    float64   `json:"cost"`
-	Limited int64     `json:"limited"` // when the usage limit that stopped the PM resets, 0 if none
+	Owner   string         `json:"owner"` // app | outside | ""
+	Busy    bool           `json:"busy"`
+	Agents  []claude.Agent `json:"agents"`
+	Pending []Request      `json:"pending"`
+	Error   string         `json:"error"`
+	Model   string         `json:"model"`
+	Context int            `json:"context"` // tokens the PM sends on each request
+	Cost    float64        `json:"cost"`
+	Limited int64          `json:"limited"` // when the usage limit that stopped the PM resets, 0 if none
 }
 
 func NewApp() *App {
@@ -79,7 +82,7 @@ func configFile() string { return filepath.Join(configDir(), "project") }
 
 // sessionDir looks in every project: a PM may still be working in one that is no longer on screen.
 func (a *App) sessionDir(sid string) string {
-	dir := transcriptDir(a.project)
+	dir := claude.TranscriptDir(a.project)
 	if found, _ := filepath.Glob(filepath.Join(filepath.Dir(dir), "*", sid)); len(found) > 0 {
 		return found[0]
 	}
@@ -154,15 +157,17 @@ func (a *App) PickProject() (string, error) {
 	return dir, os.WriteFile(configFile(), []byte(dir), 0o600)
 }
 
-func (a *App) Sessions() []Session { return listSessions(transcriptDir(a.Project())) }
+func (a *App) Sessions() []claude.Session {
+	return claude.ListSessions(claude.TranscriptDir(a.Project()))
+}
 
 // Thread reads the PM conversation (agentID empty) or one subagent's.
-func (a *App) Thread(sid, agentID string, offset int64) (Thread, error) {
-	path := filepath.Join(transcriptDir(a.Project()), sid)
+func (a *App) Thread(sid, agentID string, offset int64) (claude.Thread, error) {
+	path := filepath.Join(claude.TranscriptDir(a.Project()), sid)
 	if agentID == "" {
-		return readThread(path+".jsonl", offset)
+		return claude.ReadThread(path+".jsonl", offset)
 	}
-	return readThread(filepath.Join(path, "subagents", "agent-"+agentID+".jsonl"), offset)
+	return claude.ReadThread(filepath.Join(path, "subagents", "agent-"+agentID+".jsonl"), offset)
 }
 
 func (a *App) State(sid string) State {
@@ -180,10 +185,10 @@ func (a *App) State(sid string) State {
 	}
 	dir := a.sessionDir(sid)
 	a.mu.Unlock()
-	s.Agents = listAgents(dir, since)
-	s.Cost, s.Context, s.Model = a.tallies.read(dir + ".jsonl")
+	s.Agents = claude.ListAgents(dir, since)
+	s.Cost, s.Context, s.Model = a.tallies.Read(dir + ".jsonl")
 	for i, g := range s.Agents {
-		s.Agents[i].Cost, s.Agents[i].Context, s.Agents[i].Model = a.tallies.read(filepath.Join(dir, "subagents", "agent-"+g.ID+".jsonl"))
+		s.Agents[i].Cost, s.Agents[i].Context, s.Agents[i].Model = a.tallies.Read(filepath.Join(dir, "subagents", "agent-"+g.ID+".jsonl"))
 	}
 	return s
 }

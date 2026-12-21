@@ -2,28 +2,31 @@ package main
 
 import (
 	"embed"
+	"encoding/json"
 	"log"
 
-	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/options"
-	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/stolato/maestro-ai/internal/app"
 )
 
 //go:embed all:frontend/dist
 var assets embed.FS
 
+//go:embed wails.json
+var wailsConfig []byte
+
+// version comes from wails.json, which also gives the bundle its version.
+func version() string {
+	var c struct {
+		Info struct {
+			ProductVersion string `json:"productVersion"`
+		} `json:"info"`
+	}
+	json.Unmarshal(wailsConfig, &c)
+	return c.Info.ProductVersion
+}
+
 func main() {
-	app := NewApp()
-	err := wails.Run(&options.App{
-		Title:       "Maestro",
-		Width:       1100,
-		Height:      760,
-		AssetServer: &assetserver.Options{Assets: assets, Handler: app},
-		OnStartup:   app.startup,
-		OnShutdown:  app.shutdown,
-		Bind:        []any{app},
-	})
-	if err != nil {
+	if err := app.Run(assets, version()); err != nil {
 		log.Fatal(err)
 	}
 }

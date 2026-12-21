@@ -1,4 +1,4 @@
-package main
+package claude
 
 import (
 	"os"
@@ -19,7 +19,7 @@ func TestReadThread(t *testing.T) {
 {"type":"user","origin":{"kind":"task-notification"},"message":{"content":"<summary>ux terminou</summary>"}}
 `
 	os.WriteFile(f, []byte(full+`{"type":"assistant","mess`), 0o600)
-	th, err := readThread(f, 0)
+	th, err := ReadThread(f, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,15 +74,8 @@ func TestAgentStatus(t *testing.T) {
 		if c.alive != 0 {
 			since = now.Add(c.alive * time.Second)
 		}
-		if got := listAgents(dir, since); len(got) != 1 || got[0].Status != c.want {
+		if got := ListAgents(dir, since); len(got) != 1 || got[0].Status != c.want {
 			t.Errorf("%s: got %+v, want %s", c.name, got, c.want)
 		}
-	}
-}
-
-func TestStartRefusesSessionOpenElsewhere(t *testing.T) {
-	a := &App{procs: map[string]*proc{}, outside: map[string]external{"s": {}}, errs: map[string]string{}}
-	if _, err := a.start("s"); err == nil || len(a.procs) != 0 {
-		t.Fatal("two processes would write to the same conversation")
 	}
 }

@@ -1,4 +1,4 @@
-package main
+package claude
 
 import (
 	"bufio"
@@ -38,12 +38,12 @@ type tally struct {
 	model   string
 }
 
-type tallies struct {
+type Tallies struct {
 	mu    sync.Mutex
 	files map[string]*tally
 }
 
-func (ts *tallies) read(path string) (cost float64, context int, model string) {
+func (ts *Tallies) Read(path string) (cost float64, context int, model string) {
 	ts.mu.Lock()
 	defer ts.mu.Unlock()
 	if ts.files == nil {

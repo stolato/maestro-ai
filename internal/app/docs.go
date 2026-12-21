@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"bytes"
@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/stolato/maestro-ai/internal/claude"
 )
 
 type Doc struct {
@@ -64,7 +66,7 @@ func (a *App) ReadDoc(name string) (string, error) {
 		return "", err
 	}
 	var buf bytes.Buffer
-	err = markdown.Convert(src, &buf)
+	err = claude.Markdown.Convert(src, &buf)
 	return buf.String(), err
 }
 

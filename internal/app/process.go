@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"bufio"
@@ -13,6 +13,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/stolato/maestro-ai/internal/claude"
 )
 
 // A PM must survive the app being closed or crashing. So it runs in its own session, reads from a named pipe and
@@ -54,7 +56,7 @@ func (a *App) start(sid string) (*proc, error) {
 	if m := a.Settings().Model; m != "" {
 		args = append(args, "--model", m)
 	}
-	if _, err := os.Stat(filepath.Join(transcriptDir(a.project), sid+".jsonl")); err == nil {
+	if _, err := os.Stat(filepath.Join(claude.TranscriptDir(a.project), sid+".jsonl")); err == nil {
 		args = append(args, "--resume", sid)
 	} else {
 		args = append(args, "--session-id", sid)
