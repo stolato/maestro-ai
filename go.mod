@@ -1,4 +1,4 @@
-module claude-agents
+module github.com/stolato/maestro-ai
 
 go 1.26.0
 

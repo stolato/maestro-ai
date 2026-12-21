@@ -1,4 +1,4 @@
-# Maestro
+# Maestro AI
 
 App de macOS para acompanhar um projeto do [Claude Code](https://code.claude.com) em que você conversa com um PM e ele delega para outros agentes (backend, mobile, web, UX…).
 
@@ -38,3 +38,7 @@ CLAUDE_AGENTS_DIR=/tmp/maestro-dev wails dev
 - O PM roda em modo de permissão `auto`: boa parte das ações acontece sem perguntar. Mude em `process.go`.
 - O app lê as conversas em `~/.claude/projects`, um formato interno do Claude Code que pode mudar em uma atualização.
 - No projeto, ele só escreve a linha `model:` dos agentes, quando você escolhe um modelo em Ajustes.
+
+## Licença
+
+[MIT](LICENSE)
