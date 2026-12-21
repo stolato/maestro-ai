@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"io/fs"
 
 	"github.com/wailsapp/wails/v2"
@@ -14,6 +15,7 @@ import (
 func Run(assets fs.FS, version string) error {
 	a := NewApp()
 	a.version = version
+	icon, _ := fs.ReadFile(assets, "frontend/dist/icon.png")
 	return wails.Run(&options.App{
 		Title:       "Maestro",
 		Width:       1100,
@@ -24,7 +26,11 @@ func Run(assets fs.FS, version string) error {
 		Bind:        []any{a},
 		// Without an Edit menu macOS sends no copy, paste or undo shortcuts to the window.
 		// No title bar: the window buttons sit on the sidebar, like in Mail or Notes. See the top of style.css.
-		Mac:  &mac.Options{TitleBar: mac.TitleBarHiddenInset()},
+		Mac: &mac.Options{TitleBar: mac.TitleBarHiddenInset(), About: &mac.AboutInfo{
+			Title:   "Maestro",
+			Message: fmt.Sprintf("Versão %s\n\nConverse com um PM e acompanhe os agentes do Claude Code.\n\ngithub.com/stolato/maestro-ai\nLicença MIT", version),
+			Icon:    icon,
+		}},
 		Menu: menu.NewMenuFromItems(menu.AppMenu(), menu.EditMenu(), menu.WindowMenu()),
 	})
 }

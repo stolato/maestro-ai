@@ -362,6 +362,7 @@ async function refresh() {
     const [s, t] = await Promise.all([api.State(sid), api.Thread(sid, agent, offset)])
     if (v === view) {
       state = s; offset = t.offset; loaded = true
+      if (offset > 0) nameNewSession()
       append(t.entries.filter(e => {
         const i = agent || e.role !== 'user' ? -1 : echoes.findIndex(m => m.text === e.text && Date.parse(e.time) >= m.at)
         if (i >= 0) echoes.splice(i, 1)
@@ -373,6 +374,16 @@ async function refresh() {
   } catch (e) { fail(e) }
   refreshing = false
   if (v !== view) refresh()
+}
+
+// A new conversation is listed as "Nova conversa" until its transcript can name it.
+let lastNaming = 0
+async function nameNewSession() {
+  const opt = [...$('sessions').options].find(o => o.value === sid)
+  if (!opt || opt.text !== 'Nova conversa' || Date.now() - lastNaming < 10000) return
+  lastNaming = Date.now()
+  const found = (await api.Sessions()).find(x => x.id === sid)
+  if (found) opt.text = found.title
 }
 
 async function loadProject(dir) {

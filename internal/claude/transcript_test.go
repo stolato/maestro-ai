@@ -79,3 +79,30 @@ func TestAgentStatus(t *testing.T) {
 		}
 	}
 }
+
+func TestSessionTitle(t *testing.T) {
+	dir := t.TempDir()
+	write := func(id, body string) { os.WriteFile(filepath.Join(dir, id+".jsonl"), []byte(body), 0o600) }
+	write("aaaaaaaa-1", `{"type":"user","isMeta":true,"message":{"content":"<local-command-caveat>x"}}
+{"type":"user","message":{"content":"<command-name>/clear</command-name>"}}
+{"type":"user","message":{"content":[{"type":"text","text":"  uma coisa que precisa revisar na web é a notificação, estou com a web aberta e não"}]}}
+`)
+	write("bbbbbbbb-2", `{"type":"user","message":{"content":"primeira"}}
+{"type":"ai-title","aiTitle":"Título do Claude"}
+`)
+	write("cccccccc-3", `{"type":"summary"}`)
+	got := map[string]string{}
+	for _, s := range ListSessions(dir) {
+		got[s.ID] = s.Title
+	}
+	want := map[string]string{
+		"aaaaaaaa-1": "uma coisa que precisa revisar na web é a notificação, estou…",
+		"bbbbbbbb-2": "Título do Claude",
+		"cccccccc-3": "cccccccc",
+	}
+	for id, w := range want {
+		if got[id] != w {
+			t.Errorf("%s: %q, want %q", id, got[id], w)
+		}
+	}
+}

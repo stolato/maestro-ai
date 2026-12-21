@@ -58,7 +58,7 @@ Em um projeto sem agentes, o Maestro é um chat comum com o Claude. Ele pode ana
 
 ### Mandar prints e arquivos
 
-Cole, arraste ou escolha arquivos de até 20 MB. O PM repassa o caminho ao agente que precisar ver.
+Cole um print com `⌘V`, ou cole, arraste ou escolha arquivos de até 20 MB. Arquivos copiados no Finder também colam. O PM repassa o caminho ao agente que precisar ver.
 
 ## Instalar
 
@@ -69,7 +69,9 @@ Você precisa de um Mac com macOS 12 ou mais novo e de uma conta do Claude (Pro,
 3. O macOS vai bloquear na primeira vez, porque o app não tem assinatura paga da Apple. Vá em **Ajustes do Sistema → Privacidade e Segurança** e clique em **Abrir Mesmo Assim**.
 4. A tela de boas-vindas instala o [Claude Code](https://code.claude.com) com o instalador oficial, se ainda não tiver, abre o login e pede a pasta do projeto.
 
-**Atualizações:** o app consulta o GitHub ao abrir e a cada 6 horas. Quando sai uma versão nova, aparece o botão **Atualizar**. Ele troca o app e reabre, sem interromper quem está trabalhando.
+<img src="docs/boas-vindas.png" width="560" alt="Tela de boas-vindas em três passos: Claude Code instalado, entrar na conta e escolher o projeto">
+
+**Atualizações:** a versão instalada aparece em **Maestro → About Maestro** e nos Ajustes. O app consulta o GitHub ao abrir e a cada 6 horas. Quando sai uma versão nova, aparece o botão **Atualizar**. Ele troca o app e reabre, sem interromper quem está trabalhando.
 
 **Notificações:** o macOS só as libera para apps assinados com um certificado. A versão do DMG não tem, então para recebê-las é preciso compilar em um Mac com certificado "Apple Development".
 

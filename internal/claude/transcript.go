@@ -249,11 +249,36 @@ func ListSessions(dir string) []Session {
 	sort.Slice(out, func(i, j int) bool { return out[i].Updated > out[j].Updated })
 	out = out[:min(20, len(out))]
 	for i := range out {
-		if t := lastTitle(filepath.Join(dir, out[i].ID+".jsonl")); t != "" {
+		path := filepath.Join(dir, out[i].ID+".jsonl")
+		if t := lastTitle(path); t != "" {
+			out[i].Title = t
+		} else if t := firstPrompt(path); t != "" {
 			out[i].Title = t
 		}
 	}
 	return out
+}
+
+// firstPrompt names a conversation Claude Code gave no title, by the start of its first message, as claude --resume does.
+func firstPrompt(path string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	head, _ := io.ReadAll(io.LimitReader(f, 1<<20))
+	for _, line := range bytes.Split(head, []byte("\n")) {
+		for _, e := range parseLine(line) {
+			if e.Role == "user" && !strings.HasPrefix(e.Text, "<") {
+				text := strings.Join(strings.Fields(e.Text), " ")
+				if r := []rune(text); len(r) > 60 {
+					text = strings.TrimSpace(string(r[:60])) + "…"
+				}
+				return text
+			}
+		}
+	}
+	return ""
 }
 
 // lastTitle looks only at the end of the file: transcripts reach tens of MB and the title is rewritten often.
