@@ -32,6 +32,7 @@ type App struct {
 	focused    bool
 	tallies    claude.Tallies
 	caffeinate *exec.Cmd // used only by watch
+	dock       string    // Dock badge, used only by watch
 }
 
 type external struct {

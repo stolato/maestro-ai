@@ -58,6 +58,7 @@ func (a *App) notify(sid, title, body string) {
 }
 
 func (a *App) notifyRequest(sid string, r Request) {
+	a.bounce()
 	who := a.boss()
 	a.mu.Lock()
 	dir := a.sessionDir(sid)

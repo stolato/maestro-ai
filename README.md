@@ -27,6 +27,7 @@ O app usa o Claude Code instalado no seu Mac, com o seu login e os agentes que v
 - Parar um agente sem interromper os outros.
 - Fechar o app sem parar quem está trabalhando. Ao voltar, um resumo mostra o que terminou e o que foi commitado.
 - Receber notificação quando o PM responde ou precisa de você.
+- Ver no ícone do Dock quantos estão trabalhando, ou um **!** quando alguém espera você.
 
 ### Decidir passo a passo
 

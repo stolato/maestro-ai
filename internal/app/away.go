@@ -16,20 +16,24 @@ const resumeMessage = "O limite de uso resetou. Continue de onde parou, incluind
 var limitText = regexp.MustCompile(`(?i)\b(hit|reached)\b.*\blimit\b`)
 
 // working tells if the PM or an agent is doing something, as opposed to waiting for the user. Call with a.mu held.
-func (a *App) working(p *proc) bool {
+func (a *App) working(p *proc) bool { return a.workers(p) > 0 }
+
+// workers counts who is at work, as the sidebar shows them running: the PM and each agent. Call with a.mu held.
+func (a *App) workers(p *proc) int {
 	waiting := map[string]bool{}
 	for _, r := range p.pending {
 		waiting[r.AgentID] = true
 	}
-	if p.busy && len(p.pending) == 0 {
-		return true
-	}
+	n := 0
 	for _, g := range claude.ListAgents(a.sessionDir(p.sid), p.started) {
 		if g.Status == "running" && !waiting[g.ID] {
-			return true
+			n++
 		}
 	}
-	return false
+	if p.busy && len(p.pending) == 0 {
+		n++
+	}
+	return n
 }
 
 // watch runs every few seconds: keeps the Mac awake while there is work, and goes on after a usage limit.
@@ -37,12 +41,16 @@ func (a *App) watch(now time.Time) {
 	auto := a.Settings().AutoResume
 	var resume []string
 	awake := false
+	workers, waiting := 0, 0
 	a.mu.Lock()
 	for sid, p := range a.procs {
 		if !p.live {
 			continue
 		}
-		working := a.working(p)
+		n := a.workers(p)
+		workers += n
+		waiting += len(p.pending)
+		working := n > 0
 		awake = awake || working || (auto && !p.limitedUntil.IsZero())
 		// One minute late, so the limit has really reset.
 		if auto && !working && len(p.pending) == 0 && !p.limitedUntil.IsZero() && now.After(p.limitedUntil.Add(time.Minute)) {
@@ -51,6 +59,7 @@ func (a *App) watch(now time.Time) {
 	}
 	a.mu.Unlock()
 	a.keepAwake(awake)
+	a.setDock(badge(workers, waiting))
 	for _, sid := range resume {
 		if err := a.Send(sid, resumeMessage); err == nil {
 			a.notify(sid, "Limite resetado", a.boss()+" voltou a trabalhar.")

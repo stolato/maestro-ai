@@ -119,3 +119,14 @@ func TestAgentsChangedAndBoss(t *testing.T) {
 		t.Error("an edited agent must be noticed")
 	}
 }
+
+func TestBadge(t *testing.T) {
+	for _, c := range []struct {
+		working, waiting int
+		want             string
+	}{{0, 0, ""}, {1, 0, "1"}, {12, 0, "12"}, {3, 1, "!"}, {0, 2, "!"}} {
+		if got := badge(c.working, c.waiting); got != c.want {
+			t.Errorf("badge(%d, %d) = %q, want %q", c.working, c.waiting, got, c.want)
+		}
+	}
+}
