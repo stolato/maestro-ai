@@ -56,7 +56,7 @@ func (a *App) notify(sid, title, body string) {
 }
 
 func (a *App) notifyRequest(sid string, r Request) {
-	who := "PM"
+	who := a.boss()
 	a.mu.Lock()
 	dir := a.sessionDir(sid)
 	a.mu.Unlock()

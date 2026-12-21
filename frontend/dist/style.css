@@ -89,8 +89,8 @@ nav small { display: block; padding-left: 16px; font-size: 12px; color: var(--mu
 #share dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin: 5px 0 0; max-height: 110px; overflow-y: auto; }
 #share dd { margin: 0; color: var(--text); font-variant-numeric: tabular-nums; }
 #muted { margin-top: 8px; color: var(--warn); }
-#big, #limited { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 7px 8px 7px 13px; border: 1px solid var(--line); border-radius: 8px; background: var(--side); font-size: 13px; }
-#big span, #limited span { flex: 1; }
+#big, #limited, #invite { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 7px 8px 7px 13px; border: 1px solid var(--line); border-radius: 8px; background: var(--side); font-size: 13px; }
+#big span, #limited span, #invite span { flex: 1; }
 #limited { border-color: var(--warn); background: var(--warn-bg); }
 #away { margin-bottom: 8px; padding: 10px 13px; border: 1px solid var(--line); border-radius: 8px; background: var(--side); font-size: 13px; max-height: 32vh; overflow-y: auto; }
 #away header { height: auto; padding: 0; border: 0; justify-content: space-between; }
@@ -102,9 +102,11 @@ dialog { width: min(480px, 90vw); border: 1px solid var(--line); border-radius: 
 dialog::backdrop { background: #0005; }
 dialog h2 { font-size: 17px; margin: 0; }
 dialog h3 { font-size: 13px; margin: 18px 0 6px; }
-dialog .primary { display: block; margin: 18px 0 0 auto; }
+dialog footer { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; }
+#version { color: var(--muted); user-select: text; -webkit-user-select: text; }
 .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
 #models label { display: grid; grid-template-columns: 1fr auto 170px; align-items: center; gap: 12px; padding: 4px 0; }
+#propose { margin-top: 10px; }
 #models small { color: var(--muted); }
 #settingserror { color: var(--bad); margin-top: 8px; }
 #usage b { color: var(--text); }

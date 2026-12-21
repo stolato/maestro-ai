@@ -176,7 +176,7 @@ func (a *App) follow(p *proc, replay int64) {
 	delete(a.procs, p.sid)
 	if !p.stopped {
 		stderr, _ := os.ReadFile(runFile(p.sid, ".err"))
-		a.errs[p.sid] = strings.TrimSpace("O processo do PM terminou.\n" + string(stderr))
+		a.errs[p.sid] = strings.TrimSpace("O processo do Claude terminou.\n" + string(stderr))
 	}
 	removeRunFiles(p.sid)
 }
@@ -229,7 +229,7 @@ func (a *App) handle(p *proc, line []byte) {
 			p.limitedUntil = time.UnixMilli(a.usage.Session.ResetsAt)
 		}
 		if p.live && d.Subtype == "success" && d.Result != "" {
-			go a.notify(p.sid, "PM respondeu", d.Result)
+			go func() { a.notify(p.sid, a.boss()+" respondeu", d.Result) }()
 		}
 	}
 }
@@ -299,7 +299,7 @@ func (a *App) Answer(sid, reqID string, allow bool, answers map[string]string) e
 	defer a.mu.Unlock()
 	p := a.procs[sid]
 	if p == nil {
-		return errors.New("o processo do PM não está mais rodando")
+		return errors.New("o processo do Claude não está mais rodando")
 	}
 	r, ok := p.take(reqID)
 	if !ok {

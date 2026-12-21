@@ -36,7 +36,7 @@ function append(entries) {
     else if (e.role === 'note') log.append(el('p', { className: 'note', textContent: e.text }))
     else if (e.text.startsWith('[Request interrupted by user')) log.append(el('p', { className: 'note', textContent: 'Você interrompeu' }))
     else {
-      const who = e.role === 'user' ? (agent ? 'PM' : 'Você') : agent ? current().type : 'PM'
+      const who = e.role === 'user' ? (agent ? boss() : 'Você') : agent ? current().type : boss()
       const time = new Date(e.time || e.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
       log.append(el('div', { className: e.role }, el('div', { className: 'meta' }, el('b', { textContent: who }), ' · ' + time),
         e.html ? el('div', { className: 'body md' }, richText(e.html, '')) : messageBody(e.text)))
@@ -70,7 +70,7 @@ function openSession(id) {
 
 function threads() {
   const waiting = new Set(state.pending.map(r => r.agentId))
-  return [{ id: '', type: 'PM', description: state.owner === 'outside' ? 'aberto no terminal ou IDE' : 'conversa principal', status: state.busy ? 'running' : '', cost: state.cost, context: state.context, model: state.model }, ...state.agents]
+  return [{ id: '', type: boss(), description: state.owner === 'outside' ? 'aberto no terminal ou IDE' : 'conversa principal', status: state.busy ? 'running' : '', cost: state.cost, context: state.context, model: state.model }, ...state.agents]
     .map(a => waiting.has(a.id) ? { ...a, status: 'waiting' } : a)
 }
 const current = () => threads().find(a => a.id === agent) || threads()[0]
@@ -99,7 +99,7 @@ const percent = cost => { const p = 100 * (cost || 0) / (totalCost() || 1); retu
 
 // Who spends the most in this conversation, all runs of an agent added together.
 function renderShare() {
-  const byType = new Map([['PM', state.cost || 0]])
+  const byType = new Map([[boss(), state.cost || 0]])
   for (const a of state.agents) byType.set(a.type, (byType.get(a.type) || 0) + a.cost)
   const rows = [...byType].filter(([, c]) => c > 0).sort((a, b) => b[1] - a[1])
   $('share').hidden = !rows.length
@@ -114,7 +114,7 @@ const BIG = 200000
 const bigDismissed = new Set()
 function renderBig() {
   $('big').hidden = !$('away').hidden || !!agent || !!doc || !(state.context > BIG) || bigDismissed.has(sid) || state.pending.length > 0
-  const text = `Conversa grande: ${thousands(state.context)} tokens relidos a cada passo do PM. Ao mudar de assunto, vale começar outra.`
+  const text = `Conversa grande: ${thousands(state.context)} tokens relidos a cada passo. Ao mudar de assunto, vale começar outra.`
   if ($('big').firstElementChild.textContent !== text) $('big').firstElementChild.textContent = text
 }
 
@@ -124,9 +124,48 @@ function renderLimited() {
   $('limited').hidden = !state.limited
   if (!state.limited) return
   const time = new Date(state.limited).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-  const text = `O limite de uso acabou e volta às ${time}. ${autoResume ? 'O PM vai continuar sozinho.' : ''}`
+  const text = `O limite de uso acabou e volta às ${time}. ${autoResume ? boss() + ' vai continuar sozinho.' : ''}`
   if ($('limited').firstElementChild.textContent !== text) $('limited').firstElementChild.textContent = text
   $('limitedauto').hidden = autoResume
+}
+
+// --- A project without agents is a plain chat with Claude, which can propose a team
+let team = true
+const boss = () => team ? 'PM' : 'Claude'
+const inviteKey = () => 'noInvite:' + projectDir
+
+async function refreshTeam() {
+  const dir = projectDir, has = !dir || (await api.AgentModels()).length > 0
+  if (dir !== projectDir) return
+  const changed = has !== team
+  team = has
+  $('text').placeholder = $('text').ariaLabel = `Mensagem para o ${boss()}`
+  $('back').textContent = `← ${boss()}`
+  $('back').title = `Voltar ao ${boss()} (Esc)`
+  $('empty').textContent = team ? 'Diga ao PM o que você precisa. Os agentes que ele chamar aparecem na lateral.' : 'Diga ao Claude o que você precisa.'
+  if (changed && sid) doc ? render() : open(agent) // the names in the thread change too
+}
+setInterval(() => refreshTeam().catch(() => {}), 5000)
+
+function renderInvite() {
+  $('invite').hidden = team || !sid || !!agent || !!doc || state.busy || state.pending.length > 0 || !$('away').hidden || !!localStorage.getItem(inviteKey())
+}
+
+const TEAM_PROMPT = `Analise este projeto e proponha uma equipe de agentes para ele. Eu falo só com você, que fica no papel de PM e delega.
+
+1. Leia a estrutura, as linguagens e os documentos (README, CLAUDE.md, backlog). Não altere nada ainda.
+2. Diga com franqueza se vale a pena. Agentes compensam quando há partes bem separadas; em projeto pequeno gastam mais e atrapalham. Se não valer, explique em poucas linhas e pare.
+3. Se valer, proponha o menor número de agentes que resolva. Pergunte com AskUserQuestion, em múltipla escolha, quais eu quero: na descrição de cada um, a parte do projeto que ele cuida e o modelo sugerido (opus, sonnet ou haiku). No máximo 4 opções por pergunta.
+4. Só depois da minha resposta, crie .claude/agents/<nome>.md para cada escolhido, com name, description e model no cabeçalho e, no corpo, as pastas que ele pode alterar, as regras do projeto e como testar. Não sobrescreva arquivos que já existem.
+5. Acrescente ao CLAUDE.md da raiz uma seção curta "Equipe de agentes": você é o PM, não altera a parte de um agente, delega a ele e confere o resultado. Crie o arquivo se não existir e preserve o que já está nele.
+6. Não faça commit. No fim, liste o que criou e avise que os agentes entram na minha próxima mensagem.`
+
+async function proposeTeam() {
+  $('settingsbox').close()
+  if (offset > 0 || state.busy || state.owner === 'outside') newSession()
+  else open('')
+  if (await sendText(TEAM_PROMPT)) localStorage.setItem(inviteKey(), '1')
+  render()
 }
 
 // --- Backlog items can be handed to the PM
@@ -135,7 +174,7 @@ function addAskButtons() {
     const li = box.parentElement, copy = li.cloneNode(true)
     copy.querySelectorAll('ul, ol, input').forEach(x => x.remove())
     const text = copy.textContent.trim().replace(/\s+/g, ' ')
-    const b = el('button', { type: 'button', className: 'ask', textContent: 'Pedir ao PM', ariaLabel: 'Pedir ao PM: ' + text.slice(0, 80), onclick: () => {
+    const b = el('button', { type: 'button', className: 'ask', textContent: 'Pedir ao ' + boss(), ariaLabel: `Pedir ao ${boss()}: ` + text.slice(0, 80), onclick: () => {
       open('')
       const item = `Vamos fazer este item do backlog: "${text.length > 500 ? text.slice(0, 500) + '…' : text}"`
       $('text').value = [$('text').value.trim(), item].filter(Boolean).join('\n\n')
@@ -180,8 +219,10 @@ async function openSettings() {
     return el('label', {}, el('span', { textContent: name }), el('small', { textContent: cost ? percent(cost) + ' do gasto' : '' }), select)
   }
   const saveSettings = change => api.SaveSettings(Object.assign(s, change))
-  $('models').replaceChildren(row('PM', s.model, 'Padrão', state.cost, model => saveSettings({ model })),
+  $('models').replaceChildren(row(boss(), s.model, 'Padrão', state.cost, model => saveSettings({ model })),
     ...agents.map(a => row(a.name, a.model, 'Igual ao do PM', total(a.name), model => api.SetAgentModel(a.name, model))))
+  $('propose').hidden = agents.length > 0
+  $('modelshint').hidden = !agents.length
   $('autoresume').checked = s.autoResume
   $('autoresume').onchange = e => saveSettings({ autoResume: e.target.checked }).then(() => { autoResume = s.autoResume; render() }, fault)
   if (!$('settingsbox').open) $('settingsbox').showModal()
@@ -200,14 +241,14 @@ function render() {
   const running = state.agents.filter(a => a.status === 'running').length
   $('log').hidden = !!doc
   $('doc').hidden = !doc
-  $('title').textContent = doc === CHANGES ? 'Mudanças não commitadas' : doc || (agent ? `${cur.type}: ${cur.description}` : 'PM')
+  $('title').textContent = doc === CHANGES ? 'Mudanças não commitadas' : doc || (agent ? `${cur.type}: ${cur.description}` : boss())
   $('title').title = $('title').textContent
   $('back').hidden = !agent && !doc
   const status = running === 0 ? 'nenhum agente rodando' : running === 1 ? '1 agente rodando' : `${running} agentes rodando`
   if ($('status').textContent !== status) $('status').textContent = status
   const agentRunning = agent && !doc && cur.status !== 'done' && state.agents.find(a => a.id === agent)?.status === 'running'
   $('stop').hidden = state.owner !== 'app' || !(agentRunning || (state.busy && (!agent || doc)))
-  $('stop').textContent = agentRunning ? `Parar ${cur.type}` : 'Interromper PM'
+  $('stop').textContent = agentRunning ? `Parar ${cur.type}` : 'Interromper ' + boss()
   $('stop').onclick = () => (agentRunning ? api.StopAgent(sid, cur.id) : api.Interrupt(sid)).then(refresh, fail)
   $('working').hidden = !!doc || cur.status !== 'running'
   $('working').lastChild.textContent = `${cur.type} está trabalhando${lastTool ? ' · ' + lastTool : '…'}`
@@ -218,7 +259,7 @@ function render() {
   $('error').hidden = !error
   if ($('error').textContent !== error) $('error').textContent = error
   const atEnd = isAtEnd()
-  renderBig(); renderLimited()
+  renderBig(); renderLimited(); renderInvite()
   renderRequest(state.pending[0])
   if (atEnd && $('bottom').hidden) scrollToEnd()
 }
@@ -229,7 +270,7 @@ function renderRequest(r) {
   if (!r) { requestId = ''; return }
   if (r.id === requestId) return
   requestId = r.id
-  const who = state.agents.find(a => a.id === r.agentId)?.type || 'PM'
+  const who = state.agents.find(a => a.id === r.agentId)?.type || boss()
   const questions = r.tool === 'AskUserQuestion' ? r.input.questions : null
   const answer = (allow, answers = {}) => api.Answer(sid, r.id, allow, answers).then(refresh, fail)
   if (questions) {
@@ -264,7 +305,7 @@ function questionSteps(form, id, who, questions, answer) {
       review ? summary() : question(questions[i], d.picks[i], next, () => answered(i)),
       el('div', { className: 'row' },
         ...(i > 0 ? [el('button', { type: 'button', textContent: 'Voltar', onclick: () => go(i - 1) })] : []), next,
-        el('button', { type: 'button', className: 'quiet', textContent: 'Responder no chat', title: 'Dispensa as perguntas para você escrever ao PM', onclick: () => finish(false).then(() => $('text').focus()) })))
+        el('button', { type: 'button', className: 'quiet', textContent: 'Responder no chat', title: 'Dispensa as perguntas para você responder escrevendo', onclick: () => finish(false).then(() => $('text').focus()) })))
     form.scrollTop = 0
     form.onsubmit = ev => {
       ev.preventDefault()
@@ -328,6 +369,7 @@ async function loadProject(dir) {
   $('project').title = dir || ''
   projectDir = dir; docs = []
   if (!dir) return
+  await refreshTeam()
   refreshDocs(); refreshChanges()
   const list = await api.Sessions()
   $('sessions').replaceChildren(...list.map(s => new Option(s.title, s.id)))
@@ -572,16 +614,21 @@ $('composer').onsubmit = async e => {
   e.preventDefault()
   if ($('send').disabled) return
   const text = [$('text').value.trim(), attached.length ? [ATTACHED, ...attached].join('\n') : ''].filter(Boolean).join('\n\n')
+  if (!await sendText(text)) return
+  $('text').value = ''
+  attached = []; renderAttached()
+  $('send').disabled = true
+}
+
+async function sendText(text) {
   sendError = ''
   const echo = { role: 'user', text, at: Date.now() }
   try {
     await api.Send(sid, text)
-    $('text').value = ''
-    attached = []; renderAttached()
-    $('send').disabled = true
     echoes.push(echo)
     agent || doc ? open('') : append([echo])
     refresh()
+    return true
   } catch (err) { fail(err) }
 }
 
@@ -610,10 +657,13 @@ setInterval(() => refreshUsage().catch(() => {}), 5000)
 onfocus = () => { api.SetFocused(true); showAway().catch(() => {}) }
 onblur = () => { api.SetFocused(false); localStorage.setItem('seenAt', Date.now()) }
 setInterval(markSeen, 5000)
+$('inviteyes').onclick = $('propose').onclick = proposeTeam
+$('inviteno').onclick = () => { localStorage.setItem(inviteKey(), '1'); render() }
 $('settings').onclick = () => openSettings().catch(fail)
 $('limitedauto').onclick = async () => {
   try { await api.SaveSettings({ ...await api.Settings(), autoResume: true }); autoResume = true; render() } catch (e) { fail(e) }
 }
+api.Version().then(v => { $('version').textContent = 'Maestro ' + v })
 api.Settings().then(s => { autoResume = s.autoResume })
 api.SetFocused(document.hasFocus())
 window.runtime.EventsOn('open', id => { // a notification was clicked

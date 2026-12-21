@@ -45,13 +45,14 @@
   </header>
   <div id="log" tabindex="0" role="log" aria-labelledby="title"></div>
   <article id="doc" class="md" tabindex="0" aria-labelledby="title" hidden></article>
-  <p id="empty" hidden>Diga ao PM o que você precisa. Os agentes que ele chamar aparecem na lateral.</p>
+  <p id="empty" hidden></p>
   <div id="foot">
     <button id="bottom" hidden>↓ Ir para o fim</button>
     <p id="working" hidden><i class="spin"></i><span></span></p>
     <p id="error" role="alert" hidden></p>
     <div id="limited" role="status" hidden><span></span><button id="limitedauto">Continuar sozinho</button></div>
     <section id="away" aria-label="Enquanto você estava fora" hidden></section>
+    <div id="invite" hidden><span>Este projeto não tem agentes. Quer que o Claude analise e proponha uma equipe? Nada é criado sem o seu OK.</span><button id="inviteyes">Analisar</button><button id="inviteno" class="quiet">Agora não</button></div>
     <div id="big" role="status" hidden><span></span><button id="bignew">Nova conversa</button><button id="bigclose" class="quiet" aria-label="Dispensar aviso">×</button></div>
     <form id="request" aria-label="Pedido do agente" hidden></form>
     <form id="composer">
@@ -78,12 +79,13 @@
     <h2 id="settingstitle">Ajustes</h2>
     <h3>Modelos</h3>
     <div id="models"></div>
-    <p class="hint">O do PM vale na hora. O dos agentes fica gravado em <code>.claude/agents</code>, vale também na IDE e entra na próxima mensagem com o PM parado.</p>
+    <button type="button" id="propose" hidden>Analisar e propor uma equipe de agentes</button>
+    <p class="hint" id="modelshint">O do PM vale na hora. O dos agentes fica gravado em <code>.claude/agents</code>, vale também na IDE e entra na próxima mensagem com o PM parado.</p>
     <h3>Limite de uso</h3>
     <label><input type="checkbox" id="autoresume"> Continuar sozinho quando o limite resetar</label>
-    <p class="hint">O PM recebe uma mensagem para seguir de onde parou. O app precisa estar aberto.</p>
+    <p class="hint">A conversa recebe uma mensagem para seguir de onde parou. O app precisa estar aberto.</p>
     <p id="settingserror" role="alert" hidden></p>
-    <button class="primary">Fechar</button>
+    <footer><small id="version"></small><button class="primary">Fechar</button></footer>
   </form>
 </dialog>
 </body>

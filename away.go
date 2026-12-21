@@ -51,7 +51,7 @@ func (a *App) watch(now time.Time) {
 	a.keepAwake(awake)
 	for _, sid := range resume {
 		if err := a.Send(sid, resumeMessage); err == nil {
-			a.notify(sid, "Limite resetado", "O PM voltou a trabalhar.")
+			a.notify(sid, "Limite resetado", a.boss()+" voltou a trabalhar.")
 		}
 	}
 }

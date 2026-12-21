@@ -93,3 +93,29 @@ esac; done
 		t.Error("must let the Mac sleep when the work ends")
 	}
 }
+
+func TestAgentsChangedAndBoss(t *testing.T) {
+	dir := t.TempDir()
+	a := &App{project: dir}
+	start := time.Now().Add(-time.Hour)
+	if agentsChanged(dir, start) || a.boss() != "Claude" {
+		t.Error("a project without agents is a plain chat")
+	}
+	agents := filepath.Join(dir, ".claude", "agents")
+	os.MkdirAll(agents, 0o700)
+	f := filepath.Join(agents, "ux.md")
+	os.WriteFile(f, []byte("---\nname: ux\n---\nx"), 0o600)
+	if !agentsChanged(dir, start) || a.boss() != "PM" {
+		t.Error("a new agent must be noticed")
+	}
+	old := start.Add(-time.Hour)
+	os.Chtimes(f, old, old)
+	os.Chtimes(agents, old, old)
+	if agentsChanged(dir, start) {
+		t.Error("nothing changed since the start")
+	}
+	os.Chtimes(f, time.Now(), time.Now())
+	if !agentsChanged(dir, start) {
+		t.Error("an edited agent must be noticed")
+	}
+}

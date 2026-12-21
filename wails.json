@@ -4,5 +4,8 @@
   "outputfilename": "Maestro",
   "author": {
     "name": "Luiz Carlos"
+  },
+  "info": {
+    "productVersion": "0.1.0"
   }
 }

@@ -126,20 +126,33 @@ func (a *App) SetAgentModel(name, model string) error {
 	if err != nil {
 		return err
 	}
-	if err := root.WriteFile(file, []byte(text), 0o644); err != nil {
-		return err
-	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	for _, p := range a.procs {
-		p.stale = true // agents are read when the process starts
-	}
-	return nil
+	return root.WriteFile(file, []byte(text), 0o644)
 }
 
-// restartIfStale ends an idle PM started with old settings; the caller starts it again. Call with a.mu held.
+// boss is what the main conversation is called: without agents there is nobody to manage.
+func (a *App) boss() string {
+	if len(a.AgentModels()) == 0 {
+		return "Claude"
+	}
+	return "PM"
+}
+
+// agentsChanged tells if agents were created, edited or removed, by anyone, after a moment.
+// Claude Code only reads them when it starts.
+func agentsChanged(project string, since time.Time) bool {
+	dir := filepath.Join(project, ".claude", "agents")
+	files, _ := filepath.Glob(filepath.Join(dir, "*.md"))
+	for _, f := range append(files, dir) {
+		if st, err := os.Stat(f); err == nil && st.ModTime().After(since) {
+			return true
+		}
+	}
+	return false
+}
+
+// restartIfStale ends an idle PM started with old settings or agents; the caller starts it again. Call with a.mu held.
 func (a *App) restartIfStale(p *proc) bool {
-	if !p.stale || a.working(p) || !p.live || len(p.pending) > 0 {
+	if !(p.stale || agentsChanged(a.project, p.started)) || a.working(p) || !p.live || len(p.pending) > 0 {
 		return false
 	}
 	p.stopped = true

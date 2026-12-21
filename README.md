@@ -7,6 +7,7 @@ Projeto independente, sem vínculo com a Anthropic.
 ## O que faz
 
 - Conversa com o PM e mostra quais agentes estão rodando, terminaram ou precisam de você. Dá para abrir a thread de cada um e parar um deles.
+- Em projeto sem agentes, vira um chat com o Claude, que pode analisar o projeto e propor uma equipe.
 - Decisões em passo a passo de múltipla escolha, pedidos de permissão e notificações.
 - Anexos por colar, arrastar ou escolher. O PM repassa o caminho do arquivo aos agentes.
 - Documentos `.md` do projeto, mudanças não commitadas e botão "Pedir ao PM" nos itens do `BACKLOG.md`.
@@ -17,7 +18,7 @@ Projeto independente, sem vínculo com a Anthropic.
 
 - macOS, com o Claude Code instalado e logado
 - Go 1.26 ou mais novo e [Wails v2](https://wails.io)
-- Um projeto em git com os agentes em `.claude/agents/*.md`
+- Um projeto, de preferência em git. Os agentes ficam em `.claude/agents/*.md`
 - Opcional: certificado "Apple Development", sem o qual o macOS recusa as notificações
 
 ## Compilar
@@ -26,6 +27,8 @@ Projeto independente, sem vínculo com a Anthropic.
 ./build.sh                       # gera e assina build/bin/Maestro.app
 go test ./...
 ```
+
+A versão fica em `info.productVersion`, no `wails.json`, e aparece em Ajustes.
 
 Para desenvolver com o app de verdade aberto, use outra pasta de dados:
 
