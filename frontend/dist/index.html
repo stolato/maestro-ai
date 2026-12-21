@@ -75,6 +75,19 @@
     </form>
   </div>
 </main>
+<div id="welcome" hidden>
+  <div class="card">
+    <img src="icon.png" width="72" height="72" alt="">
+    <h1>Boas-vindas ao Maestro</h1>
+    <p class="hint">Converse com um PM e acompanhe os agentes do Claude Code no seu projeto.</p>
+    <ol>
+      <li id="stepclaude"><div><b>Instalar o Claude Code</b><small></small></div><button type="button"></button></li>
+      <li id="steplogin"><div><b>Entrar na sua conta</b><small></small></div><button type="button"></button></li>
+      <li id="stepproject"><div><b>Escolher o projeto</b><small></small></div><button type="button"></button></li>
+    </ol>
+    <p id="welcomeerror" role="alert" hidden></p>
+  </div>
+</div>
 <dialog id="settingsbox" aria-labelledby="settingstitle">
   <form method="dialog">
     <h2 id="settingstitle">Ajustes</h2>

@@ -62,12 +62,12 @@ Cole, arraste ou escolha arquivos de até 20 MB. O PM repassa o caminho ao agent
 
 ## Instalar
 
-Você precisa de um Mac com macOS 12 ou mais novo e do [Claude Code](https://code.claude.com) instalado e logado.
+Você precisa de um Mac com macOS 12 ou mais novo e de uma conta do Claude (Pro, Max ou Console).
 
 1. Baixe o DMG da [última versão](https://github.com/stolato/maestro-ai/releases/latest). Serve para Macs Intel e Apple Silicon.
 2. Arraste o Maestro para a pasta Aplicativos e abra de lá.
 3. O macOS vai bloquear na primeira vez, porque o app não tem assinatura paga da Apple. Vá em **Ajustes do Sistema → Privacidade e Segurança** e clique em **Abrir Mesmo Assim**.
-4. Escolha a pasta do projeto no canto superior esquerdo.
+4. A tela de boas-vindas instala o [Claude Code](https://code.claude.com) com o instalador oficial, se ainda não tiver, abre o login e pede a pasta do projeto.
 
 **Atualizações:** o app consulta o GitHub ao abrir e a cada 6 horas. Quando sai uma versão nova, aparece o botão **Atualizar**. Ele troca o app e reabre, sem interromper quem está trabalhando.
 

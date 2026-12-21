@@ -651,6 +651,38 @@ function resetText(ms) {
   return `reseta ${d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })} ${time}`
 }
 
+// --- Welcome: install Claude Code, sign in, pick a project
+let busySetup = ''
+async function start() {
+  const s = await api.Setup()
+  if (s.claude && s.loggedIn && s.project) { $('welcome').hidden = true; return loadProject(s.project) }
+  $('welcome').hidden = false
+  const step = (id, done, ready, text, label, action) => {
+    const li = $(id), b = li.querySelector('button')
+    li.className = done ? 'done' : ready ? '' : 'later'
+    li.querySelector('small').textContent = text
+    b.hidden = done || !ready
+    b.textContent = busySetup === id ? label[1] : label[0]
+    b.disabled = !!busySetup
+    b.className = ready && !done ? 'primary' : ''
+    b.onclick = () => run(id, action)
+  }
+  step('stepclaude', !!s.claude, true, s.claude ? `Versão ${s.claude} encontrada` : 'O instalador oficial da Anthropic, na sua pasta de usuário. Leva cerca de um minuto.',
+    ['Instalar', 'Instalando…'], () => api.InstallClaude())
+  step('steplogin', s.loggedIn, !!s.claude, s.loggedIn ? 'Conectado' : 'Abre o Terminal para entrar com a conta do Claude (Pro, Max ou Console). Volte aqui depois.',
+    ['Entrar', 'Aguardando o login…'], async () => { await api.Login(); await waitFor(x => x.loggedIn) })
+  step('stepproject', !!s.project, s.loggedIn, s.project || 'A pasta onde você trabalha com o Claude Code.',
+    ['Escolher pasta', 'Escolhendo…'], () => api.PickProject())
+}
+const waitFor = async ok => { for (let i = 0; i < 200; i++) { if (ok(await api.Setup())) return; await new Promise(r => setTimeout(r, 3000)) } }
+async function run(id, action) {
+  busySetup = id; $('welcomeerror').hidden = true
+  await start()
+  try { await action() } catch (e) { $('welcomeerror').textContent = String(e); $('welcomeerror').hidden = false }
+  busySetup = ''
+  await start()
+}
+
 // --- New version of the app
 let updating = false
 async function refreshUpdate() {
@@ -706,5 +738,5 @@ window.runtime.EventsOn('open', id => { // a notification was clicked
   $('sessions').value = id
   openSession(id)
 })
-api.Project().then(loadProject).catch(fail)
+start().catch(fail)
 setInterval(refresh, 1000)

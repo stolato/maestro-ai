@@ -100,6 +100,19 @@ nav small { display: block; padding-left: 16px; font-size: 12px; color: var(--mu
 #project { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #settings { font-size: 12.5px; }
 dialog { width: min(480px, 90vw); border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); padding: 20px 22px; box-shadow: 0 16px 50px #0006; }
+#welcome { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 24px; background: var(--bg); overflow-y: auto; }
+#welcome[hidden] { display: none; }
+#welcome .card { width: min(520px, 100%); text-align: center; }
+#welcome h1 { font-size: 22px; margin: 14px 0 4px; }
+#welcome ol { list-style: none; margin: 24px 0 0; padding: 0; text-align: left; counter-reset: step; }
+#welcome li { counter-increment: step; display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; }
+#welcome li::before { content: counter(step); flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+#welcome li.done::before { content: "✓"; color: var(--bg); background: var(--run); border-color: transparent; font-weight: 700; }
+#welcome li.later { opacity: .55; }
+#welcome li div { flex: 1; min-width: 0; }
+#welcome li small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+#welcome li button[hidden] { display: none; }
+#welcomeerror { color: var(--bad); white-space: pre-wrap; text-align: left; font-size: 12.5px; margin-top: 10px; }
 dialog::backdrop { background: #0005; }
 dialog h2 { font-size: 17px; margin: 0; }
 dialog h3 { font-size: 13px; margin: 18px 0 6px; }
