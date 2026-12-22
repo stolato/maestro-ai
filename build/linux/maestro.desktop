@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Maestro
+Comment=Converse com um PM e acompanhe os agentes do Claude Code
+Exec=maestro
+Icon=maestro
+Terminal=false
+Categories=Development;
+StartupWMClass=maestro

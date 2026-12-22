@@ -6,7 +6,7 @@
 
 **Converse com um PM e acompanhe os agentes do [Claude Code](https://code.claude.com) trabalhando no seu projeto.**
 
-App para macOS · Go + [Wails](https://wails.io) · [Licença MIT](LICENSE)
+App para macOS e Linux · Go + [Wails](https://wails.io) · [Licença MIT](LICENSE)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/conversa-dark.png">
@@ -17,7 +17,7 @@ App para macOS · Go + [Wails](https://wails.io) · [Licença MIT](LICENSE)
 
 Você fala só com o PM. Ele divide o trabalho entre os agentes do projeto (backend, mobile, web, UX…), e o Maestro mostra quem está rodando, quem terminou e quem precisa de você.
 
-O app usa o Claude Code instalado no seu Mac, com o seu login e os agentes que você já tem em `.claude/agents`. Projeto independente, sem vínculo com a Anthropic.
+O app usa o Claude Code instalado no seu computador, com o seu login e os agentes que você já tem em `.claude/agents`. Projeto independente, sem vínculo com a Anthropic.
 
 ## O que dá para fazer
 
@@ -49,7 +49,7 @@ Veja as mudanças não commitadas por pasta e leia os documentos `.md` do projet
 - Ver quanto cada um pesa no gasto da conversa. É uma estimativa pelos preços de tabela.
 - Acompanhar o limite da sessão e da semana, com a hora em que resetam.
 - Continuar sozinho quando o limite resetar, se você ligar a opção.
-- Manter o Mac acordado só enquanto há trabalho.
+- Manter o computador acordado só enquanto há trabalho.
 - Escolher o tema (claro, escuro ou igual ao sistema) e o tamanho do texto da conversa.
 
 <br clear="both">
@@ -64,7 +64,11 @@ Cole um print com `⌘V`, ou cole, arraste ou escolha arquivos de até 20 MB. Ar
 
 ## Instalar
 
-Você precisa de um Mac com macOS 12 ou mais novo e de uma conta do Claude (Pro, Max ou Console).
+Você precisa de uma conta do Claude (Pro, Max ou Console).
+
+### macOS
+
+Precisa do macOS 12 ou mais novo.
 
 1. Baixe o DMG da [última versão](https://github.com/stolato/maestro-ai/releases/latest). Serve para Macs Intel e Apple Silicon.
 2. Arraste o Maestro para a pasta Aplicativos e abra de lá.
@@ -77,9 +81,26 @@ Você precisa de um Mac com macOS 12 ou mais novo e de uma conta do Claude (Pro,
 
 **Notificações:** o macOS só as libera para apps assinados com um certificado. A versão do DMG não tem, então para recebê-las é preciso compilar em um Mac com certificado "Apple Development".
 
+### Linux
+
+Precisa do WebKitGTK 4.1: `webkit2gtk-4.1` no Arch, `libwebkit2gtk-4.1-0` no Debian e no Ubuntu 22.04 ou mais novo.
+
+1. Baixe o `Maestro-…-linux-amd64.tar.gz` da [última versão](https://github.com/stolato/maestro-ai/releases/latest).
+2. Extraia e rode `maestro/install.sh`. Ele instala só para o seu usuário, sem root: o programa em `~/.local/bin` e o atalho no menu de aplicativos.
+3. A tela de boas-vindas segue como no macOS. O login abre no seu terminal.
+
+Diferenças do macOS:
+
+- **Fechar a janela fecha o app.** Os PMs e os agentes continuam trabalhando e aparecem de novo quando você abre o Maestro. Abrir o app outra vez com ele já aberto só traz a janela para a frente.
+- **Quem está trabalhando aparece no título da janela**, por exemplo `Maestro (2)` ou `Maestro (!)`, em vez do ícone do Dock.
+- **Colar prints e arquivos copiados** usa o `wl-paste` (pacote `wl-clipboard`) no Wayland ou o `xclip` no X11.
+- **Manter acordado** usa o `systemd-inhibit`: o computador não suspende sozinho enquanto há trabalho, mas fechar a tampa ainda suspende.
+- **Atualizar** abre a página da versão nova. Baixe e rode o `install.sh` de novo.
+- Os atalhos usam `Ctrl` no lugar de `⌘`.
+
 ### Compilar
 
-Com Go 1.26 ou mais novo:
+Com Go 1.26 ou mais novo. No macOS:
 
 ```sh
 go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
@@ -91,7 +112,16 @@ open build/bin/Maestro.app
 
 O `build.sh` assina com o seu certificado, se houver. As atualizações pelo app mantêm essa assinatura.
 
+No Linux não precisa do CLI do Wails, só do GTK 3 e do WebKitGTK 4.1 com os headers (`gtk3 webkit2gtk-4.1` no Arch, `libgtk-3-dev libwebkit2gtk-4.1-dev` no Debian e no Ubuntu):
+
+```sh
+./build.sh
+./build/bin/maestro
+```
+
 ## Atalhos
+
+No Linux, use `Ctrl` no lugar de `⌘`.
 
 | Tecla | Ação |
 |---|---|
@@ -100,7 +130,7 @@ O `build.sh` assina com o seu certificado, se houver. As atualizações pelo app
 | `⌘N` | Nova conversa |
 | `⌘F` | Buscar na conversa |
 | `⌘,` | Ajustes |
-| `⌘W` | Esconder a janela: os agentes continuam, e o ícone do Dock a traz de volta |
+| `⌘W` | Esconder a janela: os agentes continuam, e o ícone do Dock a traz de volta (só no macOS) |
 | `⌘Q` | Fechar o app |
 | `Esc` | Voltar ao PM |
 | `Shift+Enter` | Quebrar linha na mensagem |
@@ -115,7 +145,7 @@ O `build.sh` assina com o seu certificado, se houver. As atualizações pelo app
 ## Desenvolver
 
 ```sh
-go test ./...
+go test ./...                    # no Linux: go test -tags webkit2_41 ./...
 CLAUDE_AGENTS_DIR=/tmp/maestro-dev wails dev
 ```
 
@@ -127,7 +157,7 @@ CLAUDE_AGENTS_DIR=/tmp/maestro-dev wails dev
 | `internal/app` | A janela, os processos do PM, permissões, anexos, mudanças e ajustes |
 | `internal/claude` | Leitura das conversas do Claude Code e cálculo do gasto |
 | `frontend/dist` | Interface em HTML, CSS e JavaScript puros, sem npm |
-| `build` | Ícone, configuração do pacote e do DMG para macOS |
+| `build` | Ícone; pacote e DMG do macOS em `darwin`, atalho, instalador e tar.gz do Linux em `linux` |
 | `docs` | Imagens deste README |
 
 A versão fica em `info.productVersion`, no `wails.json`.

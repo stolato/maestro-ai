@@ -3,7 +3,6 @@ package app
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"regexp"
 	"strings"
 	"time"
@@ -36,7 +35,7 @@ func (a *App) workers(p *proc) int {
 	return n
 }
 
-// watch runs every few seconds: keeps the Mac awake while there is work, and goes on after a usage limit.
+// watch runs every few seconds: keeps the computer awake while there is work, and goes on after a usage limit.
 func (a *App) watch(now time.Time) {
 	auto := a.Settings().AutoResume
 	var resume []string
@@ -67,15 +66,15 @@ func (a *App) watch(now time.Time) {
 	}
 }
 
-// keepAwake only prevents idle sleep: closing the lid still sleeps. -w ends it with the app, even after a crash.
+// keepAwake only prevents idle sleep: closing the lid still sleeps. The helper ends with the app, even after a crash.
 func (a *App) keepAwake(on bool) {
 	if on && a.caffeinate == nil {
-		cmd := exec.Command("caffeinate", "-i", "-w", fmt.Sprint(os.Getpid()))
+		cmd := awakeCommand(os.Getpid())
 		if cmd.Start() == nil {
 			a.caffeinate = cmd
 		}
 	} else if !on && a.caffeinate != nil {
-		a.caffeinate.Process.Kill()
+		stopAwake(a.caffeinate)
 		a.caffeinate.Wait()
 		a.caffeinate = nil
 	}

@@ -78,7 +78,7 @@ func (a *App) InstallClaude() error {
 	return nil
 }
 
-// Login opens Terminal on the sign-in of Claude Code: it needs a browser and a terminal, so it cannot run inside the app.
+// Login opens a terminal on the sign-in of Claude Code: it needs a browser and a terminal, so it cannot run inside the app.
 func (a *App) Login() error {
 	claude := claudePath()
 	if claude == "" {
@@ -93,5 +93,5 @@ func (a *App) Login() error {
 	if err := os.WriteFile(script, []byte(body), 0o700); err != nil {
 		return err
 	}
-	return exec.Command("open", "-a", "Terminal", script).Run()
+	return openTerminal(script)
 }

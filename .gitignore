@@ -2,3 +2,4 @@ build/bin
 *.dmg
 .DS_Store
 frontend/wailsjs
+*.tar.gz

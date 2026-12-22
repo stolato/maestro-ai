@@ -2,15 +2,32 @@ package app
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
+// toolsPath has only the commands the tests use, so a Claude Code installed in /usr/bin, as Linux packages do, stays out.
+func toolsPath(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	for _, name := range []string{"sh", "mkdir", "chmod"} {
+		p, err := exec.LookPath(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(p, filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
 func TestSetup(t *testing.T) {
 	home, bin := t.TempDir(), t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv("PATH", bin+":/usr/bin:/bin")
+	t.Setenv("PATH", bin+":"+toolsPath(t))
 	a := &App{project: "/p"}
 	if s := a.Setup(); s != (Setup{Project: "/p"}) {
 		t.Errorf("without Claude Code: %+v", s)
@@ -34,7 +51,7 @@ echo '{"loggedIn": `+loggedIn+`}'; [ `+loggedIn+` = true ]
 func TestInstallClaude(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	t.Setenv("PATH", "/usr/bin:/bin")
+	t.Setenv("PATH", toolsPath(t))
 	old := installScript
 	t.Cleanup(func() { installScript = old })
 	a := &App{}

@@ -1,5 +1,12 @@
 const $ = id => document.getElementById(id)
 const api = window.go.app.App
+// macOS uses ⌘ and has the window buttons on the sidebar; Linux uses Ctrl and a normal title bar.
+const mac = /Mac/.test(navigator.platform)
+const mod = e => mac ? e.metaKey : e.ctrlKey
+if (!mac) {
+  document.body.classList.add('notmac')
+  for (const b of document.querySelectorAll('[title*="⌘"]')) b.title = b.title.replace('⌘', 'Ctrl+')
+}
 const LABEL = { running: 'rodando', done: 'terminou', interrupted: 'interrompido', stopped: 'parado', waiting: 'precisa de você' }
 
 let sid = '', agent = '', offset = 0, loaded = false, state = { agents: [], pending: [] }
@@ -567,11 +574,11 @@ document.onkeydown = e => {
   if ($('settingsbox').open) return
   if (e.key === 'Escape' && !$('find').hidden) return closeFind()
   // No Close item in the Window menu: ⌘W does what the red button does.
-  if (e.metaKey && e.key === 'w') { e.preventDefault(); return window.runtime.Hide() }
-  if (e.metaKey && e.key === 'f' && sid) { e.preventDefault(); return openFind() }
-  if (e.metaKey && e.key === ',') { e.preventDefault(); return openSettings().catch(fail) }
+  if (mac && e.metaKey && e.key === 'w') { e.preventDefault(); return window.runtime.Hide() }
+  if (mod(e) && e.key === 'f' && sid) { e.preventDefault(); return openFind() }
+  if (mod(e) && e.key === ',') { e.preventDefault(); return openSettings().catch(fail) }
   if (e.key === 'Escape' && (agent || doc)) open('')
-  if (!e.metaKey || !sid) return
+  if (!mod(e) || !sid) return
   if (e.key === 'n') { e.preventDefault(); newSession() }
   const t = threads()[e.key - 1] // ⌘1 is the PM, ⌘2 the first agent
   if (t) { e.preventDefault(); open(t.id) }
@@ -691,7 +698,7 @@ document.onpaste = async e => {
   if (e.clipboardData.getData('text/plain')) return
   e.preventDefault()
   if (e.clipboardData.files.length) return attach(e.clipboardData.files)
-  // The web view does not always see prints or files copied in Finder: ask macOS.
+  // The web view does not always see prints or files copied in Finder or a file manager: ask the system.
   uploading++; render()
   try {
     const path = await api.PasteClipboard()
