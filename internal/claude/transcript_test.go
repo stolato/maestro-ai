@@ -92,7 +92,7 @@ func TestSessionTitle(t *testing.T) {
 `)
 	write("cccccccc-3", `{"type":"summary"}`)
 	got := map[string]string{}
-	for _, s := range ListSessions(dir) {
+	for _, s := range ListSessions(dir, 20) {
 		got[s.ID] = s.Title
 	}
 	want := map[string]string{

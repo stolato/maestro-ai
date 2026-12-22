@@ -96,16 +96,15 @@ esac; done
 
 func TestAgentsChangedAndBoss(t *testing.T) {
 	dir := t.TempDir()
-	a := &App{project: dir}
 	start := time.Now().Add(-time.Hour)
-	if agentsChanged(dir, start) || a.boss() != "Claude" {
+	if agentsChanged(dir, start) || boss(dir) != "Claude" {
 		t.Error("a project without agents is a plain chat")
 	}
 	agents := filepath.Join(dir, ".claude", "agents")
 	os.MkdirAll(agents, 0o700)
 	f := filepath.Join(agents, "ux.md")
 	os.WriteFile(f, []byte("---\nname: ux\n---\nx"), 0o600)
-	if !agentsChanged(dir, start) || a.boss() != "PM" {
+	if !agentsChanged(dir, start) || boss(dir) != "PM" {
 		t.Error("a new agent must be noticed")
 	}
 	old := start.Add(-time.Hour)

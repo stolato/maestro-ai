@@ -237,7 +237,8 @@ func ListAgents(sessionDir string, aliveSince time.Time) []Agent {
 	return out
 }
 
-func ListSessions(dir string) []Session {
+// ListSessions returns the latest conversations, at most limit.
+func ListSessions(dir string, limit int) []Session {
 	out := []Session{}
 	files, _ := filepath.Glob(filepath.Join(dir, "*.jsonl"))
 	for _, f := range files {
@@ -247,16 +248,22 @@ func ListSessions(dir string) []Session {
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Updated > out[j].Updated })
-	out = out[:min(20, len(out))]
+	out = out[:min(limit, len(out))]
 	for i := range out {
 		path := filepath.Join(dir, out[i].ID+".jsonl")
-		if t := lastTitle(path); t != "" {
-			out[i].Title = t
-		} else if t := firstPrompt(path); t != "" {
+		if t := Title(path); t != "" {
 			out[i].Title = t
 		}
 	}
 	return out
+}
+
+// Title names a conversation, empty when nothing was said yet.
+func Title(path string) string {
+	if t := lastTitle(path); t != "" {
+		return t
+	}
+	return firstPrompt(path)
 }
 
 // firstPrompt names a conversation Claude Code gave no title, by the start of its first message, as claude --resume does.

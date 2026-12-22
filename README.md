@@ -27,6 +27,11 @@ O app usa o Claude Code instalado no seu computador, com o seu login e os agente
 - Parar um agente sem interromper os outros.
 - Fechar a janela sem parar quem está trabalhando: o app fica no Dock, como o Mail. Ao voltar, um resumo mostra o que terminou e o que foi commitado.
 - Receber notificação quando o PM responde ou precisa de você.
+- Trabalhar em vários projetos: troque pelo menu no nome do projeto e os agentes do anterior continuam. O menu mostra onde alguém trabalha, terminou ou precisa de você, e a notificação leva direto à conversa.
+- Responder num lugar só, com `Ctrl+I` (`⌘I` no Mac), às decisões e respostas que esperam por você em todos os projetos.
+- Pôr mensagens na fila com `Ctrl+Enter` (`⌘Enter` no Mac): cada uma vai quando o trabalho atual termina. A fila pausa se houver erro, interrupção ou pergunta.
+- Ir para um projeto, conversa, agente ou documento com `Ctrl+K` (`⌘K` no Mac).
+- Copiar uma resposta inteira ou só um bloco de código.
 - Ver no ícone do Dock quantos estão trabalhando, ou um **!** quando alguém espera você.
 
 ### Decidir passo a passo

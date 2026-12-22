@@ -1,0 +1,124 @@
+package app
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"github.com/stolato/maestro-ai/internal/claude"
+)
+
+// One window shows one project at a time. The PMs of the others go on working, and the page shows how they are.
+
+const maxRecent = 12
+
+type Project struct {
+	Dir    string `json:"dir"`
+	Status string `json:"status"` // waiting | news | running | ""
+	SID    string `json:"sid"`    // the conversation behind the status, except running
+	Count  int    `json:"count"`  // conversations in the inbox
+}
+
+func recentFile() string { return filepath.Join(configDir(), "projects") }
+
+// known lists the project on screen, the recent ones and those with a PM. Call with a.mu held.
+func (a *App) known() []string {
+	b, _ := os.ReadFile(recentFile())
+	var busy []string
+	for _, p := range a.procs {
+		busy = append(busy, p.project)
+	}
+	out := []string{}
+	for _, q := range a.queue {
+		busy = append(busy, q[0].Project)
+	}
+	slices.Sort(busy)
+	for _, dir := range slices.Concat([]string{a.project}, strings.Split(string(b), "\n"), busy) {
+		if st, err := os.Stat(dir); dir != "" && !slices.Contains(out, dir) && err == nil && st.IsDir() {
+			out = append(out, dir)
+		}
+	}
+	return out
+}
+
+// Projects tells how each project is. The answers in sid, the conversation on screen, count as seen.
+func (a *App) Projects(sid string) []Project {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	delete(a.news, sid)
+	out, inbox := []Project{}, a.waiting()
+	for _, dir := range a.known() {
+		g := Project{Dir: dir}
+		for id, p := range a.procs {
+			if p.project == dir && len(p.pending) > 0 {
+				g.Status, g.SID = "waiting", id
+			} else if p.project == dir && g.Status == "" && a.working(p) {
+				g.Status = "running"
+			}
+		}
+		for id, n := range a.news {
+			if n.project == dir && g.Status != "waiting" {
+				g.Status, g.SID = "news", id
+			}
+		}
+		for _, x := range inbox {
+			if x.Project == dir {
+				g.Count++
+			}
+		}
+		out = append(out, g)
+	}
+	return out
+}
+
+// OpenProject changes to a project already used in the app; others come from PickProject.
+func (a *App) OpenProject(dir string) error {
+	a.mu.Lock()
+	ok := slices.Contains(a.known(), dir)
+	a.mu.Unlock()
+	if !ok {
+		return errors.New("a pasta do projeto não foi encontrada: " + dir)
+	}
+	return a.setProject(dir)
+}
+
+func (a *App) PickProject() (string, error) {
+	dir, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: "Pasta do projeto"})
+	if err != nil || dir == "" {
+		return a.Project(), err
+	}
+	return dir, a.setProject(dir)
+}
+
+func (a *App) setProject(dir string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	recent := a.known() // before the change, so the project being left is kept
+	a.project = dir
+	recent = slices.Insert(slices.DeleteFunc(recent, func(d string) bool { return d == dir }), 0, dir)
+	if err := os.MkdirAll(configDir(), 0o700); err != nil {
+		return err
+	}
+	if err := os.WriteFile(recentFile(), []byte(strings.Join(recent[:min(maxRecent, len(recent))], "\n")), 0o600); err != nil {
+		return err
+	}
+	return os.WriteFile(configFile(), []byte(dir), 0o600)
+}
+
+// OtherSessions lists the latest conversations of the projects not on screen, by project.
+func (a *App) OtherSessions() map[string][]claude.Session {
+	a.mu.Lock()
+	dirs, project := a.known(), a.project
+	a.mu.Unlock()
+	out := map[string][]claude.Session{}
+	for _, dir := range dirs {
+		if dir != project {
+			out[dir] = claude.ListSessions(claude.TranscriptDir(dir), 8)
+		}
+	}
+	return out
+}

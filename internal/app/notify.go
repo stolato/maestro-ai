@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"log"
+	"path/filepath"
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -25,7 +26,7 @@ func (a *App) setupNotifications() {
 	runtime.OnNotificationResponse(a.ctx, func(r runtime.NotificationResult) {
 		runtime.WindowShow(a.ctx)
 		if sid, ok := r.Response.UserInfo["sid"].(string); ok {
-			runtime.EventsEmit(a.ctx, "open", sid)
+			runtime.EventsEmit(a.ctx, "open", sid, r.Response.UserInfo["project"])
 		}
 	})
 	if _, err := runtime.RequestNotificationAuthorization(a.ctx); err != nil {
@@ -39,35 +40,37 @@ func (a *App) CanNotify() bool {
 	return ok && err == nil
 }
 
-func (a *App) notify(sid, title, body string) {
-	a.mu.Lock()
-	skip := a.focused || a.ctx == nil
-	a.mu.Unlock()
-	if skip || !a.CanNotify() {
+// notify also tells the page, which shows it when another conversation is on screen.
+func (a *App) notify(p *proc, title, body string) {
+	if a.ctx == nil {
 		return
 	}
+	title = filepath.Base(p.project) + ": " + title
 	if r := []rune(body); len(r) > 160 {
 		body = string(r[:160]) + "…"
 	}
+	data := map[string]any{"sid": p.sid, "project": p.project}
+	runtime.EventsEmit(a.ctx, "notice", map[string]any{"sid": p.sid, "project": p.project, "title": title, "body": body})
+	a.mu.Lock()
+	focused := a.focused
+	a.mu.Unlock()
+	if focused || !a.CanNotify() {
+		return
+	}
 	err := runtime.SendNotification(a.ctx, runtime.NotificationOptions{
-		ID: time.Now().Format(time.RFC3339Nano), Title: title, Body: body, Data: map[string]any{"sid": sid},
+		ID: time.Now().Format(time.RFC3339Nano), Title: title, Body: body, Data: data,
 	})
 	if err != nil {
 		log.Print("notifications: ", err)
 	}
 }
 
-func (a *App) notifyRequest(sid string, r Request) {
+func (a *App) notifyRequest(p *proc, r Request) {
 	a.bounce()
-	who := a.boss()
 	a.mu.Lock()
-	dir := a.sessionDir(sid)
+	dir := a.sessionDir(p.sid)
 	a.mu.Unlock()
-	for _, g := range claude.ListAgents(dir, time.Time{}) {
-		if g.ID == r.AgentID {
-			who = g.Type
-		}
-	}
+	who := asker(dir, boss(p.project), r)
 	if r.Tool == "AskUserQuestion" {
 		body := "Abra o app para responder."
 		if qs, _ := r.Input["questions"].([]any); len(qs) > 0 {
@@ -75,8 +78,8 @@ func (a *App) notifyRequest(sid string, r Request) {
 				body = fmt.Sprint(q["question"])
 			}
 		}
-		a.notify(sid, who+" precisa de uma decisão", body)
+		a.notify(p, who+" precisa de uma decisão", body)
 		return
 	}
-	a.notify(sid, who+" precisa de você", "Quer usar "+r.Tool+claude.ToolDetail(r.Input))
+	a.notify(p, who+" precisa de você", "Quer usar "+r.Tool+claude.ToolDetail(r.Input))
 }

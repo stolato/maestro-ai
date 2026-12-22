@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"log"
 	"os"
 	"regexp"
 	"strings"
@@ -38,11 +39,12 @@ func (a *App) workers(p *proc) int {
 // watch runs every few seconds: keeps the computer awake while there is work, and goes on after a usage limit.
 func (a *App) watch(now time.Time) {
 	auto := a.Settings().AutoResume
-	var resume []string
+	var resume []*proc
+	var next []string
 	awake := false
 	workers, waiting := 0, 0
 	a.mu.Lock()
-	for sid, p := range a.procs {
+	for _, p := range a.procs {
 		if !p.live {
 			continue
 		}
@@ -53,15 +55,22 @@ func (a *App) watch(now time.Time) {
 		awake = awake || working || (auto && !p.limitedUntil.IsZero())
 		// One minute late, so the limit has really reset.
 		if auto && !working && len(p.pending) == 0 && !p.limitedUntil.IsZero() && now.After(p.limitedUntil.Add(time.Minute)) {
-			resume = append(resume, sid)
+			resume = append(resume, p)
+		} else if a.queueReady(p, now) {
+			next = append(next, p.sid)
 		}
 	}
 	a.mu.Unlock()
 	a.keepAwake(awake)
 	a.setDock(badge(workers, waiting))
-	for _, sid := range resume {
-		if err := a.Send(sid, resumeMessage); err == nil {
-			a.notify(sid, "Limite resetado", a.boss()+" voltou a trabalhar.")
+	for _, sid := range next {
+		if err := a.SendQueued(sid); err != nil {
+			log.Print("queue: ", err)
+		}
+	}
+	for _, p := range resume {
+		if err := a.Send(p.sid, resumeMessage); err == nil {
+			a.notify(p, "Limite resetado", boss(p.project)+" voltou a trabalhar.")
 		}
 	}
 }

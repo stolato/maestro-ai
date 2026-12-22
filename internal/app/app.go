@@ -27,6 +27,8 @@ type App struct {
 	procs    map[string]*proc    // PM processes started by this app, by session id
 	outside  map[string]external // sessions open in a terminal or IDE, by session id
 	errs     map[string]string
+	news     map[string]News     // answers not seen yet, by session id
+	queue    map[string][]Queued // messages to send when the PM finishes, by session id
 	usage    Usage
 
 	focused    bool
@@ -58,6 +60,8 @@ type State struct {
 	Model   string         `json:"model"`
 	Context int            `json:"context"` // tokens the PM sends on each request
 	Cost    float64        `json:"cost"`
+	Queue   []Queued       `json:"queue"`
+	Held    string         `json:"held"`    // why the queue waits for the user
 	Limited int64          `json:"limited"` // when the usage limit that stopped the PM resets, 0 if none
 }
 
@@ -68,6 +72,7 @@ func NewApp() *App {
 	if b, err := os.ReadFile(configFile()); err == nil {
 		a.project = strings.TrimSpace(string(b))
 	}
+	a.loadQueue()
 	a.attach()
 	return a
 }
@@ -89,6 +94,9 @@ func (a *App) sessionDir(sid string) string {
 	dir := claude.TranscriptDir(a.project)
 	if found, _ := filepath.Glob(filepath.Join(filepath.Dir(dir), "*", sid)); len(found) > 0 {
 		return found[0]
+	}
+	if p := a.procs[sid]; p != nil {
+		dir = claude.TranscriptDir(p.project)
 	}
 	return filepath.Join(dir, sid)
 }
@@ -155,22 +163,8 @@ func (a *App) Project() string {
 	return a.project
 }
 
-func (a *App) PickProject() (string, error) {
-	dir, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: "Pasta do projeto"})
-	if err != nil || dir == "" {
-		return a.Project(), err
-	}
-	a.mu.Lock()
-	a.project = dir
-	a.mu.Unlock()
-	if err := os.MkdirAll(filepath.Dir(configFile()), 0o700); err != nil {
-		return dir, err
-	}
-	return dir, os.WriteFile(configFile(), []byte(dir), 0o600)
-}
-
 func (a *App) Sessions() []claude.Session {
-	return claude.ListSessions(claude.TranscriptDir(a.Project()))
+	return claude.ListSessions(claude.TranscriptDir(a.Project()), 20)
 }
 
 // Thread reads the PM conversation (agentID empty) or one subagent's.
@@ -184,7 +178,7 @@ func (a *App) Thread(sid, agentID string, offset int64) (claude.Thread, error) {
 
 func (a *App) State(sid string) State {
 	a.mu.Lock()
-	s := State{Pending: []Request{}, Error: a.errs[sid]}
+	s := State{Pending: []Request{}, Error: a.errs[sid], Queue: append([]Queued{}, a.queue[sid]...), Held: a.held(sid)}
 	var since time.Time
 	if p := a.procs[sid]; p != nil {
 		s.Owner, s.Busy, since = "app", p.busy, p.started

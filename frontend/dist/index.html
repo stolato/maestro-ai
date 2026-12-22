@@ -11,13 +11,15 @@
 <body>
 <aside>
   <div class="row">
-    <button id="project" title="Trocar de projeto"></button>
+    <button id="project" popovertarget="projects" title="Trocar de projeto"></button>
+    <button id="jump" class="quiet" title="Ir para projeto, conversa, agente ou documento (⌘K)" aria-label="Ir para projeto, conversa, agente ou documento">⌘K</button>
     <button id="settings" class="quiet" title="Ajustes (⌘,)" aria-label="Ajustes"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
   </div>
   <div class="row">
     <select id="sessions" aria-label="Conversa"></select>
     <button id="new" class="icon" title="Nova conversa (⌘N)" aria-label="Nova conversa"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2.1 2.1 0 0 1 3 3L12.4 14.6a2 2 0 0 1-.85.5l-2.9.85.85-2.9a2 2 0 0 1 .5-.85z"/></svg></button>
   </div>
+  <button id="inboxopen" title="Tudo que espera por você, em todos os projetos (⌘I)" hidden><b>Pendências</b> <span></span></button>
   <div id="agents">
     <nav id="threads" aria-label="Agentes"></nav>
     <details id="finished" hidden>
@@ -59,11 +61,13 @@
     <button id="bottom" hidden>↓ Ir para o fim</button>
     <p id="working" hidden><i class="spin"></i><span></span></p>
     <p id="error" role="alert" hidden></p>
+    <div id="notice" role="status" hidden><button type="button"><b></b> <span></span></button><button type="button" class="quiet" aria-label="Dispensar aviso">×</button></div>
     <div id="limited" role="status" hidden><span></span><button id="limitedauto">Continuar sozinho</button></div>
     <section id="away" aria-label="Enquanto você estava fora" hidden></section>
     <div id="invite" hidden><span>Este projeto não tem agentes. Quer que o Claude analise e proponha uma equipe? Nada é criado sem o seu OK.</span><button id="inviteyes">Analisar</button><button id="inviteno" class="quiet">Agora não</button></div>
     <div id="big" role="status" hidden><span></span><button id="bignew">Nova conversa</button><button id="bigclose" class="quiet" aria-label="Dispensar aviso">×</button></div>
-    <form id="request" aria-label="Pedido do agente" hidden></form>
+    <form id="request" class="request" aria-label="Pedido do agente" hidden></form>
+    <section id="queue" aria-label="Fila de mensagens" hidden><header><span role="status"></span><button type="button">Continuar</button></header><ol></ol></section>
     <form id="composer">
       <p id="blocked" hidden>Esta conversa está aberta no terminal ou na IDE. Feche-a lá para continuar por aqui.</p>
       <div class="box">
@@ -75,6 +79,7 @@
             Anexar</button>
           <input type="file" id="files" multiple hidden>
           <small id="hint">Enter envia · Shift+Enter quebra linha</small>
+          <button id="enqueue" type="button" title="Envia quando o trabalho atual terminar" hidden>Pôr na fila</button>
           <button id="send" class="primary">Enviar
             <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
@@ -83,6 +88,19 @@
     </form>
   </div>
 </main>
+<dialog id="inbox" aria-labelledby="inboxtitle">
+  <header><h2 id="inboxtitle">Pendências</h2><button type="button" class="quiet" aria-label="Fechar">✕</button></header>
+  <div id="inboxlist"></div>
+  <p id="inboxempty">Nada esperando por você.</p>
+</dialog>
+<dialog id="palette" aria-label="Ir para">
+  <input id="palettetext" type="text" role="combobox" aria-expanded="true" aria-controls="palettelist" aria-label="Ir para" placeholder="Projeto, conversa, agente ou documento" autocomplete="off" spellcheck="false">
+  <div id="palettelist" role="listbox" aria-label="Resultados"></div>
+</dialog>
+<div id="projects" popover>
+  <nav id="projectlist" aria-label="Projetos"></nav>
+  <button id="pick" type="button">Escolher pasta…</button>
+</div>
 <div id="welcome" hidden>
   <div class="card">
     <img src="icon.png" width="72" height="72" alt="">

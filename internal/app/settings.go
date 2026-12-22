@@ -72,9 +72,11 @@ var (
 	modelLine   = regexp.MustCompile(`(?m)^model:[ \t]*(.*?)[ \t]*\r?\n`)
 )
 
-func (a *App) AgentModels() []AgentModel {
+func (a *App) AgentModels() []AgentModel { return agentModels(a.Project()) }
+
+func agentModels(project string) []AgentModel {
 	out := []AgentModel{}
-	files, _ := filepath.Glob(filepath.Join(a.Project(), ".claude", "agents", "*.md"))
+	files, _ := filepath.Glob(filepath.Join(project, ".claude", "agents", "*.md"))
 	for _, f := range files {
 		b, err := os.ReadFile(f)
 		head := frontmatter.FindSubmatch(b)
@@ -130,8 +132,8 @@ func (a *App) SetAgentModel(name, model string) error {
 }
 
 // boss is what the main conversation is called: without agents there is nobody to manage.
-func (a *App) boss() string {
-	if len(a.AgentModels()) == 0 {
+func boss(project string) string {
+	if len(agentModels(project)) == 0 {
 		return "Claude"
 	}
 	return "PM"
@@ -152,7 +154,7 @@ func agentsChanged(project string, since time.Time) bool {
 
 // restartIfStale ends an idle PM started with old settings or agents; the caller starts it again. Call with a.mu held.
 func (a *App) restartIfStale(p *proc) bool {
-	if !(p.stale || agentsChanged(a.project, p.started)) || a.working(p) || !p.live || len(p.pending) > 0 {
+	if !(p.stale || agentsChanged(p.project, p.started)) || a.working(p) || !p.live || len(p.pending) > 0 {
 		return false
 	}
 	p.stopped = true
