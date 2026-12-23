@@ -518,7 +518,7 @@ async function refreshProjects() {
 }
 setInterval(() => refreshProjects().catch(() => {}), 3000)
 
-// --- Images open large over the window; a click there comes closer to that point
+// --- Images open large over the window, with zoom by wheel, click, buttons or keys
 document.addEventListener('click', e => {
   const img = e.target.closest?.('.md img, .files img')
   if (img && !img.closest('a')) openImage(img)
@@ -526,24 +526,74 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.md img')) { e.preventDefault(); openImage(e.target) }
 })
+const picture = $('viewer').querySelector('img'), frame = $('viewer').firstElementChild
+let zoom = null // width now and wanted, the limits, and the part of the image (u, v) kept at a point of the window (x, y)
 function openImage(from) {
   if (!from.naturalWidth) return // did not load
-  const img = $('viewer').querySelector('img')
-  img.src = from.src; img.alt = from.alt; img.style.width = ''
-  $('viewer').className = ''
+  picture.src = from.src; picture.alt = from.alt
   $('viewer').showModal()
-  $('viewer').firstElementChild.focus()
+  frame.focus()
+  const real = from.naturalWidth, fit = Math.min(real, frame.clientWidth, frame.clientHeight * real / from.naturalHeight)
+  zoom = { real, fit, max: Math.max(real * 4, fit * 8), width: fit, goal: fit, x: -1, y: -1, u: .5, v: .5, moving: false }
+  drawZoom(fit)
 }
-$('viewer').onclick = e => {
-  const img = $('viewer').querySelector('img'), box = $('viewer').firstElementChild
-  if (e.target !== img) return $('viewer').close()
-  const r = img.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height
-  const near = $('viewer').classList.toggle('near')
-  // Real size, or twice what was on screen when that is larger.
-  img.style.width = near ? Math.max(img.naturalWidth, r.width * 2) + 'px' : ''
-  if (near) box.scrollTo(x * img.offsetWidth - box.clientWidth / 2, y * img.offsetHeight - box.clientHeight / 2)
+function drawZoom(width) {
+  zoom.width = width
+  picture.style.width = width + 'px'
+  const r = picture.getBoundingClientRect()
+  frame.scrollLeft += r.left + zoom.u * r.width - zoom.x
+  frame.scrollTop += r.top + zoom.v * r.height - zoom.y
+  $('zoomfit').textContent = Math.round(100 * width / zoom.real) + '%'
 }
-$('viewer').onclose = () => $('viewer').querySelector('img').removeAttribute('src')
+// zoomBy goes smoothly to the new size, around a point or the middle of the window.
+function zoomBy(factor, x = innerWidth / 2, y = innerHeight / 2) {
+  if (!zoom) return
+  zoom.goal = Math.max(zoom.fit, Math.min(zoom.max, zoom.goal * factor))
+  // The same point again keeps its part of the image, even if it could not be held while the image was small.
+  if (x !== zoom.x || y !== zoom.y) {
+    const r = picture.getBoundingClientRect()
+    Object.assign(zoom, { x, y, u: (x - r.left) / r.width, v: (y - r.top) / r.height })
+  }
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return drawZoom(zoom.goal)
+  if (zoom.moving) return
+  zoom.moving = true
+  const z = zoom, step = () => {
+    if (zoom !== z) return // closed, or another image
+    const left = z.goal - z.width
+    z.moving = Math.abs(left) > .5
+    drawZoom(z.moving ? z.width + left * .22 : z.goal)
+    if (z.moving) requestAnimationFrame(step)
+  }
+  requestAnimationFrame(step)
+}
+const STEP = 1.4
+frame.addEventListener('wheel', e => {
+  e.preventDefault()
+  const pixels = e.deltaY * (e.deltaMode === 1 ? 30 : e.deltaMode === 2 ? 300 : 1)
+  zoomBy(Math.exp(-Math.max(-120, Math.min(120, pixels)) * .002), e.clientX, e.clientY)
+}, { passive: false })
+let drag = null, dragged = false
+picture.onpointerdown = e => { if (e.button === 0) { drag = { x: e.clientX, y: e.clientY }; dragged = false; picture.setPointerCapture(e.pointerId) } }
+picture.onpointermove = e => {
+  if (!drag || (!dragged && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5)) return
+  dragged = true; picture.classList.add('dragging')
+  frame.scrollBy(drag.x - e.clientX, drag.y - e.clientY)
+  drag = { x: e.clientX, y: e.clientY }
+  if (zoom) zoom.x = -1 // another part of the image is there now
+}
+picture.onpointerup = picture.onpointercancel = () => { drag = null; picture.classList.remove('dragging') }
+picture.onclick = e => { if (!dragged) zoomBy(STEP, e.clientX, e.clientY); dragged = false }
+frame.onclick = e => { if (e.target === frame) $('viewer').close() }
+$('zoomin').onclick = () => zoomBy(STEP)
+$('zoomout').onclick = () => zoomBy(1 / STEP)
+$('zoomfit').onclick = () => zoomBy(0)
+$('viewerclose').onclick = () => $('viewer').close()
+$('viewer').onkeydown = e => {
+  const factor = { '+': STEP, '=': STEP, '-': 1 / STEP, 0: 0 }[e.key]
+  if (factor !== undefined) { e.preventDefault(); zoomBy(factor) }
+}
+$('viewer').onclick = e => { if (e.target === $('viewer')) $('viewer').close() }
+$('viewer').onclose = () => { zoom = null; picture.removeAttribute('src'); picture.style.width = '' }
 
 // --- Inbox: what waits for the user in all projects, answered without leaving this one
 function openInbox() {

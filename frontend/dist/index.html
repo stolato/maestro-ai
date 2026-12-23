@@ -94,8 +94,8 @@
   <p id="inboxempty">Nada esperando por você.</p>
 </dialog>
 <dialog id="viewer" aria-label="Imagem ampliada">
-  <div tabindex="0"><img alt=""></div>
-  <button type="button" title="Fechar (Esc)" aria-label="Fechar">✕</button>
+  <div tabindex="0"><img alt="" draggable="false"></div>
+  <p><button id="zoomout" type="button" title="Afastar (−)" aria-label="Afastar">−</button><button id="zoomfit" type="button" title="Ajustar à janela (0)"></button><button id="zoomin" type="button" title="Aproximar (+)" aria-label="Aproximar">+</button><button id="viewerclose" type="button" title="Fechar (Esc)" aria-label="Fechar">✕</button></p>
 </dialog>
 <dialog id="palette" aria-label="Ir para">
   <input id="palettetext" type="text" role="combobox" aria-expanded="true" aria-controls="palettelist" aria-label="Ir para" placeholder="Projeto, conversa, agente ou documento" autocomplete="off" spellcheck="false">
