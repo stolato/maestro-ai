@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -51,7 +52,7 @@ func TestDiffLines(t *testing.T) {
 		{"dos.go", "add", "2", "t-num"},
 		{"novo.sql", "add", "SELECT", "t-key"},
 		{"novo.sql", "add", "fim", "t-com"},
-		{"notas.zzz", "add", "+dois", ""},
+		{"notas.zzz", "add", "dois", ""},
 	} {
 		if got := class(c.file, c.kind, c.text); got != c.want {
 			t.Errorf("%s %s %q: %q, want %q", c.file, c.kind, c.text, got, c.want)
@@ -66,7 +67,9 @@ func TestDiffLines(t *testing.T) {
 		for _, l := range lines {
 			text = append(text, joined(l.Parts))
 		}
-		if want := strings.TrimSuffix(diff[strings.Index(diff, "@@"):], "\n"); strings.Join(text, "\n") != want {
+		want := strings.TrimSuffix(diff[strings.Index(diff, "@@"):], "\n")
+		want = regexp.MustCompile(`(?m)^[ +-]`).ReplaceAllString(want, "") // the kind of the line tells it
+		if strings.Join(text, "\n") != want {
 			t.Errorf("%s:\n%s\nwant\n%s", file, strings.Join(text, "\n"), want)
 		}
 	}

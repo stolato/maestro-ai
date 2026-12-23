@@ -61,7 +61,8 @@ func diffLines(diff string, before, after [][]DiffPart) []DiffLine {
 		if line != "" && strings.Contains(" +-", line[:1]) {
 			sign, text = line[:1], line[1:]
 		}
-		g := DiffLine{Parts: []DiffPart{{"", line}}}
+		// Without the sign: the page shows it as the background.
+		g := DiffLine{Parts: []DiffPart{{"", text}}}
 		var parts []DiffPart
 		switch sign {
 		case "+":
@@ -77,7 +78,7 @@ func diffLines(diff string, before, after [][]DiffPart) []DiffLine {
 		}
 		// The file may have changed since the diff: then the line stays without colors.
 		if sign != "" && joined(parts) == strings.TrimSuffix(text, "\r") {
-			g.Parts = append([]DiffPart{{"sign", sign}}, parts...)
+			g.Parts = parts
 		}
 		out = append(out, g)
 	}

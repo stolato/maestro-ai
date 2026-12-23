@@ -90,9 +90,7 @@ nav small { display: block; padding-left: 16px; font-size: 12px; color: var(--mu
 .file pre .del { background: light-dark(#fdecea, #3a1f1d); }
 /* The colors of an editor. The background still tells what was added or removed. */
 .file pre i { font-style: normal; }
-.file pre :is(.add, .del):has(> .sign) { color: var(--text); }
-.file pre .add > .sign { color: var(--run); }
-.file pre .del > .sign { color: var(--bad); }
+.file pre :is(.add, .del) { color: var(--text); }
 .file pre .t-key { color: light-dark(#a3158a, #d79bea); }
 .file pre .t-str { color: light-dark(#0a5c34, #a5d6a0); }
 .file pre .t-num { color: light-dark(#0a51b0, #8fc4ff); }
