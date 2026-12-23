@@ -73,6 +73,8 @@ Em um projeto sem agentes, o Maestro é um chat comum com o Claude. Ele pode ana
 
 Salve o que você pede sempre em **Prompts**, para todos os projetos ou só um. Depois digite `/` e o nome na mensagem: o texto entra na caixa e você pode mudar antes de enviar.
 
+O `/` também lista os comandos e as skills do Claude Code, como `/compact`, `/context` e `/code-review`, e a resposta deles aparece na conversa. `/skills` mostra a lista inteira e `/clear` abre uma conversa nova.
+
 ### Mandar prints e arquivos
 
 Cole um print com `⌘V`, ou cole, arraste ou escolha arquivos de até 20 MB. Arquivos copiados no Finder também colam. O PM repassa o caminho ao agente que precisar ver.

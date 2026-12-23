@@ -55,6 +55,22 @@ func TestReadMidTurn(t *testing.T) {
 	}
 }
 
+func TestReadCommand(t *testing.T) {
+	for _, c := range []struct{ line, role, text string }{
+		{`{"type":"user","message":{"content":"<command-name>/model</command-name>\n <command-message>model</command-message>\n <command-args>opus</command-args>"}}`, "user", "/model opus"},
+		{`{"type":"user","message":{"content":"<command-message>x</command-message>\n<command-name>/x</command-name>"}}`, "user", "/x"},
+		{`{"type":"system","subtype":"local_command","content":"<local-command-stdout>\u001b[1mok\u001b[22m</local-command-stdout>"}`, "assistant", "ok"},
+		{`{"type":"user","message":{"content":"<local-command-stderr>falhou</local-command-stderr>"}}`, "assistant", "falhou"},
+		{`{"type":"user","message":{"content":"<local-command-stdout>(no content)</local-command-stdout>"}}`, "", ""},
+		{`{"type":"system","subtype":"other","content":"\"local_command\""}`, "", ""},
+	} {
+		got := readLine([]byte(c.line))
+		if (c.role == "") != (len(got) == 0) || (len(got) == 1 && (got[0].Role != c.role || got[0].Text != c.text)) {
+			t.Errorf("%s: %+v", c.line, got)
+		}
+	}
+}
+
 func TestMarkdownIsSafe(t *testing.T) {
 	got := parseLine([]byte(`{"type":"assistant","message":{"content":"| a |\n|---|\n| **b** |\n\n<img src=x onerror=alert(1)>\n\n[x](javascript:alert(1))"}}`))[0].HTML
 	if !strings.Contains(got, "<table>") || !strings.Contains(got, "<strong>b</strong>") {

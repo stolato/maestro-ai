@@ -3,6 +3,7 @@ package claude
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"io"
@@ -146,11 +147,13 @@ func readLine(line []byte) []Entry {
 	if bytes.Contains(line, []byte(`"queued_command"`)) && bytes.Contains(line, []byte(`"type":"attachment"`)) {
 		return readMidTurn(line)
 	}
-	if !bytes.Contains(line, []byte(`"message"`)) {
+	if !bytes.Contains(line, []byte(`"message"`)) && !bytes.Contains(line, []byte(`"local_command"`)) {
 		return nil
 	}
 	var d struct {
 		Type      string `json:"type"`
+		Subtype   string `json:"subtype"`
+		Content   string `json:"content"` // of a local_command
 		IsMeta    bool   `json:"isMeta"`
 		IsCompact bool   `json:"isCompactSummary"`
 		Timestamp string `json:"timestamp"`
@@ -162,7 +165,17 @@ func readLine(line []byte) []Entry {
 		} `json:"message"`
 		ToolResult json.RawMessage `json:"toolUseResult"` // its shape depends on the tool
 	}
-	if json.Unmarshal(line, &d) != nil || d.IsMeta || (d.Type != "user" && d.Type != "assistant") {
+	if json.Unmarshal(line, &d) != nil || d.IsMeta {
+		return nil
+	}
+	if d.Type == "system" && d.Subtype == "local_command" {
+		if e, ok := readCommand(strings.TrimSpace(d.Content)); ok && e.Text != "" {
+			e.Time = d.Timestamp
+			return []Entry{e}
+		}
+		return nil
+	}
+	if d.Type != "user" && d.Type != "assistant" {
 		return nil
 	}
 	if text := decisions(d.ToolResult); text != "" {
@@ -190,13 +203,41 @@ func readLine(line []byte) []Entry {
 		case b.Type != "text" || e.Text == "":
 			continue
 		case d.Origin.Kind == "task-notification":
-			e.Role, e.Text = "note", between(e.Text, "<summary>", "</summary>")
+			e.Role, e.Text = "note", cmp.Or(between(e.Text, "<summary>", "</summary>"), "Agente terminou uma tarefa")
 		case d.IsCompact:
 			e.Role, e.Text = "note", "Conversa anterior resumida"
+		case d.Type == "user":
+			if c, ok := readCommand(e.Text); ok {
+				if c.Text == "" {
+					continue
+				}
+				e.Role, e.Text = c.Role, c.Text
+			}
 		}
 		out = append(out, e)
 	}
 	return out
+}
+
+var ansi = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+
+// readCommand turns the tags Claude Code writes for a / command into what the user typed, or into what the command answered.
+// The text is empty when it answered nothing.
+func readCommand(text string) (Entry, bool) {
+	for _, tag := range []string{"local-command-stdout", "local-command-stderr"} {
+		if strings.HasPrefix(text, "<"+tag+">") {
+			answer := strings.TrimSpace(ansi.ReplaceAllString(between(text, "<"+tag+">", "</"+tag+">"), ""))
+			if answer == "(no content)" {
+				answer = ""
+			}
+			return Entry{Role: "assistant", Text: answer}, true
+		}
+	}
+	if strings.HasPrefix(text, "<command-name>") || strings.HasPrefix(text, "<command-message>") {
+		typed := between(text, "<command-name>", "</command-name>") + " " + between(text, "<command-args>", "</command-args>")
+		return Entry{Role: "user", Text: strings.TrimSpace(typed)}, true
+	}
+	return Entry{}, false
 }
 
 // decisions turns the user's answers to AskUserQuestion into text, so the conversation keeps a record of them.
@@ -234,7 +275,7 @@ func between(s, from, to string) string {
 			return mid
 		}
 	}
-	return "Agente terminou uma tarefa"
+	return ""
 }
 
 // ListAgents reports the subagents of a session. aliveSince is zero when no process owns the session.
@@ -322,6 +363,9 @@ func firstPrompt(path string) string {
 	defer f.Close()
 	head, _ := io.ReadAll(io.LimitReader(f, 1<<20))
 	for _, line := range bytes.Split(head, []byte("\n")) {
+		if bytes.Contains(line, []byte("<command-name>")) {
+			continue // /clear or /model says nothing about the conversation
+		}
 		for _, e := range parseLine(line) {
 			if e.Role == "user" && !strings.HasPrefix(e.Text, "<") {
 				text := strings.Join(strings.Fields(e.Text), " ")

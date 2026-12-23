@@ -1339,10 +1339,25 @@ $('searchtext').onkeydown = e => {
 $('search').onclick = e => { if (e.target === $('search')) $('search').close() }
 $('findall').onclick = () => { const text = $('findtext').value.trim(); closeFind(); openSearch(text) }
 
-// --- Saved prompts: typing / and part of the name puts one in the message box
+// --- Saved prompts and commands of Claude Code: typing / and part of the name puts one in the message box
 let prompts = [], slash = [], slashAt = 0
 const promptsHere = () => prompts.filter(p => !p.project || p.project === projectDir)
 async function loadPrompts() { prompts = await api.Prompts() }
+
+const commands = new Map() // by project
+async function loadCommands() {
+  const dir = projectDir
+  if (!dir || commands.has(dir)) return
+  commands.set(dir, []) // asked only once
+  try {
+    commands.set(dir, await api.Commands())
+    if (document.activeElement === $('text')) renderSlash()
+  } catch (e) { commands.delete(dir); fail(e) }
+}
+function useCommand(c) {
+  $('text').value = `/${c.name} `
+  hideSlash(); render(); $('text').focus()
+}
 
 function usePrompt(p) {
   if (doc || agent) open('')
@@ -1355,10 +1370,11 @@ function renderSlash() {
   const typed = /^\/(\S*)$/.exec($('text').value)
   if (!typed) return hideSlash()
   const q = plain(typed[1]), starts = p => plain(p.name).startsWith(q)
-  // Without a match nothing shows, so a command of Claude Code, like /compact, is sent as it is.
-  slash = promptsHere().filter(p => plain(p.name).includes(q)).sort((a, b) => starts(b) - starts(a) || a.name.localeCompare(b.name))
-    .map(p => ({ name: '/' + p.name, note: p.text, go: () => usePrompt(p) }))
+  if (!q) loadCommands()
+  const find = list => list.filter(p => plain(p.name).includes(q)).sort((a, b) => starts(b) - starts(a) || a.name.localeCompare(b.name))
+  slash = find(promptsHere()).map(p => ({ name: '/' + p.name, note: p.text, go: () => usePrompt(p) }))
   if (!q) slash.push({ name: prompts.length ? 'Gerenciar prompts…' : 'Criar um prompt…', note: '', go: () => { $('text').value = ''; hideSlash(); render(); openPrompts() } })
+  slash.push(...find(commands.get(projectDir) || []).map(c => ({ name: '/' + c.name, note: [c.hint, c.text].filter(Boolean).join(' · '), command: true, go: () => useCommand(c) })))
   if (!slash.length) return hideSlash()
   slashAt = 0
   $('slash').hidden = false
@@ -1371,9 +1387,11 @@ function markSlash() {
   $('text').setAttribute('aria-activedescendant', 'slash' + slashAt)
   $('slash').children[slashAt]?.scrollIntoView({ block: 'nearest' })
 }
-// slashKey tells if the key was for the list of prompts.
+// slashKey tells if the key was for the list.
 function slashKey(e) {
   if (!slash.length || e.isComposing) return false
+  // A command typed in full is sent at once, as in the terminal.
+  if (e.key === 'Enter' && slash[slashAt].command && slash[slashAt].name === $('text').value) { hideSlash(); return false }
   const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
   if (step) { slashAt = (slashAt + step + slash.length) % slash.length; markSlash() }
   else if ((e.key === 'Enter' && !e.shiftKey && !mod(e)) || e.key === 'Tab' && !e.shiftKey) slash[slashAt].go()
@@ -1559,6 +1577,11 @@ $('composer').onsubmit = e => { e.preventDefault(); submit(sendText) }
 $('enqueue').onclick = () => submit(enqueueText)
 async function submit(send) {
   if ($('send').disabled) return
+  const typed = $('text').value.trim()
+  // Claude Code would go on in a session with another id, which the app does not follow.
+  if (/^\/(clear|reset|new)(\s|$)/.test(typed)) { $('text').value = ''; hideSlash(); return newSession() }
+  // It is a screen of the terminal: the list of commands stands for it.
+  if (typed === '/skills') { $('text').value = '/'; render(); return renderSlash() }
   const text = [$('text').value.trim(), attached.length ? [ATTACHED, ...attached].join('\n') : ''].filter(Boolean).join('\n\n')
   const dir = projectDir
   if (!await send(text)) return
