@@ -901,6 +901,26 @@ function fileLines({ lines, cut }) {
 // An agent may edit what is on screen.
 setInterval(() => { if (isFile() && shown.updated) openFile(doc, 0, shown.updated) }, 5000)
 
+// Languages show their letters, the other files a drawing. The colors are the ones of the code, in style.css.
+const LETTERS = Object.fromEntries(Object.entries({
+  'GO type': 'go', 'JS num': 'js mjs cjs jsx', 'TS fn': 'ts mts cts tsx', 'PY str': 'py', 'RB attr': 'rb', 'RS attr': 'rs', 'PHP fn': 'php', 'JV attr': 'java', 'KT key': 'kt kts',
+  'SW attr': 'swift', 'DT type': 'dart', 'C num': 'c h', 'C+ num': 'cpp cc cxx hpp', 'C# key': 'cs', 'LU num': 'lua', 'EX key': 'ex exs', 'VU str': 'vue', 'SV attr': 'svelte',
+  '<> attr': 'html htm xml', '# num': 'css scss sass less', '{} num': 'json jsonc json5', 'SQ type': 'sql', '$ str': 'sh bash zsh fish ps1', 'TF key': 'tf',
+}).flatMap(([look, exts]) => exts.split(' ').map(x => [x, look.split(' ')])))
+const FOLDER = '<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', SHEET = '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>'
+const DRAWINGS = [
+  [IMAGE, 'str', '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 18 5.5-5 3.5 3 3-2.5 4.5 4"/>'],
+  [/\.(mdx?|txt|rst|pdf)$|^(license|readme|changelog)/i, 'fn', SHEET + '<path d="M9 13h6M9 17h4"/>'],
+  [/\.(ya?ml|toml|ini|conf|cfg|env.*|properties|plist)$|^\.|^(dockerfile|makefile)|\.config$/i, '', '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'],
+  [/(\.lock|\.sum|-lock)$/i, '', '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'],
+]
+function fileIcon(name) {
+  const [letters, color] = LETTERS[name.split('.').pop().toLowerCase()] || []
+  if (letters && name.includes('.', 1)) return el('i', { className: 'icon t-' + color, ariaHidden: 'true', textContent: letters })
+  const [, tint, drawing] = DRAWINGS.find(([names]) => names.test(name)) || [, '', SHEET]
+  return el('i', { className: 'icon' + (tint && ' t-' + tint), ariaHidden: 'true' }, icon(drawing))
+}
+
 // Each folder is filled only when opened: a project may have thousands of files.
 function renderTree() {
   $('tree').hidden = !files.length
@@ -924,11 +944,11 @@ function branch(map, prefix) {
   return [...map].sort((a, b) => isDir(b) - isDir(a) || a[0].localeCompare(b[0])).map(([name, x]) => {
     const path = prefix + name
     if (typeof x === 'string') {
-      const b = el('button', { type: 'button', title: path, textContent: name, onclick: () => openPath(path) })
+      const b = el('button', { type: 'button', title: path, onclick: () => openPath(path) }, fileIcon(name), el('span', { textContent: name }))
       b.dataset.path = path
       return b
     }
-    const d = el('details', { open: openDirs.has(path) }, el('summary', { textContent: name.slice(0, -1), title: path }))
+    const d = el('details', { open: openDirs.has(path) }, el('summary', { title: path }, el('i', { className: 'icon', ariaHidden: 'true' }, icon(FOLDER)), name.slice(0, -1)))
     d.dataset.path = path
     const fill = () => { if (d.children.length === 1) d.append(...branch(x, path)) }
     if (d.open) fill()
