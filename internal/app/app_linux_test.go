@@ -4,6 +4,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -25,12 +27,17 @@ func TestKeepAwake(t *testing.T) {
 	if _, err := exec.LookPath("systemd-inhibit"); err != nil {
 		t.Skip("no systemd-inhibit")
 	}
-	held := func() bool {
-		out, _ := exec.Command("systemd-inhibit", "--list", "--no-pager").Output()
-		return strings.Contains(string(out), "Agentes trabalhando")
-	}
 	a := &App{}
 	a.keepAwake(true)
+	if a.caffeinate == nil {
+		t.Fatal("not started")
+	}
+	// Only the lock of this test: Maestro itself may be open and working on the same computer.
+	pid := strconv.Itoa(a.caffeinate.Process.Pid)
+	held := func() bool {
+		out, _ := exec.Command("systemd-inhibit", "--list", "--no-pager").Output()
+		return slices.Contains(strings.Fields(string(out)), pid)
+	}
 	for i := 0; i < 20 && !held(); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
