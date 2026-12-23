@@ -8,7 +8,8 @@ permissions:
   contents: write
 jobs:
   macos:
-    runs-on: macos-latest
+    # Not macos-latest: GitHub often had no machine for it and cancelled the job after 15 minutes in the queue.
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
