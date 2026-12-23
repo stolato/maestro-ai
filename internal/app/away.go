@@ -41,6 +41,7 @@ func (a *App) watch(now time.Time) {
 	auto := a.Settings().AutoResume
 	var resume []*proc
 	var next []string
+	var check []*proc
 	awake := false
 	workers, waiting := 0, 0
 	a.mu.Lock()
@@ -58,7 +59,13 @@ func (a *App) watch(now time.Time) {
 			resume = append(resume, p)
 		} else if a.queueReady(p, now) {
 			next = append(next, p.sid)
+		} else if p.unchecked && !working && len(p.pending) == 0 && now.Sub(p.ended) > queueDelay {
+			p.unchecked = false
+			check = append(check, p)
 		}
+	}
+	for _, c := range a.checks {
+		awake = awake || c.Status == "running"
 	}
 	a.mu.Unlock()
 	a.keepAwake(awake)
@@ -67,6 +74,9 @@ func (a *App) watch(now time.Time) {
 		if err := a.SendQueued(sid); err != nil {
 			log.Print("queue: ", err)
 		}
+	}
+	for _, p := range check {
+		a.checkAfter(p)
 	}
 	for _, p := range resume {
 		if err := a.Send(p.sid, resumeMessage); err == nil {

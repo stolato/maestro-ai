@@ -59,6 +59,14 @@ func TestDiffLines(t *testing.T) {
 		}
 	}
 
+	// Each line knows its number in the version it is in.
+	numbered, _ := a.DiffLines("a.go")
+	for _, l := range numbered {
+		if want := map[string]int{"velho": 24, "novo return": 24, "*/": 25}[joined(l.Parts)]; want != 0 && l.Line != want {
+			t.Errorf("%q: line %d, want %d", joined(l.Parts), l.Line, want)
+		}
+	}
+
 	// Colors must never change what the diff says.
 	for _, file := range []string{"a.go", "novo.sql", "notas.zzz"} {
 		diff, _ := a.FileDiff(file)

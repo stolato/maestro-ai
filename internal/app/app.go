@@ -27,8 +27,9 @@ type App struct {
 	procs    map[string]*proc    // PM processes started by this app, by session id
 	outside  map[string]external // sessions open in a terminal or IDE, by session id
 	errs     map[string]string
-	news     map[string]News     // answers not seen yet, by session id
-	queue    map[string][]Queued // messages to send when the PM finishes, by session id
+	news     map[string]News      // answers not seen yet, by session id
+	queue    map[string][]Queued  // messages to send when the PM finishes, by session id
+	checks   map[string]*checking // the last check of each project
 	usage    Usage
 
 	focused    bool
@@ -201,5 +202,6 @@ func (a *App) State(sid string) State {
 
 func (a *App) shutdown(ctx context.Context) {
 	a.releaseIdle()
+	a.stopChecks()
 	runtime.CleanupNotifications(ctx)
 }

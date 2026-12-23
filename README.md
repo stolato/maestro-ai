@@ -31,6 +31,7 @@ O app usa o Claude Code instalado no seu computador, com o seu login e os agente
 - Responder num lugar só, com `Ctrl+I` (`⌘I` no Mac), às decisões e respostas que esperam por você em todos os projetos.
 - Pôr mensagens na fila com `Ctrl+Enter` (`⌘Enter` no Mac): cada uma vai quando o trabalho atual termina. A fila pausa se houver erro, interrupção ou pergunta.
 - Ir para um projeto, conversa, agente ou documento com `Ctrl+K` (`⌘K` no Mac).
+- Buscar o que foi dito nas conversas de todos os projetos, com `Ctrl+Shift+F` (`⇧⌘F` no Mac), e ir direto à mensagem.
 - Copiar uma resposta inteira ou só um bloco de código.
 - Ver no ícone do Dock quantos estão trabalhando, ou um **!** quando alguém espera você.
 
@@ -43,6 +44,11 @@ As perguntas do PM viram múltipla escolha, com revisão antes de enviar. Pedido
 ### Revisar o que mudou
 
 Veja as mudanças não commitadas por pasta, com o código colorido como em um editor, e leia os documentos `.md` do projeto. Cada item aberto do `BACKLOG.md` tem um botão para pedir ao PM.
+
+- Comentar as linhas do diff clicando no número, e enviar todos os comentários de uma vez ao PM.
+- Rodar um comando seu, como os testes, quando uma resposta termina e algo mudou. O resultado aparece nas mudanças e na notificação, e um botão manda o erro ao PM.
+- Commitar só os arquivos que você marcar, com uma mensagem sua ou sugerida pelo Haiku.
+- Descartar as mudanças de um arquivo. Uma cópia fica na pasta `discarded`, junto dos ajustes do app.
 
 <img src="docs/mudancas.png" width="760" alt="Mudanças não commitadas agrupadas por pasta, com o diff de um arquivo aberto">
 
@@ -62,6 +68,10 @@ Veja as mudanças não commitadas por pasta, com o código colorido como em um e
 ### Montar uma equipe
 
 Em um projeto sem agentes, o Maestro é um chat comum com o Claude. Ele pode analisar o projeto, dizer se vale a pena ter agentes e propor uma equipe para você escolher.
+
+### Reusar prompts
+
+Salve o que você pede sempre em **Prompts**, para todos os projetos ou só um. Depois digite `/` e o nome na mensagem: o texto entra na caixa e você pode mudar antes de enviar.
 
 ### Mandar prints e arquivos
 
@@ -134,6 +144,7 @@ No Linux, use `Ctrl` no lugar de `⌘`.
 | `⌘2` a `⌘9` | Ir para um agente |
 | `⌘N` | Nova conversa |
 | `⌘F` | Buscar na conversa |
+| `⇧⌘F` | Buscar nas conversas de todos os projetos |
 | `⌘,` | Ajustes |
 | `⌘W` | Esconder a janela: os agentes continuam, e o ícone do Dock a traz de volta (só no macOS) |
 | `⌘Q` | Fechar o app |
@@ -144,7 +155,7 @@ No Linux, use `Ctrl` no lugar de `⌘`.
 
 - **O PM age sem perguntar em boa parte dos casos.** Ele roda no modo de permissão `auto` do Claude Code. Para mudar, edite `--permission-mode` em `internal/app/process.go`.
 - **Uma atualização do Claude Code pode quebrar algo.** O app lê as conversas em `~/.claude/projects`, que é um formato interno.
-- **O app em si só altera a linha `model:` dos agentes**, quando você escolhe um modelo. O resto quem altera são o PM e os agentes.
+- **O app em si só altera o projeto quando você pede:** a linha `model:` dos agentes, ao escolher um modelo, e o que você commitar ou descartar nas mudanças. O resto quem altera são o PM e os agentes.
 - **Uma conversa aberta no terminal ou na IDE fica só para leitura** no Maestro até você fechá-la lá.
 
 ## Desenvolver

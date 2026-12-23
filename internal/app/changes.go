@@ -22,16 +22,21 @@ type Change struct {
 const maxDiff = 300_000
 
 // git only reads: no optional locks, so it never gets in the way of an agent's own git command.
-func (a *App) git(args ...string) ([]byte, error) {
-	cmd := exec.Command("git", append([]string{"-C", a.Project()}, args...)...)
+func (a *App) git(args ...string) ([]byte, error) { return gitIn(a.Project(), args...) }
+
+func gitIn(dir string, args ...string) ([]byte, error) {
+	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
 	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0", "GIT_LITERAL_PATHSPECS=1")
 	return cmd.Output()
 }
 
-// Changes lists what is not committed yet, including new files.
-func (a *App) Changes() []Change {
+// Changes lists what is not committed yet, including new files. The paths start at the project, which may be a folder of
+// a larger repository.
+func (a *App) Changes() []Change { return changesIn(a.Project()) }
+
+func changesIn(dir string) []Change {
 	out := []Change{}
-	diff, _ := a.git("diff", "HEAD", "--numstat", "-z", "--no-renames", "--no-ext-diff")
+	diff, _ := gitIn(dir, "diff", "HEAD", "--relative", "--numstat", "-z", "--no-renames", "--no-ext-diff")
 	for _, line := range strings.Split(string(diff), "\x00") {
 		f := strings.SplitN(line, "\t", 3)
 		if len(f) != 3 {
@@ -42,14 +47,14 @@ func (a *App) Changes() []Change {
 		c.Removed, _ = strconv.Atoi(f[1])
 		out = append(out, c)
 	}
-	untracked, _ := a.git("ls-files", "-o", "--exclude-standard", "-z")
+	untracked, _ := gitIn(dir, "ls-files", "-o", "--exclude-standard", "-z")
 	for _, p := range strings.Split(string(untracked), "\x00") {
 		if p != "" {
 			out = append(out, Change{Path: p, Status: "new"})
 		}
 	}
 	for i := range out {
-		if st, err := os.Lstat(filepath.Join(a.Project(), out[i].Path)); err == nil {
+		if st, err := os.Lstat(filepath.Join(dir, out[i].Path)); err == nil {
 			out[i].Updated = st.ModTime().UnixMilli()
 		} else {
 			out[i].Status = "deleted"

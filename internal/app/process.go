@@ -36,6 +36,7 @@ type proc struct {
 	ended       time.Time // the last turn, zero before the first
 	hold        string    // why the queue must not go on after it
 	interrupted bool      // by the user, until the next message
+	unchecked   bool      // a turn ended and the project was not checked yet
 
 	stale        bool      // started with settings that changed since
 	limitedUntil time.Time // the usage limit stopped it; zero when it did not
@@ -273,6 +274,7 @@ func (a *App) handle(p *proc, line []byte) {
 			p.limitedUntil = time.UnixMilli(a.usage.Session.ResetsAt)
 		}
 		if p.live && d.Subtype == "success" && d.Result != "" {
+			p.unchecked = true
 			a.tell(p, d.Result, false)
 			go a.notify(p, boss(p.project)+" respondeu", d.Result)
 		} else if p.live && d.IsError && !p.interrupted && p.limitedUntil.IsZero() {

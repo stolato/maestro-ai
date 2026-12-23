@@ -130,7 +130,19 @@ func readMidTurn(line []byte) []Entry {
 	return []Entry{{Role: "user", Text: text, Time: d.Timestamp}}
 }
 
+// parseLine also turns the answers into HTML.
 func parseLine(line []byte) []Entry {
+	out := readLine(line)
+	for i, e := range out {
+		var buf bytes.Buffer
+		if e.Role == "assistant" && Markdown.Convert([]byte(e.Text), &buf) == nil {
+			out[i].HTML = buf.String()
+		}
+	}
+	return out
+}
+
+func readLine(line []byte) []Entry {
 	if bytes.Contains(line, []byte(`"queued_command"`)) && bytes.Contains(line, []byte(`"type":"attachment"`)) {
 		return readMidTurn(line)
 	}
@@ -181,11 +193,6 @@ func parseLine(line []byte) []Entry {
 			e.Role, e.Text = "note", between(e.Text, "<summary>", "</summary>")
 		case d.IsCompact:
 			e.Role, e.Text = "note", "Conversa anterior resumida"
-		case d.Type == "assistant":
-			var buf bytes.Buffer
-			if Markdown.Convert([]byte(e.Text), &buf) == nil {
-				e.HTML = buf.String()
-			}
 		}
 		out = append(out, e)
 	}

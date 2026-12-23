@@ -23,6 +23,7 @@ type DiffPart struct {
 type DiffLine struct {
 	Kind  string     `json:"kind"` // add | del | hunk | ""
 	Parts []DiffPart `json:"parts"`
+	Line  int        `json:"line"` // from 1, in the version the line is in: the old one for del; 0 for a hunk
 }
 
 var hunkHead = regexp.MustCompile(`^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@`)
@@ -51,7 +52,7 @@ func diffLines(diff string, before, after [][]DiffPart) []DiffLine {
 		if m := hunkHead.FindStringSubmatch(line); m != nil {
 			was, _ = strconv.Atoi(m[1])
 			is, _ = strconv.Atoi(m[2])
-			out = append(out, DiffLine{"hunk", []DiffPart{{"", line}}})
+			out = append(out, DiffLine{Kind: "hunk", Parts: []DiffPart{{"", line}}})
 			continue
 		}
 		if len(out) == 0 {
@@ -66,13 +67,13 @@ func diffLines(diff string, before, after [][]DiffPart) []DiffLine {
 		var parts []DiffPart
 		switch sign {
 		case "+":
-			g.Kind, parts = "add", at(after, is)
+			g.Kind, g.Line, parts = "add", is, at(after, is)
 			is++
 		case "-":
-			g.Kind, parts = "del", at(before, was)
+			g.Kind, g.Line, parts = "del", was, at(before, was)
 			was++
 		case " ":
-			parts = at(after, is)
+			g.Line, parts = is, at(after, is)
 			was++
 			is++
 		}

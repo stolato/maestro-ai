@@ -26,6 +26,12 @@ const el = (tag, props = {}, ...kids) => {
   return e
 }
 
+// sync moves only what changed: putting a node back in place would drop its focus and scroll.
+function sync(parent, nodes) {
+  for (const x of [...parent.children]) if (!nodes.includes(x)) x.remove()
+  nodes.forEach((x, i) => { if (parent.children[i] !== x) parent.insertBefore(x, parent.children[i] || null) })
+}
+
 const isAtEnd = () => { const l = $('log'); return l.scrollHeight - l.scrollTop - l.clientHeight < 60 }
 const scrollToEnd = () => { $('log').scrollTop = $('log').scrollHeight }
 
@@ -49,6 +55,7 @@ function append(entries) {
       const time = new Date(e.time || e.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
       const box = el('div', { className: e.role }, el('div', { className: 'meta' }, el('b', { textContent: who }), el('span', { textContent: ' · ' }), time, ...(e.html ? [copyButton('Copiar resposta', () => e.text)] : [])),
         e.html ? el('div', { className: 'body md' }, sections(richText(e.html, ''))) : messageBody(e.text))
+      box.dataset.time = e.time || ''
       place(box, !!e.at)
       if (e.at) { e.node = box; box.firstChild.append(el('span', { className: 'receipt', role: 'status' })); markReceipt(e) }
     }
@@ -319,7 +326,10 @@ function render() {
   $('empty').hidden = !sid || !!doc || !!agent || offset > 0 || echoes.length > 0
   $('blocked').hidden = state.owner !== 'outside'
   $('send').disabled = !sid || state.owner === 'outside' || uploading > 0 || (!$('text').value.trim() && !attached.length)
-  renderQueue()
+  $('composer').hidden = !!doc
+  $('askdoc').hidden = !doc || doc === CHANGES
+  $('askdoc').textContent = `Perguntar ao ${boss()} sobre este documento`
+  renderQueue(); renderReview()
   const error = sendError || state.error || ''
   $('error').hidden = !error
   if ($('error').textContent !== error) $('error').textContent = error
@@ -350,6 +360,7 @@ function renderQueue() {
     const text = q.text.split(ATTACHED)[0].trim() || 'Anexos', take = () => api.Unqueue(sid, q.id).then(refresh)
     return el('li', {}, el('span', { textContent: text, title: q.text }),
       el('button', { type: 'button', className: 'quiet', textContent: 'Editar', ariaLabel: 'Editar: ' + text.slice(0, 80), onclick: () => take().then(() => {
+        if (doc) open('') // the message box is there
         const [message, files] = q.text.split(ATTACHED)
         $('text').value = [$('text').value.trim(), message.trim()].filter(Boolean).join('\n\n')
         if (files) { attached.push(...files.trim().split('\n')); renderAttached() }
@@ -368,7 +379,7 @@ function renderRequest(r) {
   requestId = r.id
   const who = state.agents.find(a => a.id === r.agentId)?.type || boss()
   const answer = (allow, answers = {}) => api.Answer(sid, r.id, allow, answers).then(refresh, fail)
-  requestForm(form, r, who, answer, () => $('text').focus())
+  requestForm(form, r, who, answer, () => { if (doc) open(''); $('text').focus() })
 }
 
 // chat is where to go when the user prefers to answer by writing.
@@ -466,6 +477,7 @@ async function refresh() {
       }
       echoes.forEach(m => markReceipt(m))
       render()
+      if (seek?.sid === sid && !agent) goToMessage()
     }
   } catch (e) { fail(e) }
   refreshing = false
@@ -483,7 +495,7 @@ async function nameNewSession() {
 }
 
 // id is the conversation to open, the latest one if empty.
-async function loadProject(dir, id = '') {
+async function loadProject(dir, id = '', title = '') {
   if (projectDir && dir !== projectDir) {
     // What was being written stays with its project.
     unsent.set(projectDir, { text: $('text').value, attached })
@@ -496,6 +508,8 @@ async function loadProject(dir, id = '') {
   closeFind()
   $('project').textContent = dir ? dir.split('/').pop() : 'Escolher projeto…'
   projectDir = dir; docs = []
+  loadReview(); loadPrompts().catch(fail)
+  check = {}; checkEditing = false; renderCheck(); refreshCheck().catch(fail)
   if (!dir) return
   render()
   refreshProjects().catch(() => {})
@@ -504,13 +518,13 @@ async function loadProject(dir, id = '') {
   const list = await api.Sessions()
   if (dir !== projectDir) return
   $('sessions').replaceChildren(...list.map(s => new Option(s.title, s.id)))
-  id ? showSession(id) : list.length ? openSession(list[0].id) : newSession()
+  id ? showSession(id, title) : list.length ? openSession(list[0].id) : newSession()
   showAway().catch(() => {})
 }
 
-function showSession(id) {
+function showSession(id, title = '') {
   // Not listed: older than the latest ones, or too new to have a transcript.
-  if (![...$('sessions').options].some(o => o.value === id)) $('sessions').prepend(new Option('Nova conversa', id))
+  if (![...$('sessions').options].some(o => o.value === id)) $('sessions').prepend(new Option(title || 'Nova conversa', id))
   $('sessions').value = id
   openSession(id)
 }
@@ -519,14 +533,14 @@ function showSession(id) {
 const unsent = new Map()
 const PROJECT = { waiting: 'precisa de você', news: 'terminou', running: 'trabalhando' }
 
-async function visit(dir, id) {
+async function visit(dir, id, title = '') {
   if ($('projects').matches(':popover-open')) $('projects').hidePopover()
   $('inbox').close()
   if (dir && dir !== projectDir) {
     await api.OpenProject(dir)
-    return loadProject(dir, id)
+    return loadProject(dir, id, title)
   }
-  if (id && id !== sid) showSession(id)
+  if (id && id !== sid) showSession(id, title)
 }
 
 async function refreshProjects() {
@@ -663,9 +677,7 @@ async function refreshInbox() {
     if (typed && field) { field.value = typed.value; card.refocus = typed === document.activeElement }
     return card
   })
-  // Only what changed is moved: putting a card back in place would drop its focus and scroll.
-  for (const x of [...list.children]) if (!cards.includes(x)) x.remove()
-  cards.forEach((x, i) => { if (list.children[i] !== x) list.insertBefore(x, list.children[i] || null) })
+  sync(list, cards)
   for (const x of cards) if (x.refocus) { x.refocus = false; x.querySelector('textarea').focus() }
   $('inboxempty').hidden = items.length > 0
   refreshProjects().catch(() => {})
@@ -812,6 +824,7 @@ async function refreshDocs() {
 // --- Uncommitted changes, shown in the same place as a document
 const CHANGES = ':changes'
 let changes = [], changesKey = ''
+const left = new Set() // paths the user took out of the commit
 
 async function refreshChanges() {
   const dir = projectDir, list = dir ? await api.Changes() : []
@@ -820,7 +833,7 @@ async function refreshChanges() {
   if (key === changesKey) return
   changesKey = key; changes = list
   const sum = k => list.reduce((n, c) => n + c[k], 0)
-  $('changes').hidden = !list.length && doc !== CHANGES
+  showChangesButton()
   $('changes').lastElementChild.replaceChildren(`${list.length} ${list.length === 1 ? 'arquivo' : 'arquivos'} `, ...counts(sum('added'), sum('removed')))
   if (doc === CHANGES) renderChanges()
 }
@@ -841,24 +854,284 @@ function renderChanges() {
   const nodes = [...groups].flatMap(([dir, files]) => [el('h2', { textContent: `${dir} (${files.length})` }), ...files.map(c => {
     const key = JSON.stringify(c), before = old.get(c.path)
     if (before?.dataset.key === key) return before // untouched: keeps its diff and scroll
-    const pre = el('pre')
-    const load = () => api.DiffLines(c.path).then(lines => pre.replaceChildren(...diffLines(lines)), fail)
+    const pre = el('pre', { tabIndex: 0, ariaLabel: `Mudanças de ${c.path}. Setas escolhem a linha, Enter comenta` })
+    const typing = before?.contains(document.activeElement) && document.activeElement.matches('textarea') ? document.activeElement.selectionStart : -1
+    const load = () => api.DiffLines(c.path).then(lines => {
+      pre.replaceChildren(...diffLines(lines)); drawNotes(pre, c.path)
+      const text = pre.querySelector('textarea')
+      if (typing >= 0 && text && document.activeElement === document.body) { text.focus(); text.setSelectionRange(typing, typing) }
+    }, fail)
+    pre.onclick = e => { const b = e.target.closest('.ln'); if (b) startNote(c.path, b.parentElement) }
+    pre.onkeydown = e => {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
+      if (!step || e.target.matches('textarea')) return
+      e.preventDefault()
+      const lines = [...pre.querySelectorAll('.ln')]
+      lines[Math.max(0, Math.min(lines.length - 1, lines.indexOf(document.activeElement) + step))]?.focus()
+    }
+    const name = dir === 'raiz' ? c.path : c.path.slice(dir.length + 1)
     const d = el('details', { className: 'file', open: !!before?.open },
-      el('summary', {}, el('span', { textContent: dir === 'raiz' ? c.path : c.path.slice(dir.length + 1) }),
+      el('summary', {}, el('input', { type: 'checkbox', className: 'pick', checked: !left.has(c.path), ariaLabel: 'Incluir no commit: ' + c.path, onchange: e => { e.target.checked ? left.delete(c.path) : left.add(c.path); renderCommit() } }),
+        el('span', { textContent: name }),
         ...(c.status === 'new' ? [el('span', { className: 'add', textContent: 'novo' })] : c.status === 'deleted' ? [el('span', { className: 'del', textContent: 'removido' })] : []),
-        ...counts(c.added, c.removed)), pre)
+        ...counts(c.added, c.removed),
+        el('button', { type: 'button', className: 'quiet', textContent: 'Descartar', ariaLabel: 'Descartar: ' + c.path, onclick: e => { e.preventDefault(); askDiscard(c) } })), pre)
     d.dataset.path = c.path; d.dataset.key = key
     d.ontoggle = () => { if (d.open && !pre.childNodes.length) load() }
     return d
   })])
-  $('doc').replaceChildren(...(nodes.length ? nodes : [el('p', { textContent: 'Tudo commitado.' })]))
+  sync($('doc'), nodes.length ? [checkBox, commitDone, commitBox, ...nodes] : [checkBox, commitDone, el('p', { textContent: 'Tudo commitado.' })])
+  renderCommit()
   $('doc').scrollTop = top
 }
 
 function diffLines(lines) {
   if (!lines.length) return [el('span', { textContent: 'Sem texto para comparar (arquivo binário, vazio ou já commitado).' })]
-  return lines.map(l => el('span', { className: l.kind }, ...l.parts.map(p => p.class ? el('i', { className: p.class, textContent: p.text }) : p.text)))
+  return lines.map(l => {
+    const s = el('span', { className: l.kind }, ...l.parts.map(p => p.class ? el('i', { className: p.class, textContent: p.text }) : p.text))
+    if (!l.line) return s
+    s.dataset.line = l.line; s.dataset.code = l.parts.map(p => p.text).join('')
+    // The number is drawn by the style sheet, so it is neither searched nor copied with the code.
+    const b = el('button', { type: 'button', className: 'ln', tabIndex: -1, title: 'Comentar esta linha', ariaLabel: `Comentar a linha ${l.line}` })
+    b.dataset.n = l.line
+    s.prepend(b)
+    return s
+  })
 }
+
+// --- Comments on the lines of a diff, sent to the PM together. They stay with the project until sent.
+let notes = [], writing = null // writing: the note whose text is being edited, new or not
+const reviewKey = () => 'review:' + projectDir
+function loadReview() {
+  notes = JSON.parse(localStorage.getItem(reviewKey()) || '[]'); writing = null
+  left.clear(); commitFault.hidden = commitDone.hidden = true; commitMsg.value = localStorage.getItem('commit:' + projectDir) || ''
+}
+function saveNotes() {
+  notes.length ? localStorage.setItem(reviewKey(), JSON.stringify(notes)) : localStorage.removeItem(reviewKey())
+  renderReview()
+}
+
+function startNote(path, line) {
+  const kind = line.className, n = Number(line.dataset.line)
+  const before = writing
+  writing = notes.find(x => x.path === path && x.line === n && (x.kind === 'del') === (kind === 'del')) || { path, line: n, kind, code: line.dataset.code, text: '' }
+  if (writing !== before) writing.draft = writing.text
+  if (before && before !== writing) endNote(before)
+  redrawNotes(path)
+  fileOf(path)?.querySelector('.note-box textarea')?.focus()
+}
+// What was typed in a comment left open is kept, not thrown away.
+function endNote(n, keep = true) {
+  if (keep) n.text = n.draft.trim()
+  delete n.draft
+  if (writing === n) writing = null
+  if (!n.text) notes = notes.filter(x => x !== n)
+  else if (!notes.includes(n)) notes.push(n)
+  saveNotes(); redrawNotes(n.path)
+}
+const fileOf = path => [...$('doc').querySelectorAll('.file')].find(d => d.dataset.path === path)
+const redrawNotes = path => { const pre = fileOf(path)?.querySelector('pre'); if (pre?.childNodes.length) drawNotes(pre, path) }
+
+function drawNotes(pre, path) {
+  pre.querySelectorAll('.note-box').forEach(x => x.remove())
+  const lines = [...pre.querySelectorAll('[data-line]')]
+  for (const n of new Set([...notes, writing])) {
+    if (n?.path !== path) continue
+    // The file may have changed since: follow the line to where its text is now.
+    const same = lines.filter(l => (l.className === 'del') === (n.kind === 'del') && l.dataset.code === n.code)
+    const at = same.sort((a, b) => Math.abs(a.dataset.line - n.line) - Math.abs(b.dataset.line - n.line))[0]
+    if (at) { n.line = Number(at.dataset.line); n.kind = at.className }
+    const box = n === writing ? noteEditor(n) : el('div', { className: 'note-box' }, el('p', { textContent: n.text }),
+      el('button', { type: 'button', className: 'quiet', textContent: 'Editar', onclick: () => { if (writing) endNote(writing); writing = n; n.draft = n.text; redrawNotes(path); fileOf(path)?.querySelector('.note-box textarea')?.focus() } }),
+      el('button', { type: 'button', className: 'quiet', textContent: 'Apagar', onclick: () => removeNote(n) }))
+    if (!at) box.prepend(el('small', { textContent: `Sobre uma linha que mudou: ${n.code.trim()}` }))
+    let after = at
+    while (after?.nextElementSibling?.matches('.note-box')) after = after.nextElementSibling
+    after ? after.after(box) : pre.append(box)
+  }
+}
+function removeNote(n) {
+  if (writing === n) writing = null
+  notes = notes.filter(x => x !== n)
+  saveNotes(); redrawNotes(n.path)
+}
+
+function noteEditor(n) {
+  const text = el('textarea', { rows: 2, value: n.draft, ariaLabel: `Comentário na linha ${n.line}`, placeholder: 'O que precisa mudar aqui?' })
+  text.oninput = () => { n.draft = text.value }
+  const done = keep => { endNote(n, keep); fileOf(n.path)?.querySelector('pre').focus({ preventScroll: true }) }
+  text.onkeydown = e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); done(true) }
+    if (e.key === 'Escape') { e.stopPropagation(); done(false) }
+  }
+  return el('div', { className: 'note-box' }, text, el('button', { type: 'button', className: 'primary', textContent: 'Comentar', onclick: () => done(true) }),
+    el('button', { type: 'button', className: 'quiet', textContent: 'Cancelar', onclick: () => done(false) }))
+}
+
+function renderReview() {
+  const box = $('review')
+  box.hidden = doc !== CHANGES || !notes.length
+  if (box.hidden) return
+  $('reviewqueue').hidden = !canQueue()
+  $('reviewsend').disabled = $('reviewqueue').disabled = sendingReview || !sid || state.owner === 'outside'
+  $('reviewsend').textContent = 'Enviar ao ' + boss()
+  const key = JSON.stringify(notes.map(n => [n.path, n.line, n.text]))
+  if (box.dataset.key === key) return // rebuilding would drop keyboard focus
+  box.dataset.key = key
+  box.querySelector('header span').textContent = notes.length === 1 ? '1 comentário' : `${notes.length} comentários`
+  box.lastElementChild.replaceChildren(...notes.map(n => el('li', {},
+    el('button', { type: 'button', className: 'quiet', title: n.text, onclick: () => showNote(n) }, el('b', { textContent: `${base(n.path)}:${n.line}` }), ' ' + n.text),
+    el('button', { type: 'button', className: 'quiet', textContent: '×', ariaLabel: 'Apagar comentário: ' + n.text.slice(0, 80), onclick: () => removeNote(n) }))))
+}
+function showNote(n) {
+  const d = fileOf(n.path)
+  if (!d) return fail(`${n.path} não tem mais mudanças. O comentário ainda pode ser enviado.`)
+  d.open = true
+  d.scrollIntoView({ block: 'nearest' })
+  const line = [...d.querySelectorAll('[data-line]')].find(l => Number(l.dataset.line) === n.line && l.className === n.kind)
+  line?.scrollIntoView({ block: 'center' })
+}
+
+const reviewText = list => 'Revisei as mudanças não commitadas. Ajuste estes pontos:\n\n' + list.map((n, i) =>
+  `${i + 1}. ${n.path}:${n.line}${n.kind === 'del' ? ' (linha removida, número na versão do último commit)' : ''}\n   > ${n.code.trim().slice(0, 300)}\n   ${n.text.replace(/\n/g, '\n   ')}`).join('\n\n')
+
+let sendingReview = false
+async function sendReview(send) {
+  if (writing) endNote(writing)
+  if (sendingReview || !notes.length) return
+  const sent = [...notes], key = reviewKey()
+  sendingReview = true; renderReview()
+  const ok = await send(reviewText(sent))
+  sendingReview = false
+  if (ok && key === reviewKey()) { notes = notes.filter(n => !sent.includes(n)); saveNotes(); sent.forEach(n => redrawNotes(n.path)) }
+  else if (ok) localStorage.removeItem(key) // changed project while it was being sent
+  render()
+}
+$('reviewsend').onclick = () => sendReview(sendText)
+$('reviewqueue').onclick = () => sendReview(enqueueText)
+
+// --- The check: a command that runs when the PM finishes, such as the tests of the project
+const checkBox = $('check'), [checkText, checkRun, checkFix, checkEdit, checkForm, checkCommand, checkOutput, checkFault] =
+  ['checktext', 'checkrun', 'checkfix', 'checkedit', 'checkform', 'checkcommand', 'checkoutput', 'checkfault'].map($)
+let check = {}, checkEditing = false
+const showChangesButton = () => { $('changes').hidden = !changes.length && doc !== CHANGES && !['running', 'failed'].includes(check.status) }
+async function refreshCheck() {
+  const dir = projectDir
+  if (!dir) return
+  const c = await api.CheckState(dir)
+  if (dir !== projectDir) return
+  check = c
+  renderCheck()
+}
+function renderCheck() {
+  const { command, status, at, stale, output } = check, running = status === 'running'
+  const text = !command ? 'Rode os testes sozinho quando o PM terminar'.replace('PM', boss())
+    : running ? 'Verificando…' : status === 'ok' ? `Verificação passou ${ago(at)}` : status === 'failed' ? `Verificação falhou ${ago(at)}` : status === 'stopped' ? 'Verificação parada' : 'Verificação ainda não rodou'
+  const full = text + (stale ? '. O projeto mudou depois.' : '')
+  if (checkText.textContent !== full) checkText.textContent = full
+  checkText.className = running ? '' : stale && status === 'ok' ? 'stale' : status || ''
+  checkText.title = command || ''
+  checkRun.hidden = !command; checkRun.textContent = running ? 'Parar' : 'Rodar agora'
+  checkFix.hidden = status !== 'failed'
+  checkFix.textContent = 'Enviar erro ao ' + boss()
+  checkFix.disabled = !sid || state.owner === 'outside'
+  checkEdit.textContent = command ? 'Editar' : 'Configurar'
+  checkEdit.hidden = checkEditing; checkForm.hidden = !checkEditing
+  checkOutput.hidden = !output
+  const pre = checkOutput.lastElementChild
+  if (pre.textContent !== (output || '')) { pre.textContent = output || ''; pre.scrollTop = pre.scrollHeight }
+  $('changes').firstElementChild.className = running ? 'running' : stale ? '' : status || ''
+  $('changes').title = command && status ? full : 'O que ainda não foi commitado'
+  showChangesButton()
+}
+const checkStep = async call => {
+  checkFault.hidden = true
+  try { await call; await refreshCheck(); return true } catch (e) { checkFault.textContent = String(e); checkFault.hidden = false }
+}
+checkRun.onclick = () => checkStep(check.status === 'running' ? api.StopCheck(projectDir) : api.RunCheck(projectDir, sid))
+checkFix.onclick = () => {
+  const lines = check.output.length > 8000 ? '…' + check.output.slice(-8000) : check.output
+  sendText(`A verificação do projeto falhou. Descubra a causa e corrija.\n\nComando: ${check.command}\n\nFim da saída:\n${lines}`)
+}
+checkEdit.onclick = () => { checkEditing = true; checkCommand.value = check.command || ''; renderCheck(); checkCommand.focus() }
+checkForm.onsubmit = async e => {
+  e.preventDefault()
+  if (await checkStep(api.SetCheck(projectDir, checkCommand.value))) { checkEditing = false; renderCheck() }
+}
+$('checkcancel').onclick = () => { checkEditing = false; checkFault.hidden = true; renderCheck() }
+checkCommand.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); $('checkcancel').click() } }
+setInterval(() => refreshCheck().catch(() => {}), 3000)
+
+// --- Commit the chosen files, or throw away what changed in one
+// Held here: the box is out of the page while something else is on screen.
+const commitBox = $('commit'), [commitAll, commitMsg, commitGo, commitSuggest, commitFault, commitHint, commitDone] = ['commitall', 'commitmsg', 'commitgo', 'commitsuggest', 'commitfault', 'commithint', 'commitdone'].map($)
+let committing = '' // what is going on: commit or suggest
+const chosenFiles = () => changes.filter(c => !left.has(c.path))
+function renderCommit() {
+  const n = chosenFiles().length
+  for (const x of $('doc').querySelectorAll('.pick')) x.checked = !left.has(x.closest('.file').dataset.path)
+  commitAll.checked = n > 0 && n === changes.length; commitAll.indeterminate = n > 0 && n < changes.length
+  commitGo.textContent = committing === 'commit' ? 'Commitando…' : n === 0 ? 'Commitar' : `Commitar ${n} ${n === 1 ? 'arquivo' : 'arquivos'}`
+  commitGo.disabled = !!committing || !n || !commitMsg.value.trim()
+  commitSuggest.textContent = committing === 'suggest' ? 'Escrevendo…' : 'Sugerir mensagem'
+  commitSuggest.disabled = !!committing || !n
+  commitMsg.readOnly = !!committing
+  commitAll.nextSibling.textContent = ` ${n} de ${changes.length} ${changes.length === 1 ? 'arquivo marcado' : 'arquivos marcados'}`
+  const hint = committing === 'suggest' ? 'Lendo as mudanças…' : committing ? '' : !n ? 'Marque ao menos um arquivo na lista abaixo.' : !commitMsg.value.trim() ? 'Falta a mensagem: escreva ou peça uma sugestão.' : ''
+  if (commitHint.textContent !== hint) commitHint.textContent = hint
+}
+commitAll.onchange = e => { left.clear(); if (!e.target.checked) changes.forEach(c => left.add(c.path)); renderCommit() }
+function keepMessage() {
+  commitMsg.value ? localStorage.setItem('commit:' + projectDir, commitMsg.value) : localStorage.removeItem('commit:' + projectDir)
+  renderCommit()
+}
+commitMsg.oninput = keepMessage
+commitMsg.onkeydown = e => {
+  if (e.key === 'Enter' && mod(e)) { e.preventDefault(); commitBox.requestSubmit() }
+  if (e.key === 'Escape') { e.stopPropagation(); commitMsg.blur() }
+}
+async function commitStep(name, call) {
+  const dir = projectDir
+  committing = name; commitFault.hidden = commitDone.hidden = true; renderCommit()
+  try {
+    const result = await call(dir)
+    return dir === projectDir ? { result } : (name === 'commit' && localStorage.removeItem('commit:' + dir), null)
+  } catch (e) {
+    if (dir === projectDir) { commitFault.textContent = String(e); commitFault.hidden = false }
+  } finally {
+    committing = ''; renderCommit()
+    refreshChanges().catch(() => {})
+  }
+}
+commitBox.onsubmit = async e => {
+  e.preventDefault()
+  if (commitGo.disabled) return
+  const files = chosenFiles()
+  if (!await commitStep('commit', dir => api.Commit(dir, files, commitMsg.value))) return
+  commitDone.textContent = `✓ Commit feito com ${files.length} ${files.length === 1 ? 'arquivo' : 'arquivos'}: ${commitMsg.value.trim().split('\n')[0]}`
+  commitDone.hidden = false
+  commitMsg.value = ''; keepMessage()
+}
+commitSuggest.onclick = async () => {
+  const done = await commitStep('suggest', dir => api.SuggestMessage(dir, chosenFiles()))
+  if (done) { commitMsg.value = done.result; keepMessage(); commitMsg.focus() }
+}
+
+function askDiscard(c) {
+  const box = $('discard'), dir = projectDir
+  $('discardtext').textContent = c.status === 'new' ? `${c.path} é novo e será apagado.` : c.status === 'deleted' ? `${c.path} volta como estava no último commit.` : `${c.path} volta ao último commit e perde estas mudanças.`
+  $('discardcopy').hidden = c.status === 'deleted'
+  $('discardfault').hidden = true
+  $('discardyes').onclick = async () => {
+    $('discardyes').disabled = true
+    try { await api.Discard(dir, c); left.delete(c.path); box.close() } catch (e) { $('discardfault').textContent = String(e); $('discardfault').hidden = false }
+    $('discardyes').disabled = false
+    refreshChanges().catch(() => {})
+  }
+  box.showModal()
+}
+$('discardno').onclick = () => $('discard').close()
+
 $('changes').onclick = openChanges
 setInterval(() => refreshChanges().catch(() => {}), 5000)
 
@@ -907,6 +1180,12 @@ $('new').onclick = newSession
 $('bignew').onclick = newSession
 $('bigclose').onclick = () => { bigDismissed.add(sid); render() }
 $('back').onclick = () => open('')
+$('askdoc').onclick = () => {
+  const about = `Sobre o documento ${doc}: `
+  open('')
+  $('text').value = [$('text').value.trim(), about].filter(Boolean).join('\n\n')
+  render(); $('text').focus()
+}
 $('bottom').onclick = scrollToEnd
 // Only moving up counts as leaving the end: the log also gets shorter by itself when a notice appears below it.
 let lastTop = 0
@@ -919,10 +1198,11 @@ $('log').onscroll = () => {
 // The log shrinks when the window or the message box changes size: stay at the end if we were there.
 new ResizeObserver(() => { if ($('bottom').hidden) scrollToEnd() }).observe($('log'))
 document.onkeydown = e => {
-  if ($('settingsbox').open || $('viewer').open || $('palette').open || $('inbox').open || $('projects').matches(':popover-open')) return
+  if (document.querySelector('dialog[open]') || $('projects').matches(':popover-open')) return
   if (e.key === 'Escape' && !$('find').hidden) return closeFind()
   // No Close item in the Window menu: ⌘W does what the red button does.
   if (mac && e.metaKey && e.key === 'w') { e.preventDefault(); return window.runtime.Hide() }
+  if (mod(e) && e.shiftKey && e.key.toLowerCase() === 'f' && projectDir) { e.preventDefault(); return openSearch() }
   if (mod(e) && e.key === 'f' && sid) { e.preventDefault(); return openFind() }
   if (mod(e) && e.key === 'k' && projectDir) { e.preventDefault(); return openPalette() }
   if (mod(e) && e.key === 'i' && projectDir) { e.preventDefault(); return openInbox() }
@@ -933,7 +1213,7 @@ document.onkeydown = e => {
   const t = threads()[e.key - 1] // ⌘1 is the PM, ⌘2 the first agent
   if (t) { e.preventDefault(); open(t.id) }
 }
-$('text').oninput = render
+$('text').oninput = () => { render(); renderSlash() }
 
 // --- ⌘K: go to a project, conversation, agent or document by typing part of its name
 let places = [], found = [], picked = 0
@@ -948,7 +1228,10 @@ function openPalette() {
       ...list.filter(p => p.dir !== here).map(p => ({ kind: 'Projeto', name: base(p.dir), note: PROJECT[p.status], go: () => visit(p.dir, p.sid) })),
       ...[...$('sessions').options].filter(o => o.value !== sid).map(o => ({ kind: 'Conversa', name: o.text, go: () => visit(here, o.value) })),
       { kind: 'Tela', name: 'Pendências', go: openInbox },
-      ...($('changes').hidden ? [] : [{ kind: 'Documento', name: 'Mudanças não commitadas', go: openChanges }]),
+      { kind: 'Tela', name: 'Prompts salvos', go: openPrompts },
+      ...promptsHere().map(p => ({ kind: 'Prompt', name: '/' + p.name, go: () => usePrompt(p) })),
+      { kind: 'Tela', name: 'Mudanças não commitadas e verificação', go: openChanges },
+      { kind: 'Tela', name: 'Buscar nas conversas', go: () => openSearch() },
       ...docs.map(d => ({ kind: 'Documento', name: d.path, go: () => openDoc(d.path) })),
       ...Object.entries(others).flatMap(([dir, sessions]) => sessions.map(s => ({ kind: 'Conversa', name: s.title, note: base(dir), go: () => visit(dir, s.id) }))),
     ]
@@ -964,6 +1247,8 @@ function openPalette() {
 function filterPalette() {
   const words = plain($('palettetext').value).split(/\s+/).filter(Boolean)
   found = places.filter(p => { const text = plain([p.kind, p.name, p.note].join(' ')); return words.every(w => text.includes(w)) }).slice(0, 60)
+  const typed = $('palettetext').value.trim()
+  if (typed.length > 2) found.push({ kind: 'Busca', name: `Buscar “${typed}” nas conversas`, go: () => openSearch(typed) })
   picked = Math.max(0, Math.min(picked, found.length - 1))
   $('palettelist').replaceChildren(...found.map((p, i) => el('div', { id: 'place' + i, role: 'option', onclick: () => goPlace(i) },
     el('b', { textContent: p.name, title: p.name }), el('small', { textContent: [p.note, p.kind].filter(Boolean).join(' · ') }))),
@@ -989,6 +1274,155 @@ $('palettetext').onkeydown = e => {
   if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); goPlace(picked) }
 }
 $('palette').onclick = e => { if (e.target === $('palette')) $('palette').close() }
+
+// --- ⇧⌘F: search what was said in the conversations of all projects
+let results = [], result = 0, searchCall = 0, searchTimer = 0
+let seek = null // the message to show when its conversation loads
+function openSearch(text = '') {
+  $('searchtext').value = text || $('searchtext').value
+  if (!$('search').open) $('search').showModal()
+  $('searchtext').select()
+  runSearch()
+}
+async function runSearch() {
+  clearTimeout(searchTimer)
+  const text = $('searchtext').value.trim(), call = ++searchCall
+  if (text.length < 2) { results = []; $('searchlist').replaceChildren(); $('searchtext').removeAttribute('aria-activedescendant'); $('searchstatus').textContent = 'Procura em todos os projetos que você já abriu aqui.'; return }
+  $('searchstatus').textContent = 'Buscando…'
+  let list
+  try { list = await api.Search(text) } catch (e) { $('searchstatus').textContent = String(e); return }
+  if (call !== searchCall) return // a later one knows better
+  results = []; result = 0
+  $('searchlist').replaceChildren(...list.map(f => el('div', { role: 'group', ariaLabel: f.title },
+    el('p', {}, el('b', { textContent: f.title, title: f.title }), el('small', { textContent: base(f.project) + (f.total > f.hits.length ? ` · ${f.total} mensagens` : '') })),
+    ...f.hits.map(h => {
+      const i = results.push({ ...f, hit: h }) - 1
+      return el('div', { id: 'result' + i, role: 'option', onclick: () => goResult(i) },
+        el('small', { textContent: `${h.role === 'user' ? 'Você' : 'Resposta'} · ${new Date(h.time).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })}` }),
+        el('span', {}, h.before, el('mark', { textContent: h.match }), h.after))
+    }))))
+  $('searchlist').scrollTop = 0
+  $('searchstatus').textContent = !list.length ? 'Nada encontrado.' : list.length === 1 ? '1 conversa' : `${list.length} conversas`
+  markResult()
+}
+function markResult() {
+  results.forEach((_, i) => { $('result' + i).ariaSelected = String(i === result) })
+  results.length ? $('searchtext').setAttribute('aria-activedescendant', 'result' + result) : $('searchtext').removeAttribute('aria-activedescendant')
+  if (results.length) $('result' + result).scrollIntoView({ block: 'nearest' })
+}
+async function goResult(i) {
+  const r = results[i]
+  if (!r) return
+  $('search').close()
+  seek = { sid: r.sid, time: r.hit.time }
+  try {
+    await visit(r.project, r.sid, r.title)
+    if (agent || doc) open('')
+    else if (seek && loaded && sid === r.sid) goToMessage()
+  } catch (e) { fail(e) }
+}
+function goToMessage() {
+  const box = [...$('log').children].find(x => x.dataset.time === seek.time)
+  seek = null
+  if (!box) return
+  $('bottom').hidden = false // or the log would go back to its end
+  box.scrollIntoView({ block: 'start' })
+  box.classList.add('sought')
+  setTimeout(() => box.classList.remove('sought'), 2500)
+}
+$('searchtext').oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 250) }
+$('searchtext').onkeydown = e => {
+  const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
+  if (step && results.length) { e.preventDefault(); result = (result + step + results.length) % results.length; markResult() }
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); goResult(result) }
+}
+$('search').onclick = e => { if (e.target === $('search')) $('search').close() }
+$('findall').onclick = () => { const text = $('findtext').value.trim(); closeFind(); openSearch(text) }
+
+// --- Saved prompts: typing / and part of the name puts one in the message box
+let prompts = [], slash = [], slashAt = 0
+const promptsHere = () => prompts.filter(p => !p.project || p.project === projectDir)
+async function loadPrompts() { prompts = await api.Prompts() }
+
+function usePrompt(p) {
+  if (doc || agent) open('')
+  const typed = /^\/\S*$/.test($('text').value) ? '' : $('text').value.trim()
+  $('text').value = [typed, p.text].filter(Boolean).join('\n\n')
+  hideSlash(); render(); $('text').focus()
+}
+function hideSlash() { slash = []; $('slash').hidden = true; $('text').removeAttribute('aria-activedescendant') }
+function renderSlash() {
+  const typed = /^\/(\S*)$/.exec($('text').value)
+  if (!typed) return hideSlash()
+  const q = plain(typed[1]), starts = p => plain(p.name).startsWith(q)
+  // Without a match nothing shows, so a command of Claude Code, like /compact, is sent as it is.
+  slash = promptsHere().filter(p => plain(p.name).includes(q)).sort((a, b) => starts(b) - starts(a) || a.name.localeCompare(b.name))
+    .map(p => ({ name: '/' + p.name, note: p.text, go: () => usePrompt(p) }))
+  if (!q) slash.push({ name: prompts.length ? 'Gerenciar prompts…' : 'Criar um prompt…', note: '', go: () => { $('text').value = ''; hideSlash(); render(); openPrompts() } })
+  if (!slash.length) return hideSlash()
+  slashAt = 0
+  $('slash').hidden = false
+  $('slash').replaceChildren(...slash.map((x, i) => el('div', { id: 'slash' + i, role: 'option', onmousedown: e => e.preventDefault(), onclick: () => x.go() },
+    el('b', { textContent: x.name }), el('small', { textContent: x.note }))))
+  markSlash()
+}
+function markSlash() {
+  [...$('slash').children].forEach((x, i) => { x.ariaSelected = String(i === slashAt) })
+  $('text').setAttribute('aria-activedescendant', 'slash' + slashAt)
+  $('slash').children[slashAt]?.scrollIntoView({ block: 'nearest' })
+}
+// slashKey tells if the key was for the list of prompts.
+function slashKey(e) {
+  if (!slash.length || e.isComposing) return false
+  const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
+  if (step) { slashAt = (slashAt + step + slash.length) % slash.length; markSlash() }
+  else if ((e.key === 'Enter' && !e.shiftKey && !mod(e)) || e.key === 'Tab' && !e.shiftKey) slash[slashAt].go()
+  else if (e.key === 'Escape') hideSlash()
+  else return false
+  e.preventDefault(); e.stopPropagation()
+  return true
+}
+$('text').onblur = hideSlash
+
+let editing = null // the saved prompt in the form, null for a new one
+async function openPrompts() {
+  await loadPrompts()
+  editPrompt(null)
+  // What is already written is likely what the user wants to save.
+  if (!$('text').value.startsWith('/')) $('prompttext').value = $('text').value.trim()
+  drawPrompts()
+  $('promptsbox').showModal()
+  $('promptname').focus()
+}
+function editPrompt(p) {
+  editing = p
+  $('promptname').value = p?.name || ''; $('prompttext').value = p?.text || ''; $('promptscope').value = p?.project ? 'project' : ''
+  $('promptsave').textContent = p ? 'Salvar mudanças' : 'Salvar prompt'
+  $('promptcancel').hidden = !p
+  $('promptfault').hidden = true
+}
+function drawPrompts() {
+  $('promptlist').replaceChildren(...promptsHere().map(p => el('li', {},
+    el('div', {}, el('b', { textContent: '/' + p.name }), el('small', { textContent: p.project ? ' só neste projeto' : '' }), el('p', { textContent: p.text, title: p.text })),
+    el('button', { type: 'button', textContent: 'Usar', ariaLabel: 'Usar /' + p.name, onclick: () => { $('promptsbox').close(); usePrompt(p) } }),
+    el('button', { type: 'button', className: 'quiet', textContent: 'Editar', ariaLabel: 'Editar /' + p.name, onclick: () => { editPrompt(p); $('prompttext').focus() } }),
+    el('button', { type: 'button', className: 'quiet', textContent: 'Apagar', ariaLabel: 'Apagar /' + p.name, onclick: () => storePrompts(prompts.filter(x => x !== p)).then(ok => { if (ok && editing === p) editPrompt(null) }) }))))
+}
+async function storePrompts(list) {
+  $('promptfault').hidden = true
+  try { await api.SavePrompts(list) } catch (e) { $('promptfault').textContent = String(e); $('promptfault').hidden = false; return false }
+  prompts = list
+  drawPrompts()
+  return true
+}
+$('promptform').onsubmit = async e => {
+  e.preventDefault()
+  const p = { name: $('promptname').value.trim().replace(/^\/+/, '').replace(/\s+/g, '-'), text: $('prompttext').value.trim(), project: $('promptscope').value ? projectDir : '' }
+  if (await storePrompts(editing ? prompts.map(x => x === editing ? p : x) : [...prompts, p])) editPrompt(null)
+}
+$('promptcancel').onclick = () => editPrompt(null)
+$('promptsclose').onclick = () => $('promptsbox').close()
+$('promptsopen').onclick = () => openPrompts().catch(fail)
 
 // --- ⌘F: the web view has no find of its own
 let hits = [], hit = -1
@@ -1099,7 +1533,8 @@ async function attach(files) {
 $('attach').onclick = () => $('files').click()
 $('files').onchange = async e => { await attach(e.target.files); e.target.value = '' }
 document.onpaste = async e => {
-  if ($('inbox').open) return // files go only with the message box
+  // Files go only with the message box.
+  if (document.querySelector('dialog[open]') || doc) return
   // Text copied from some apps also carries a picture of itself: text wins.
   if (e.clipboardData.getData('text/plain')) return
   e.preventDefault()
@@ -1112,10 +1547,11 @@ document.onpaste = async e => {
   } catch (err) { sendError = String(err) }
   uploading--; render()
 }
-document.ondragover = e => { e.preventDefault(); document.body.classList.toggle('dropping', e.dataTransfer.types.includes('Files')) }
+document.ondragover = e => { e.preventDefault(); document.body.classList.toggle('dropping', !doc && e.dataTransfer.types.includes('Files')) }
 document.ondragleave = e => { if (!e.relatedTarget) document.body.classList.remove('dropping') }
-document.ondrop = e => { e.preventDefault(); document.body.classList.remove('dropping'); if (!$('inbox').open) attach(e.dataTransfer.files) }
+document.ondrop = e => { e.preventDefault(); document.body.classList.remove('dropping'); if (!document.querySelector('dialog[open]') && !doc) attach(e.dataTransfer.files) }
 $('text').onkeydown = e => {
+  if (slashKey(e)) return
   if (e.key === 'Enter' && mod(e) && canQueue() && !e.isComposing) { e.preventDefault(); return submit(enqueueText) }
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('composer').requestSubmit() }
 }
@@ -1127,7 +1563,7 @@ async function submit(send) {
   const dir = projectDir
   if (!await send(text)) return
   if (dir !== projectDir) return unsent.delete(dir) // changed while it was being sent
-  $('text').value = ''
+  $('text').value = ''; renderSlash()
   attached = []; renderAttached()
   $('send').disabled = true
 }
