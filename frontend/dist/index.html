@@ -12,7 +12,7 @@
 <aside>
   <div class="row">
     <button id="project" popovertarget="projects" title="Trocar de projeto"></button>
-    <button id="jump" class="quiet" title="Ir para projeto, conversa, agente ou documento (⌘K)" aria-label="Ir para projeto, conversa, agente ou documento">⌘K</button>
+    <button id="jump" class="quiet" title="Ir para projeto, conversa, agente, documento ou arquivo (⌘K)" aria-label="Ir para projeto, conversa, agente, documento ou arquivo">⌘K</button>
     <button id="settings" class="quiet" title="Ajustes (⌘,)" aria-label="Ajustes"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
   </div>
   <div class="row">
@@ -31,6 +31,10 @@
   <details id="docs" open hidden>
     <summary>Documentos</summary>
     <nav id="doclist" aria-label="Documentos"></nav>
+  </details>
+  <details id="tree" hidden>
+    <summary>Arquivos</summary>
+    <nav id="treelist" aria-label="Arquivos do projeto"></nav>
   </details>
   <p id="update" hidden><span></span> <button id="updateyes">Atualizar</button></p>
   <section id="usage" aria-label="Uso">
@@ -103,7 +107,7 @@
   <p><button id="zoomout" type="button" title="Afastar (−)" aria-label="Afastar">−</button><button id="zoomfit" type="button" title="Ajustar à janela (0)"></button><button id="zoomin" type="button" title="Aproximar (+)" aria-label="Aproximar">+</button><button id="viewerclose" type="button" title="Fechar (Esc)" aria-label="Fechar">✕</button></p>
 </dialog>
 <dialog id="palette" aria-label="Ir para">
-  <input id="palettetext" type="text" role="combobox" aria-expanded="true" aria-controls="palettelist" aria-label="Ir para" placeholder="Projeto, conversa, agente ou documento" autocomplete="off" spellcheck="false">
+  <input id="palettetext" type="text" role="combobox" aria-expanded="true" aria-controls="palettelist" aria-label="Ir para" placeholder="Projeto, conversa, agente, documento ou arquivo" autocomplete="off" spellcheck="false">
   <div id="palettelist" role="listbox" aria-label="Resultados"></div>
 </dialog>
 <!-- Moved into the page of changes, above the files -->

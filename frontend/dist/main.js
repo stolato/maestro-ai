@@ -124,7 +124,7 @@ function appendTool(text) {
 }
 
 function open(id) {
-  agent = id; doc = ''; offset = 0; loaded = false; view++; lastTool = ''
+  agent = id; doc = ''; leaveFile(); offset = 0; loaded = false; view++; lastTool = ''
   closeFind()
   $('log').replaceChildren()
   render()
@@ -328,7 +328,7 @@ function render() {
   $('send').disabled = !sid || state.owner === 'outside' || uploading > 0 || (!$('text').value.trim() && !attached.length)
   $('composer').hidden = !!doc
   $('askdoc').hidden = !doc || doc === CHANGES
-  $('askdoc').textContent = `Perguntar ao ${boss()} sobre este documento`
+  $('askdoc').textContent = `Perguntar ao ${boss()} sobre este ${isFile() ? 'arquivo' : 'documento'}`
   renderQueue(); renderReview()
   const error = sendError || state.error || ''
   $('error').hidden = !error
@@ -507,7 +507,7 @@ async function loadProject(dir, id = '', title = '') {
   $('log').replaceChildren(); $('sessions').replaceChildren(); $('away').hidden = true
   closeFind()
   $('project').textContent = dir ? dir.split('/').pop() : 'Escolher projeto…'
-  projectDir = dir; docs = []
+  projectDir = dir; docs = []; setFiles([]); openDirs.clear()
   loadReview(); loadPrompts().catch(fail)
   check = {}; checkEditing = false; renderCheck(); refreshCheck().catch(fail)
   if (!dir) return
@@ -762,7 +762,7 @@ function projectPath(href, from) {
   try { return decodeURIComponent(new URL(href, 'http://x/' + from).pathname.slice(1)) } catch { return '' }
 }
 
-// richText prepares HTML already made safe by Goldmark: images come from the project or the attachments folder, and paths of known documents become links.
+// richText prepares HTML already made safe by Goldmark: images come from the project or the attachments folder, and paths of project files become links.
 function richText(html, from) {
   const t = el('template', { innerHTML: html })
   for (const img of t.content.querySelectorAll('img')) {
@@ -770,12 +770,7 @@ function richText(html, from) {
     img.src = (attachment ? '/attachment/' : '/project/') + (attachment || path).split('/').map(encodeURIComponent).join('/')
     if (!img.closest('a')) { img.tabIndex = 0; img.role = 'button'; img.title = 'Ampliar' }
   }
-  for (const c of t.content.querySelectorAll('code')) {
-    if (!c.closest('a, pre') && docs.some(d => d.path === c.textContent)) {
-      const a = el('a', { href: '/' + c.textContent.split('/').map(encodeURIComponent).join('/') })
-      c.replaceWith(a); a.append(c)
-    }
-  }
+  linkFiles(t.content)
   codeCopies(t.content)
   return t.content
 }
@@ -794,14 +789,20 @@ $('log').onclick = $('doc').onclick = e => {
   e.preventDefault() // following a link would replace the app itself
   const href = a.getAttribute('href')
   if (/^(https?|mailto):/.test(href)) return window.runtime.BrowserOpenURL(a.href)
-  const path = projectPath(href, doc)
-  if (path !== doc && docs.some(d => d.path === path)) openDoc(path)
+  const line = href.match(/#L\d+/)?.[0] || ''
+  let plainHref = href
+  try { plainHref = decodeURIComponent(href) } catch {}
+  const to = findFile(projectPath(href, doc) + line) || findFile(plainHref) // the second for run.go:42, which looks like an address
+  if (to && (to.path !== doc || to.line)) openPath(to.path, to.line)
 }
 
 async function openDoc(path) {
   if (path === CHANGES) return openChanges()
+  const call = leaveFile()
   try {
     const html = await api.ReadDoc(path)
+    if (call !== fileCall) return
+    shown.path = ''
     const top = path === doc ? $('doc').scrollTop : 0
     doc = path; $('bottom').hidden = true
     $('doc').replaceChildren(richText(html, path))
@@ -821,6 +822,133 @@ async function refreshDocs() {
   if (changed) openDoc(doc) // an agent edited what is on screen
 }
 
+// --- The project's files, only to read, shown in the same place as a document
+let files = [], byName = new Map() // byName: the paths of each file name
+let shown = { path: '', updated: 0 } // the file on screen, if doc is its path
+let fileCall = 0 // late replies are dropped
+let fileFault = ''
+// leaveFile comes before showing anything else: why a file did not open no longer matters then.
+function leaveFile() {
+  if (fileFault && sendError === fileFault) sendError = ''
+  fileFault = ''
+  return ++fileCall
+}
+const openDirs = new Set()
+const isFile = () => !!doc && doc === shown.path
+const IMAGE = /\.(png|jpe?g|gif|webp|svg)$/i
+
+function setFiles(list) {
+  files = list
+  byName = Map.groupBy(list, p => p.split('/').pop())
+  renderTree()
+}
+async function refreshFiles() {
+  const dir = projectDir, list = dir ? await api.Files() : []
+  if (dir !== projectDir || (list.length === files.length && list.every((p, i) => p === files[i]))) return
+  setFiles(list)
+  linkFiles($('log')) // what was said before the list arrived, or before the file existed
+}
+
+// findFile understands what agents write: a path or only its end, with or without the line.
+function findFile(text) {
+  if (text.length > 400) return null
+  const [, name, line] = text.trim().match(/^(.*?)(?:(?::|#L)(\d+)(?:[-:,]L?\d+)*)?$/s)
+  const path = name.startsWith(projectDir + '/') ? name.slice(projectDir.length + 1) : name.replace(/^\.\//, '')
+  const last = path.split('/').pop(), same = byName.get(last) || []
+  if (same.includes(path)) return { path, line: Number(line) || 0 }
+  const ends = last.includes('.') ? same.filter(p => p.endsWith('/' + path)) : []
+  return ends.length === 1 ? { path: ends[0], line: Number(line) || 0 } : null
+}
+function linkFiles(root) {
+  for (const c of root.querySelectorAll('code')) {
+    const to = !c.closest('a, pre') && findFile(c.textContent)
+    if (!to) continue
+    const a = el('a', { href: '/' + to.path.split('/').map(encodeURIComponent).join('/') + (to.line ? '#L' + to.line : ''), title: to.path })
+    c.replaceWith(a); a.append(c)
+  }
+}
+
+const openPath = (path, line = 0) => docs.some(d => d.path === path) ? openDoc(path) : openFile(path, line)
+async function openFile(path, line = 0, since = 0) {
+  const call = since ? ++fileCall : leaveFile(), dir = projectDir
+  try {
+    const image = IMAGE.test(path), file = image ? { updated: 0 } : await api.ReadFile(path, since)
+    if (call !== fileCall || dir !== projectDir || (since && (doc !== path || !file.lines))) return
+    const top = since ? $('doc').scrollTop : 0
+    doc = path; shown = { path, updated: file.updated }; $('bottom').hidden = true
+    $('doc').replaceChildren(...(image ? [el('img', { src: '/project/' + path.split('/').map(encodeURIComponent).join('/'), alt: path, tabIndex: 0, role: 'button', title: 'Ampliar' })] : fileLines(file)))
+    render(); renderDocs()
+    $('doc').scrollTop = top
+    const at = line && $('doc').querySelector(`[data-n="${line}"]`)
+    if (at) { at.classList.add('now'); at.scrollIntoView({ block: 'center' }) }
+  } catch (e) { if (!since) { fail(e); fileFault = sendError } }
+}
+function fileLines({ lines, cut }) {
+  if (!lines.length) return [el('p', { textContent: 'Arquivo vazio.' })]
+  const pre = el('pre'), size = 200
+  // In blocks, so the web view only lays out the ones on screen.
+  for (let i = 0; i < lines.length; i += size) {
+    pre.append(el('div', {}, ...lines.slice(i, i + size).map((parts, j) => {
+      const s = el('span', {}, ...parts.map(p => p.class ? el('i', { className: p.class, textContent: p.text }) : p.text))
+      s.dataset.n = i + j + 1
+      return s
+    })))
+  }
+  const text = () => lines.map(parts => parts.map(p => p.text).join('')).join('\n')
+  return [el('div', { className: 'code file source' }, pre, copyButton(cut ? 'Copiar o trecho mostrado' : 'Copiar arquivo', text)),
+    ...(cut ? [el('p', { className: 'hint', textContent: 'Arquivo muito grande: só o começo aparece aqui.' })] : [])]
+}
+// An agent may edit what is on screen.
+setInterval(() => { if (isFile() && shown.updated) openFile(doc, 0, shown.updated) }, 5000)
+
+// Each folder is filled only when opened: a project may have thousands of files.
+function renderTree() {
+  $('tree').hidden = !files.length
+  const list = $('treelist')
+  if (!$('tree').open) return list.replaceChildren()
+  const top = $('tree').scrollTop, focused = list.contains(document.activeElement) ? document.activeElement.closest('[data-path]')?.dataset.path : ''
+  const root = new Map()
+  for (const p of files) {
+    let at = root
+    const parts = p.split('/'), name = parts.pop()
+    for (const d of parts) { if (!at.has(d + '/')) at.set(d + '/', new Map()); at = at.get(d + '/') }
+    at.set(name, p)
+  }
+  list.replaceChildren(...branch(root, ''))
+  markTree()
+  $('tree').scrollTop = top
+  if (focused) { const x = list.querySelector(`[data-path="${CSS.escape(focused)}"]`); (x?.querySelector('summary') || x)?.focus() }
+}
+function branch(map, prefix) {
+  const isDir = x => typeof x[1] !== 'string'
+  return [...map].sort((a, b) => isDir(b) - isDir(a) || a[0].localeCompare(b[0])).map(([name, x]) => {
+    const path = prefix + name
+    if (typeof x === 'string') {
+      const b = el('button', { type: 'button', title: path, textContent: name, onclick: () => openPath(path) })
+      b.dataset.path = path
+      return b
+    }
+    const d = el('details', { open: openDirs.has(path) }, el('summary', { textContent: name.slice(0, -1), title: path }))
+    d.dataset.path = path
+    const fill = () => { if (d.children.length === 1) d.append(...branch(x, path)) }
+    if (d.open) fill()
+    d.ontoggle = () => {
+      if (!d.isConnected) return
+      if (!d.open) return openDirs.delete(path)
+      openDirs.add(path); fill(); markTree()
+    }
+    return d
+  })
+}
+function markTree() {
+  const changed = new Set(changes.flatMap(c => [c.path, ...c.path.split('/').slice(0, -1).map((_, i, dirs) => dirs.slice(0, i + 1).join('/') + '/')]))
+  for (const x of $('treelist').querySelectorAll('[data-path]')) {
+    x.classList.toggle('changed', changed.has(x.dataset.path))
+    x.dataset.path === doc ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current')
+  }
+}
+$('tree').ontoggle = () => { renderTree(); if ($('tree').open) refreshFiles().catch(() => {}) }
+
 // --- Uncommitted changes, shown in the same place as a document
 const CHANGES = ':changes'
 let changes = [], changesKey = ''
@@ -831,7 +959,11 @@ async function refreshChanges() {
   if (dir !== projectDir) return
   const key = dir + JSON.stringify(list)
   if (key === changesKey) return
+  const paths = l => l.map(c => c.status + c.path).join('\n')
+  // Files appear and disappear with the changes: no need to list them all the time.
+  if (!changesKey.startsWith(dir + '[') || paths(list) !== paths(changes)) refreshFiles().catch(() => {})
   changesKey = key; changes = list
+  markTree()
   const sum = k => list.reduce((n, c) => n + c[k], 0)
   showChangesButton()
   $('changes').lastElementChild.replaceChildren(`${list.length} ${list.length === 1 ? 'arquivo' : 'arquivos'} `, ...counts(sum('added'), sum('removed')))
@@ -841,6 +973,7 @@ async function refreshChanges() {
 const counts = (added, removed) => [added && el('span', { className: 'add', textContent: `+${added} ` }), removed && el('span', { className: 'del', textContent: `−${removed}` })].filter(Boolean)
 
 function openChanges() {
+  leaveFile()
   doc = CHANGES; $('bottom').hidden = true
   $('doc').replaceChildren()
   renderChanges(); render(); renderDocs()
@@ -1138,6 +1271,7 @@ setInterval(() => refreshChanges().catch(() => {}), 5000)
 function renderDocs() {
   doc === CHANGES ? $('changes').setAttribute('aria-current', 'true') : $('changes').removeAttribute('aria-current')
   $('docs').hidden = !docs.length
+  markTree()
   const nav = $('doclist'), key = docs.map(d => d.path).join('\n')
   if (nav.dataset.key !== key) { // rebuild only when the files or their order change
     const opened = new Set([...nav.querySelectorAll('details[open]')].map(d => d.dataset.dir))
@@ -1181,7 +1315,7 @@ $('bignew').onclick = newSession
 $('bigclose').onclick = () => { bigDismissed.add(sid); render() }
 $('back').onclick = () => open('')
 $('askdoc').onclick = () => {
-  const about = `Sobre o documento ${doc}: `
+  const about = `Sobre o ${isFile() ? 'arquivo' : 'documento'} ${doc}: `
   open('')
   $('text').value = [$('text').value.trim(), about].filter(Boolean).join('\n\n')
   render(); $('text').focus()
@@ -1215,7 +1349,7 @@ document.onkeydown = e => {
 }
 $('text').oninput = () => { render(); renderSlash() }
 
-// --- ⌘K: go to a project, conversation, agent or document by typing part of its name
+// --- ⌘K: go to a project, conversation, agent, document or file by typing part of its name
 let places = [], found = [], picked = 0
 const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 const base = dir => dir.split('/').pop()
@@ -1240,6 +1374,7 @@ function openPalette() {
   $('palettetext').value = ''; picked = 0
   $('palette').showModal()
   set([], {})
+  refreshFiles().then(() => { if ($('palette').open && here === projectDir) filterPalette() }).catch(() => {})
   // The other projects take a moment to read: what is at hand shows first.
   Promise.all([api.Projects(sid), api.OtherSessions()]).then(([list, others]) => { if ($('palette').open && here === projectDir) set(list, others) }).catch(fail)
 }
@@ -1247,6 +1382,7 @@ function openPalette() {
 function filterPalette() {
   const words = plain($('palettetext').value).split(/\s+/).filter(Boolean)
   found = places.filter(p => { const text = plain([p.kind, p.name, p.note].join(' ')); return words.every(w => text.includes(w)) }).slice(0, 60)
+  if (words.length) found.push(...findFiles(words))
   const typed = $('palettetext').value.trim()
   if (typed.length > 2) found.push({ kind: 'Busca', name: `Buscar “${typed}” nas conversas`, go: () => openSearch(typed) })
   picked = Math.max(0, Math.min(picked, found.length - 1))
@@ -1254,6 +1390,17 @@ function filterPalette() {
     el('b', { textContent: p.name, title: p.name }), el('small', { textContent: [p.note, p.kind].filter(Boolean).join(' · ') }))),
     ...(found.length ? [] : [el('p', { textContent: 'Nada encontrado' })]))
   markPlace()
+}
+// Files only show after typing: there are too many. Those with the text in their own name come first.
+function findFiles(words) {
+  const known = new Set(docs.map(d => d.path)), named = [], others = []
+  for (const path of files) {
+    if (known.has(path)) continue
+    const text = plain(path)
+    if (words.every(w => text.includes(w))) (words.every(w => text.lastIndexOf(w) > text.lastIndexOf('/')) ? named : others).push(path)
+    if (named.length >= 40) break
+  }
+  return [...named, ...others].slice(0, 40).map(path => ({ kind: 'Arquivo', name: path, go: () => openPath(path) }))
 }
 function markPlace() {
   [...$('palettelist').children].forEach((x, i) => { if (found.length) x.ariaSelected = String(i === picked) })

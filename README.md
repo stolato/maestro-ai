@@ -30,7 +30,7 @@ O app usa o Claude Code instalado no seu computador, com o seu login e os agente
 - Trabalhar em vários projetos: troque pelo menu no nome do projeto e os agentes do anterior continuam. O menu mostra onde alguém trabalha, terminou ou precisa de você, e a notificação leva direto à conversa.
 - Responder num lugar só, com `Ctrl+I` (`⌘I` no Mac), às decisões e respostas que esperam por você em todos os projetos.
 - Pôr mensagens na fila com `Ctrl+Enter` (`⌘Enter` no Mac): cada uma vai quando o trabalho atual termina. A fila pausa se houver erro, interrupção ou pergunta.
-- Ir para um projeto, conversa, agente ou documento com `Ctrl+K` (`⌘K` no Mac).
+- Ir para um projeto, conversa, agente, documento ou arquivo com `Ctrl+K` (`⌘K` no Mac).
 - Buscar o que foi dito nas conversas de todos os projetos, com `Ctrl+Shift+F` (`⇧⌘F` no Mac), e ir direto à mensagem.
 - Copiar uma resposta inteira ou só um bloco de código.
 - Ver no ícone do Dock quantos estão trabalhando, ou um **!** quando alguém espera você.
@@ -45,6 +45,7 @@ As perguntas do PM viram múltipla escolha, com revisão antes de enviar. Pedido
 
 Veja as mudanças não commitadas por pasta, com o código colorido como em um editor, e leia os documentos `.md` do projeto. Cada item aberto do `BACKLOG.md` tem um botão para pedir ao PM.
 
+- Ler qualquer arquivo do projeto, sem editar: clique no caminho que o agente citou (`run.go:42` abre na linha) ou abra a árvore **Arquivos**, que marca os alterados. O que o git ignora e arquivos de senhas e chaves, como `.env`, não aparecem.
 - Comentar as linhas do diff clicando no número, e enviar todos os comentários de uma vez ao PM.
 - Rodar um comando seu, como os testes, quando uma resposta termina e algo mudou. O resultado aparece nas mudanças e na notificação, e um botão manda o erro ao PM.
 - Commitar só os arquivos que você marcar, com uma mensagem sua ou sugerida pelo Haiku.
