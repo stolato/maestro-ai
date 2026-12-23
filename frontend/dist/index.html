@@ -97,6 +97,7 @@
     </form>
   </div>
 </main>
+<aside id="right" aria-label="Documentos e arquivos" hidden></aside>
 <dialog id="inbox" aria-labelledby="inboxtitle">
   <header><h2 id="inboxtitle">Pendências</h2><button type="button" class="quiet" aria-label="Fechar">✕</button></header>
   <div id="inboxlist"></div>
@@ -183,7 +184,9 @@
     <div id="looks">
       <label><span>Tema</span><select id="theme"><option value="">Igual ao sistema</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label>
       <label><span>Texto da conversa</span><select id="textsize"><option value="0.9">Pequeno</option><option value="">Normal</option><option value="1.15">Grande</option></select></label>
+      <label><span>Documentos e arquivos</span><select id="fileside"><option value="">À esquerda</option><option value="right">À direita</option></select></label>
     </div>
+    <p class="hint">Em janelas estreitas, documentos e arquivos ficam sempre à esquerda.</p>
     <h3>Limite de uso</h3>
     <label><input type="checkbox" id="autoresume"> Continuar sozinho quando o limite resetar</label>
     <p class="hint">A conversa recebe uma mensagem para seguir de onde parou. O app precisa estar aberto.</p>

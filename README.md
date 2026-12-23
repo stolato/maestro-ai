@@ -63,6 +63,7 @@ Veja as mudanças não commitadas por pasta, com o código colorido como em um e
 - Continuar sozinho quando o limite resetar, se você ligar a opção.
 - Manter o computador acordado, e no Mac também a tela ligada, só enquanto há trabalho.
 - Escolher o tema (claro, escuro ou igual ao sistema) e o tamanho do texto da conversa.
+- Deixar as listas de documentos e arquivos à esquerda ou à direita.
 
 <br clear="both">
 

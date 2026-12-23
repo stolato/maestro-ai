@@ -924,6 +924,7 @@ function fileIcon(name) {
 // Each folder is filled only when opened: a project may have thousands of files.
 function renderTree() {
   $('tree').hidden = !files.length
+  placeFiles()
   const list = $('treelist')
   if (!$('tree').open) return list.replaceChildren()
   const top = $('tree').scrollTop, focused = list.contains(document.activeElement) ? document.activeElement.closest('[data-path]')?.dataset.path : ''
@@ -1291,6 +1292,7 @@ setInterval(() => refreshChanges().catch(() => {}), 5000)
 function renderDocs() {
   doc === CHANGES ? $('changes').setAttribute('aria-current', 'true') : $('changes').removeAttribute('aria-current')
   $('docs').hidden = !docs.length
+  placeFiles()
   markTree()
   const nav = $('doclist'), key = docs.map(d => d.path).join('\n')
   if (nav.dataset.key !== key) { // rebuild only when the files or their order change
@@ -1871,9 +1873,23 @@ $('settings').onclick = () => openSettings().catch(fail)
 function applyLooks() {
   document.documentElement.style.colorScheme = localStorage.getItem('theme') || ''
   document.documentElement.style.setProperty('--text-zoom', localStorage.getItem('textsize') || '1')
+  placeFiles()
 }
+// The lists of documents and files go to a column of their own, if chosen and if the conversation still fits.
+const roomy = matchMedia('(min-width: 960px)')
+function placeFiles() {
+  const right = localStorage.getItem('fileside') === 'right' && roomy.matches
+  if (right !== ($('docs').parentElement === $('right'))) {
+    const focused = document.activeElement, tops = [$('docs').scrollTop, $('tree').scrollTop]
+    right ? $('right').append($('docs'), $('tree')) : $('update').before($('docs'), $('tree'))
+    ;[$('docs').scrollTop, $('tree').scrollTop] = tops
+    if ($('docs').contains(focused) || $('tree').contains(focused)) focused.focus()
+  }
+  $('right').hidden = !right || ($('docs').hidden && $('tree').hidden)
+}
+roomy.onchange = placeFiles
 applyLooks()
-for (const id of ['theme', 'textsize']) {
+for (const id of ['theme', 'textsize', 'fileside']) {
   $(id).value = localStorage.getItem(id) || ''
   $(id).onchange = e => { e.target.value ? localStorage.setItem(id, e.target.value) : localStorage.removeItem(id); applyLooks() }
 }
