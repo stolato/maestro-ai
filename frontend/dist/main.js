@@ -728,7 +728,7 @@ function renderChanges() {
     const key = JSON.stringify(c), before = old.get(c.path)
     if (before?.dataset.key === key) return before // untouched: keeps its diff and scroll
     const pre = el('pre')
-    const load = () => api.FileDiff(c.path).then(text => pre.replaceChildren(...diffLines(text)), fail)
+    const load = () => api.DiffLines(c.path).then(lines => pre.replaceChildren(...diffLines(lines)), fail)
     const d = el('details', { className: 'file', open: !!before?.open },
       el('summary', {}, el('span', { textContent: dir === 'raiz' ? c.path : c.path.slice(dir.length + 1) }),
         ...(c.status === 'new' ? [el('span', { className: 'add', textContent: 'novo' })] : c.status === 'deleted' ? [el('span', { className: 'del', textContent: 'removido' })] : []),
@@ -741,10 +741,9 @@ function renderChanges() {
   $('doc').scrollTop = top
 }
 
-function diffLines(text) {
-  const lines = text.replace(/\n$/, '').split('\n'), start = lines.findIndex(l => l.startsWith('@@'))
-  if (start < 0) return [el('span', { textContent: 'Sem texto para comparar (arquivo binário, vazio ou já commitado).' })]
-  return lines.slice(start).map(l => el('span', { textContent: l, className: { '+': 'add', '-': 'del', '@': 'hunk' }[l[0]] || '' }))
+function diffLines(lines) {
+  if (!lines.length) return [el('span', { textContent: 'Sem texto para comparar (arquivo binário, vazio ou já commitado).' })]
+  return lines.map(l => el('span', { className: l.kind }, ...l.parts.map(p => p.class ? el('i', { className: p.class, textContent: p.text }) : p.text)))
 }
 $('changes').onclick = openChanges
 setInterval(() => refreshChanges().catch(() => {}), 5000)

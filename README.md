@@ -42,7 +42,7 @@ As perguntas do PM viram múltipla escolha, com revisão antes de enviar. Pedido
 
 ### Revisar o que mudou
 
-Veja as mudanças não commitadas por pasta e leia os documentos `.md` do projeto. Cada item aberto do `BACKLOG.md` tem um botão para pedir ao PM.
+Veja as mudanças não commitadas por pasta, com o código colorido como em um editor, e leia os documentos `.md` do projeto. Cada item aberto do `BACKLOG.md` tem um botão para pedir ao PM.
 
 <img src="docs/mudancas.png" width="760" alt="Mudanças não commitadas agrupadas por pasta, com o diff de um arquivo aberto">
 

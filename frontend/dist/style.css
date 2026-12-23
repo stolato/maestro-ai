@@ -88,6 +88,18 @@ nav small { display: block; padding-left: 16px; font-size: 12px; color: var(--mu
 .file pre span { display: block; min-height: 1.5em; width: max-content; min-width: 100%; }
 .file pre .add { background: light-dark(#e6f6ec, #17301f); }
 .file pre .del { background: light-dark(#fdecea, #3a1f1d); }
+/* The colors of an editor. The background still tells what was added or removed. */
+.file pre i { font-style: normal; }
+.file pre :is(.add, .del):has(> .sign) { color: var(--text); }
+.file pre .add > .sign { color: var(--run); }
+.file pre .del > .sign { color: var(--bad); }
+.file pre .t-key { color: light-dark(#a3158a, #d79bea); }
+.file pre .t-str { color: light-dark(#0a5c34, #a5d6a0); }
+.file pre .t-num { color: light-dark(#0a51b0, #8fc4ff); }
+.file pre .t-com { color: light-dark(#5a6270, #a3abb7); font-style: italic; }
+.file pre .t-fn { color: light-dark(#5b3cc4, #e6d58a); }
+.file pre .t-type { color: light-dark(#7d4a00, #6fd3c7); }
+.file pre .t-attr { color: light-dark(#9c2f1b, #f2ab86); }
 .file pre .hunk { color: var(--muted); }
 #docs { border-top: 1px solid var(--line); padding-top: 8px; max-height: 36%; min-height: 34px; overflow-y: auto; }
 #docs summary { padding: 3px 5px; border-radius: 6px; cursor: default; color: var(--muted); }
