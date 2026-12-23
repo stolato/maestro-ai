@@ -37,6 +37,24 @@ func TestReadThread(t *testing.T) {
 	}
 }
 
+func TestReadMidTurn(t *testing.T) {
+	for _, c := range []struct{ name, attachment, want string }{
+		{"text", `"commandMode":"prompt","prompt":" oi "`, "oi"},
+		{"blocks", `"commandMode":"prompt","prompt":[{"type":"text","text":"a"},{"type":"image"},{"type":"text","text":"b"}],"origin":{"kind":"human"}`, "a\nb"},
+		{"from an agent", `"commandMode":"prompt","prompt":"x","origin":{"kind":"peer"},"isMeta":true`, ""},
+		{"notice", `"commandMode":"task-notification","prompt":"x"`, ""},
+	} {
+		got := parseLine([]byte(`{"attachment":{"type":"queued_command",` + c.attachment + `},"type":"attachment","timestamp":"2026-12-23T01:00:59Z"}`))
+		if (c.want == "") != (len(got) == 0) || (len(got) == 1 && got[0] != Entry{Role: "user", Text: c.want, Time: "2026-12-23T01:00:59Z"}) {
+			t.Errorf("%s: %+v", c.name, got)
+		}
+	}
+	// Something that only quotes such a record is still a normal message.
+	if got := parseLine([]byte(`{"type":"user","message":{"content":"veja \"queued_command\""}}`)); len(got) != 1 {
+		t.Errorf("%+v", got)
+	}
+}
+
 func TestMarkdownIsSafe(t *testing.T) {
 	got := parseLine([]byte(`{"type":"assistant","message":{"content":"| a |\n|---|\n| **b** |\n\n<img src=x onerror=alert(1)>\n\n[x](javascript:alert(1))"}}`))[0].HTML
 	if !strings.Contains(got, "<table>") || !strings.Contains(got, "<strong>b</strong>") {

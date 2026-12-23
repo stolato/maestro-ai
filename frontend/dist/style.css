@@ -325,3 +325,9 @@ button.quiet { border-color: transparent; background: none; color: var(--muted);
 #viewer > p button { padding: 3px 10px; }
 #zoomfit { min-width: 62px; font-variant-numeric: tabular-nums; }
 #viewer::backdrop { background: #000c; }
+
+.receipt { margin-left: 8px; }
+.receipt.waiting { color: var(--warn); }
+.receipt.waiting::before { content: "◷ " / ""; }
+.receipt.read { color: var(--run); }
+.receipt.lost { color: var(--bad); font-weight: 600; }

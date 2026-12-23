@@ -12,7 +12,8 @@ const LABEL = { running: 'rodando', done: 'terminou', interrupted: 'interrompido
 
 let sid = '', agent = '', offset = 0, loaded = false, state = { agents: [], pending: [] }
 let view = 0        // bumped on every thread switch, so late replies are dropped
-let echoes = []     // messages shown before they reach the transcript
+let echoes = []     // messages of this conversation the PM has not read: they are not in the transcript yet
+const unread = new Map() // echoes of each conversation, so they are still there when the user comes back
 let requestId = ''
 let sendError = ''
 let attached = [], uploading = 0   // files waiting to go with the next message
@@ -37,17 +38,19 @@ function ago(ms) {
 }
 
 function append(entries) {
-  const log = $('log'), atEnd = isAtEnd()
+  const atEnd = isAtEnd()
   for (const e of entries) {
     lastTool = e.role === 'tool' ? e.text : ''
     if (e.role === 'tool') appendTool(e.text)
-    else if (e.role === 'note') log.append(el('p', { className: 'note', textContent: e.text.replace(/^Agent "(.*)" finished$/s, 'Agente terminou: $1') }))
-    else if (e.text.startsWith('[Request interrupted by user')) log.append(el('p', { className: 'note', textContent: 'Você interrompeu' }))
+    else if (e.role === 'note') place(el('p', { className: 'note', textContent: e.text.replace(/^Agent "(.*)" finished$/s, 'Agente terminou: $1') }))
+    else if (e.text.startsWith('[Request interrupted by user')) place(el('p', { className: 'note', textContent: 'Você interrompeu' }))
     else {
       const who = e.role === 'user' ? (agent ? boss() : 'Você') : agent ? current().type : boss()
       const time = new Date(e.time || e.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-      log.append(el('div', { className: e.role }, el('div', { className: 'meta' }, el('b', { textContent: who }), el('span', { textContent: ' · ' }), time, ...(e.html ? [copyButton('Copiar resposta', () => e.text)] : [])),
-        e.html ? el('div', { className: 'body md' }, sections(richText(e.html, ''))) : messageBody(e.text)))
+      const box = el('div', { className: e.role }, el('div', { className: 'meta' }, el('b', { textContent: who }), el('span', { textContent: ' · ' }), time, ...(e.html ? [copyButton('Copiar resposta', () => e.text)] : [])),
+        e.html ? el('div', { className: 'body md' }, sections(richText(e.html, ''))) : messageBody(e.text))
+      place(box, !!e.at)
+      if (e.at) { e.node = box; box.firstChild.append(el('span', { className: 'receipt', role: 'status' })); markReceipt(e) }
     }
   }
   if (atEnd) scrollToEnd()
@@ -76,10 +79,38 @@ function sections(html) {
   return html
 }
 
+// What the PM has not read stays at the end, under what it goes on saying: that is also its place in the transcript.
+const firstUnread = () => echoes.map(e => e.node).find(n => n?.isConnected) || null
+const place = (node, last) => $('log').insertBefore(node, last ? null : firstUnread())
+
+function markReceipt(e, read = false) {
+  const lost = !read && state.owner === '' && Date.now() - e.at > 8000 // the process ended before reading it
+  const text = read ? `✓ ${boss()} recebeu` : lost ? `não chegou ao ${boss()}` : `aguardando o ${boss()} ler`
+  const s = e.node?.querySelector('.receipt')
+  if (!s || s.textContent === text) return
+  s.textContent = text
+  s.className = 'receipt ' + (read ? 'read' : lost ? 'lost' : 'waiting')
+  s.title = read ? '' : lost ? 'O processo terminou antes de ler esta mensagem. Envie de novo.' : 'Já foi enviada. Ele lê quando terminar o passo atual.'
+}
+
+// take removes the echoes an entry of the transcript stands for. Messages read together become one entry.
+function take(e) {
+  const plain = s => s.replace(/\s+/g, ' ').trim(), text = plain(e.text)
+  for (let i = 0; i < echoes.length; i++) {
+    if (!(Date.parse(e.time) >= echoes[i].at)) continue
+    for (let j = i, sum = ''; j < echoes.length && sum.length < text.length; j++) {
+      sum = plain(sum + ' ' + echoes[j].text)
+      if (sum === text) return echoes.splice(i, j - i + 1)
+    }
+  }
+  return []
+}
+
 // Consecutive tool calls share one collapsed line, so the answers stay readable.
 function appendTool(text) {
-  let box = $('log').lastElementChild
-  if (!box?.matches('.tools')) $('log').append(box = el('details', { className: 'tools' }, el('summary')))
+  const next = firstUnread()
+  let box = next ? next.previousElementSibling : $('log').lastElementChild
+  if (!box?.matches('.tools')) place(box = el('details', { className: 'tools' }, el('summary')))
   box.append(el('div', { textContent: text }))
   const n = box.children.length - 1
   box.firstChild.replaceChildren(n === 1 ? '1 ação' : `${n} ações`, el('span', { textContent: ' · ' + text }))
@@ -97,7 +128,7 @@ function open(id) {
 function openSession(id) {
   $('away').hidden = true
   if (notice?.sid === id) showNotice(null)
-  sid = id; echoes = []; sendError = ''; state = { agents: [], pending: [] }
+  sid = id; echoes = unread.get(id) || []; unread.set(id, echoes); sendError = ''; state = { agents: [], pending: [] }
   open('')
 }
 
@@ -423,12 +454,17 @@ async function refresh() {
     if (v === view) {
       state = s; offset = t.offset; loaded = true
       if (offset > 0) nameNewSession()
-      append(t.entries.filter(e => {
-        const i = agent || e.role !== 'user' ? -1 : echoes.findIndex(m => m.text === e.text && Date.parse(e.time) >= m.at)
-        if (i >= 0) echoes.splice(i, 1)
-        return i < 0 || first
-      }))
-      if (first && !agent) append(echoes)
+      const mine = e => !agent && e.role === 'user' ? take(e) : []
+      if (first) {
+        t.entries.forEach(mine)
+        append(t.entries)
+        if (!agent) append(echoes)
+      } else for (const e of t.entries) { // one by one: what comes after a message goes below it
+        const read = mine(e)
+        if (read.some(m => m.node?.isConnected)) read.forEach(m => markReceipt(m, true))
+        else append([e])
+      }
+      echoes.forEach(m => markReceipt(m))
       render()
     }
   } catch (e) { fail(e) }
@@ -1103,15 +1139,20 @@ async function enqueueText(text) {
 
 async function sendText(text) {
   sendError = ''
-  const echo = { role: 'user', text, at: Date.now() }, to = sid
+  const echo = { role: 'user', text, at: Date.now() }, to = sid, list = echoes
+  list.push(echo) // before sending: the PM may read it before the call returns
   try {
     await api.Send(to, text)
     if (to !== sid) return true
-    echoes.push(echo)
-    agent || doc ? open('') : append([echo])
+    if (agent || doc) open('')
+    else if (echoes.includes(echo) && !echo.node?.isConnected) append([echo])
     refresh()
     return true
-  } catch (err) { fail(err) }
+  } catch (err) {
+    if (list.includes(echo)) list.splice(list.indexOf(echo), 1)
+    echo.node?.remove()
+    fail(err)
+  }
 }
 
 function resetText(ms) {

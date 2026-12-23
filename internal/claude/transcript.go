@@ -93,7 +93,47 @@ func ReadThread(path string, offset int64) (Thread, error) {
 	}
 }
 
+// readMidTurn returns a message of the user that the PM read while working. Claude Code keeps those only as attachments,
+// written when the PM gets them. Messages of agents and notices use the same record, with another origin.
+func readMidTurn(line []byte) []Entry {
+	var d struct {
+		Timestamp  string `json:"timestamp"`
+		Attachment struct {
+			Type   string          `json:"type"`
+			Mode   string          `json:"commandMode"`
+			IsMeta bool            `json:"isMeta"`
+			Prompt json.RawMessage `json:"prompt"`
+			Origin struct {
+				Kind string `json:"kind"`
+			} `json:"origin"`
+		} `json:"attachment"`
+	}
+	a := &d.Attachment
+	if json.Unmarshal(line, &d) != nil || a.Type != "queued_command" || a.Mode != "prompt" || a.IsMeta || (a.Origin.Kind != "" && a.Origin.Kind != "human") {
+		return nil
+	}
+	var text string
+	if json.Unmarshal(a.Prompt, &text) != nil {
+		var blocks []struct{ Type, Text string }
+		json.Unmarshal(a.Prompt, &blocks)
+		var parts []string
+		for _, b := range blocks {
+			if b.Type == "text" {
+				parts = append(parts, b.Text)
+			}
+		}
+		text = strings.Join(parts, "\n")
+	}
+	if text = strings.TrimSpace(text); text == "" {
+		return nil
+	}
+	return []Entry{{Role: "user", Text: text, Time: d.Timestamp}}
+}
+
 func parseLine(line []byte) []Entry {
+	if bytes.Contains(line, []byte(`"queued_command"`)) && bytes.Contains(line, []byte(`"type":"attachment"`)) {
+		return readMidTurn(line)
+	}
 	if !bytes.Contains(line, []byte(`"message"`)) {
 		return nil
 	}
