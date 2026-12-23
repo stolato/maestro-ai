@@ -518,6 +518,33 @@ async function refreshProjects() {
 }
 setInterval(() => refreshProjects().catch(() => {}), 3000)
 
+// --- Images open large over the window; a click there comes closer to that point
+document.addEventListener('click', e => {
+  const img = e.target.closest?.('.md img, .files img')
+  if (img && !img.closest('a')) openImage(img)
+})
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.md img')) { e.preventDefault(); openImage(e.target) }
+})
+function openImage(from) {
+  if (!from.naturalWidth) return // did not load
+  const img = $('viewer').querySelector('img')
+  img.src = from.src; img.alt = from.alt; img.style.width = ''
+  $('viewer').className = ''
+  $('viewer').showModal()
+  $('viewer').firstElementChild.focus()
+}
+$('viewer').onclick = e => {
+  const img = $('viewer').querySelector('img'), box = $('viewer').firstElementChild
+  if (e.target !== img) return $('viewer').close()
+  const r = img.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height
+  const near = $('viewer').classList.toggle('near')
+  // Real size, or twice what was on screen when that is larger.
+  img.style.width = near ? Math.max(img.naturalWidth, r.width * 2) + 'px' : ''
+  if (near) box.scrollTo(x * img.offsetWidth - box.clientWidth / 2, y * img.offsetHeight - box.clientHeight / 2)
+}
+$('viewer').onclose = () => $('viewer').querySelector('img').removeAttribute('src')
+
 // --- Inbox: what waits for the user in all projects, answered without leaving this one
 function openInbox() {
   $('inbox').showModal()
@@ -643,6 +670,7 @@ function richText(html, from) {
   for (const img of t.content.querySelectorAll('img')) {
     const path = projectPath(img.getAttribute('src'), from), attachment = path.split('/claude-agents/attachments/')[1]
     img.src = (attachment ? '/attachment/' : '/project/') + (attachment || path).split('/').map(encodeURIComponent).join('/')
+    if (!img.closest('a')) { img.tabIndex = 0; img.role = 'button'; img.title = 'Ampliar' }
   }
   for (const c of t.content.querySelectorAll('code')) {
     if (!c.closest('a, pre') && docs.some(d => d.path === c.textContent)) {
@@ -805,7 +833,7 @@ $('log').onscroll = () => {
 // The log shrinks when the window or the message box changes size: stay at the end if we were there.
 new ResizeObserver(() => { if ($('bottom').hidden) scrollToEnd() }).observe($('log'))
 document.onkeydown = e => {
-  if ($('settingsbox').open || $('palette').open || $('inbox').open || $('projects').matches(':popover-open')) return
+  if ($('settingsbox').open || $('viewer').open || $('palette').open || $('inbox').open || $('projects').matches(':popover-open')) return
   if (e.key === 'Escape' && !$('find').hidden) return closeFind()
   // No Close item in the Window menu: ⌘W does what the red button does.
   if (mac && e.metaKey && e.key === 'w') { e.preventDefault(); return window.runtime.Hide() }

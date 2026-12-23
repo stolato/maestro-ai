@@ -317,3 +317,12 @@ button.quiet { border-color: transparent; background: none; color: var(--muted);
 #inboxlist textarea { flex: 1; min-width: 0; resize: none; field-sizing: content; min-height: 34px; max-height: 20vh; }
 #inboxlist .reply { align-items: flex-end; }
 #inboxlist .queue { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--warn); }
+
+:is(.md, .files) img { cursor: zoom-in; }
+#viewer { width: fit-content; max-width: 96vw; max-height: 94vh; padding: 0; overflow: hidden; }
+#viewer > div { display: grid; max-width: 96vw; max-height: 94vh; overflow: hidden; outline: 0; }
+#viewer.near > div { overflow: auto; }
+#viewer img { display: block; min-width: 0; max-width: calc(96vw - 2px); max-height: calc(94vh - 2px); margin: auto; cursor: zoom-in; }
+#viewer.near img { max-width: none; max-height: none; cursor: zoom-out; }
+#viewer > button { position: absolute; top: 10px; right: 10px; padding: 3px 9px; }
+#viewer::backdrop { background: #000a; }
