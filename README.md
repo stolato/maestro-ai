@@ -60,7 +60,7 @@ Veja as mudanças não commitadas por pasta, com o código colorido como em um e
 - Ver quanto cada um pesa no gasto da conversa. É uma estimativa pelos preços de tabela.
 - Acompanhar o limite da sessão e da semana, com a hora em que resetam.
 - Continuar sozinho quando o limite resetar, se você ligar a opção.
-- Manter o computador acordado só enquanto há trabalho.
+- Manter o computador acordado, e no Mac também a tela ligada, só enquanto há trabalho.
 - Escolher o tema (claro, escuro ou igual ao sistema) e o tamanho do texto da conversa.
 
 <br clear="both">

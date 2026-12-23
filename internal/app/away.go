@@ -85,7 +85,7 @@ func (a *App) watch(now time.Time) {
 	}
 }
 
-// keepAwake only prevents idle sleep: closing the lid still sleeps. The helper ends with the app, even after a crash.
+// keepAwake only prevents idle sleep (on the Mac, of the screen too): closing the lid still sleeps. The helper ends with the app, even after a crash.
 func (a *App) keepAwake(on bool) {
 	if on && a.caffeinate == nil {
 		cmd := awakeCommand(os.Getpid())
