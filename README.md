@@ -10,7 +10,7 @@ App para macOS e Linux · Go + [Wails](https://wails.io) · [Licença MIT](LICEN
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/conversa-dark.png">
-  <img src="docs/conversa-light.png" width="860" alt="Janela do Maestro: na lateral, o PM, dois agentes rodando e dois terminados; no centro, a conversa com o PM">
+  <img src="docs/conversa-light.png" width="860" alt="Janela do Maestro: na lateral, as pendências, o PM, dois agentes rodando, as mudanças e os documentos; no centro, a conversa com o PM, com links para os arquivos citados e uma mensagem na fila">
 </picture>
 
 </div>
@@ -21,19 +21,28 @@ O app usa o Claude Code instalado no seu computador, com o seu login e os agente
 
 ## O que dá para fazer
 
+Os atalhos abaixo são os do macOS. No Linux, use `Ctrl` no lugar de `⌘`.
+
 ### Acompanhar os agentes
 
 - Abrir a thread de um agente, ver o que ele está fazendo e voltar ao PM com `Esc`.
 - Parar um agente sem interromper os outros.
 - Fechar a janela sem parar quem está trabalhando: o app fica no Dock, como o Mail. Ao voltar, um resumo mostra o que terminou e o que foi commitado.
 - Receber notificação quando o PM responde ou precisa de você.
-- Trabalhar em vários projetos: troque pelo menu no nome do projeto e os agentes do anterior continuam. O menu mostra onde alguém trabalha, terminou ou precisa de você, e a notificação leva direto à conversa.
-- Responder num lugar só, com `Ctrl+I` (`⌘I` no Mac), às decisões e respostas que esperam por você em todos os projetos.
-- Pôr mensagens na fila com `Ctrl+Enter` (`⌘Enter` no Mac): cada uma vai quando o trabalho atual termina. A fila pausa se houver erro, interrupção ou pergunta.
-- Ir para um projeto, conversa, agente, documento ou arquivo com `Ctrl+K` (`⌘K` no Mac).
-- Buscar o que foi dito nas conversas de todos os projetos, com `Ctrl+Shift+F` (`⇧⌘F` no Mac), e ir direto à mensagem.
+- Pôr mensagens na fila com `⌘Enter`: cada uma vai quando o trabalho atual termina. A fila pausa se houver erro, interrupção ou pergunta.
+- Saber se o PM já leu o que você mandou no meio do trabalho: a mensagem fica marcada como aguardando até ele receber.
 - Copiar uma resposta inteira ou só um bloco de código.
 - Ver no ícone do Dock quantos estão trabalhando, ou um **!** quando alguém espera você.
+
+### Trabalhar em vários projetos
+
+Troque de projeto pelo menu no nome dele, e os agentes do anterior continuam. O menu mostra onde alguém trabalha, terminou ou precisa de você, e a notificação leva direto à conversa.
+
+- **Pendências** (`⌘I`) junta as decisões e respostas que esperam por você em todos os projetos, para responder num lugar só.
+- **Ir para** (`⌘K`) abre um projeto, conversa, agente, documento ou arquivo.
+- **Buscar** (`⇧⌘F`) procura o que foi dito nas conversas de todos os projetos e abre na mensagem.
+
+<img src="docs/pendencias.png" width="760" alt="Pendências de dois projetos: uma decisão de múltipla escolha em um e uma resposta do PM no outro, com campo para responder">
 
 ### Decidir passo a passo
 
@@ -43,19 +52,31 @@ As perguntas do PM viram múltipla escolha, com revisão antes de enviar. Pedido
 
 ### Revisar o que mudou
 
-Veja as mudanças não commitadas por pasta, com o código colorido como em um editor, e leia os documentos `.md` do projeto. Cada item aberto do `BACKLOG.md` tem um botão para pedir ao PM.
+Veja as mudanças não commitadas por pasta, com o código colorido como em um editor.
 
-- Ler qualquer arquivo do projeto, sem editar: clique no caminho que o agente citou (`run.go:42` abre na linha) ou abra a árvore **Arquivos**, que marca os alterados. O que o git ignora e arquivos de senhas e chaves, como `.env`, não aparecem.
 - Comentar as linhas do diff clicando no número, e enviar todos os comentários de uma vez ao PM.
 - Rodar um comando seu, como os testes, quando uma resposta termina e algo mudou. O resultado aparece nas mudanças e na notificação, e um botão manda o erro ao PM.
 - Commitar só os arquivos que você marcar, com uma mensagem sua ou sugerida pelo Haiku.
 - Descartar as mudanças de um arquivo. Uma cópia fica na pasta `discarded`, junto dos ajustes do app.
 
-<img src="docs/mudancas.png" width="760" alt="Mudanças não commitadas agrupadas por pasta, com o diff de um arquivo aberto">
+<img src="docs/mudancas.png" width="760" alt="Mudanças não commitadas: a verificação que passou, a mensagem do commit e o diff de um arquivo com um comentário em uma linha">
+
+### Ler os arquivos do projeto
+
+Leia qualquer arquivo sem sair do app e sem risco de editar. O que o git ignora e arquivos de senhas e chaves, como `.env`, não aparecem.
+
+- Clicar no caminho que o agente citou: `run.go:42` abre na linha.
+- Abrir a árvore **Arquivos**, com um ícone por tipo e uma marca nos alterados.
+- Ler os documentos `.md` já formatados. Cada item aberto do `BACKLOG.md` tem um botão para pedir ao PM.
+- Perguntar ao PM sobre o arquivo ou documento aberto.
+- Ampliar imagens com um clique, a roda do mouse ou o trackpad.
+- Deixar as listas de documentos e arquivos à esquerda ou à direita.
+
+<img src="docs/arquivos.png" width="760" alt="Arquivo de código aberto na linha citada pelo agente, com os documentos e a árvore de arquivos à direita">
 
 ### Controlar modelo e gasto
 
-<img src="docs/ajustes.png" width="380" align="right" alt="Ajustes com o modelo e a parte do gasto do PM e de cada agente, o tema e o tamanho do texto">
+<img src="docs/ajustes.png" width="380" align="right" alt="Ajustes com o modelo e a parte do gasto do PM e de cada agente, o tema, o tamanho do texto e o lado das listas">
 
 - Escolher o modelo do PM e de cada agente.
 - Ver quanto cada um pesa no gasto da conversa. É uma estimativa pelos preços de tabela.
@@ -63,7 +84,6 @@ Veja as mudanças não commitadas por pasta, com o código colorido como em um e
 - Continuar sozinho quando o limite resetar, se você ligar a opção.
 - Manter o computador acordado, e no Mac também a tela ligada, só enquanto há trabalho.
 - Escolher o tema (claro, escuro ou igual ao sistema) e o tamanho do texto da conversa.
-- Deixar as listas de documentos e arquivos à esquerda ou à direita.
 
 <br clear="both">
 
@@ -71,11 +91,13 @@ Veja as mudanças não commitadas por pasta, com o código colorido como em um e
 
 Em um projeto sem agentes, o Maestro é um chat comum com o Claude. Ele pode analisar o projeto, dizer se vale a pena ter agentes e propor uma equipe para você escolher.
 
-### Reusar prompts
+### Reusar prompts e comandos
 
 Salve o que você pede sempre em **Prompts**, para todos os projetos ou só um. Depois digite `/` e o nome na mensagem: o texto entra na caixa e você pode mudar antes de enviar.
 
 O `/` também lista os comandos e as skills do Claude Code, como `/compact`, `/context` e `/code-review`, e a resposta deles aparece na conversa. `/skills` mostra a lista inteira e `/clear` abre uma conversa nova.
+
+<img src="docs/comandos.png" width="760" alt="Lista aberta ao digitar barra na mensagem: os prompts salvos e, abaixo, os comandos do Claude Code">
 
 ### Mandar prints e arquivos
 
@@ -147,12 +169,15 @@ No Linux, use `Ctrl` no lugar de `⌘`.
 | `⌘1` | Ir para o PM |
 | `⌘2` a `⌘9` | Ir para um agente |
 | `⌘N` | Nova conversa |
+| `⌘K` | Ir para um projeto, conversa, agente, documento ou arquivo |
+| `⌘I` | Pendências de todos os projetos |
 | `⌘F` | Buscar na conversa |
 | `⇧⌘F` | Buscar nas conversas de todos os projetos |
 | `⌘,` | Ajustes |
 | `⌘W` | Esconder a janela: os agentes continuam, e o ícone do Dock a traz de volta (só no macOS) |
 | `⌘Q` | Fechar o app |
 | `Esc` | Voltar ao PM |
+| `⌘Enter` | Pôr a mensagem na fila, enquanto há trabalho |
 | `Shift+Enter` | Quebrar linha na mensagem |
 
 ## Antes de usar

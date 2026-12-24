@@ -84,7 +84,7 @@ nav small { display: block; padding-left: 16px; font-size: 12px; color: var(--mu
 .file summary::before { content: "▸" / ""; color: var(--muted); }
 .file[open] summary::before { content: "▾" / ""; }
 .file summary::-webkit-details-marker { display: none; }
-.file pre { margin: 0; border-radius: 0 0 7px 7px; max-height: 60vh; overflow: auto; }
+.file pre { margin: 0; font-family: ui-monospace, monospace; border-radius: 0 0 7px 7px; max-height: 60vh; overflow: auto; }
 .file pre > span { display: block; min-height: 1.5em; width: max-content; min-width: 100%; }
 .file pre .add { background: light-dark(#e6f6ec, #17301f); }
 .file pre .del { background: light-dark(#fdecea, #3a1f1d); }
