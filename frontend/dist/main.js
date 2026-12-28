@@ -164,6 +164,8 @@ function fillThreads(nav, items) {
   while (nav.children.length > items.length) nav.lastChild.remove()
 }
 
+// claude-opus-4-5-20251101 → Opus 4.5. A name in another format is shown as it is.
+const modelName = m => (m || '').replace(/^claude-([a-z])([a-z]*)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/, (_, a, b, major, minor) => `${a.toUpperCase()}${b} ${major}${minor ? '.' + minor : ''}`)
 const thousands = n => n >= 1000 ? `${Math.round(n / 1000)} mil` : String(n || 0)
 const totalCost = () => state.agents.reduce((n, a) => n + a.cost, state.cost || 0)
 const percent = cost => { const p = 100 * (cost || 0) / (totalCost() || 1); return p > 0 && p < 1 ? '<1%' : Math.round(p) + '%' }
@@ -322,7 +324,7 @@ function render() {
   $('stop').lastChild.textContent = agentRunning ? `Parar ${cur.type}` : 'Interromper ' + boss()
   $('stop').onclick = () => (agentRunning ? api.StopAgent(sid, cur.id) : api.Interrupt(sid)).then(refresh, fail)
   $('working').hidden = !!doc || cur.status !== 'running'
-  $('working').lastChild.textContent = `${cur.type} está trabalhando${lastTool ? ' · ' + lastTool : '…'}`
+  $('working').lastChild.textContent = `${cur.type}${cur.model ? ` (${modelName(cur.model)})` : ''} está trabalhando${lastTool ? ' · ' + lastTool : '…'}`
   $('empty').hidden = !sid || !!doc || !!agent || offset > 0 || echoes.length > 0
   $('blocked').hidden = state.owner !== 'outside'
   $('send').disabled = !sid || state.owner === 'outside' || uploading > 0 || (!$('text').value.trim() && !attached.length)
