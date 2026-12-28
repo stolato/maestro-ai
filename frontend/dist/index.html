@@ -133,6 +133,11 @@
     <p id="commitfault" class="fault" role="alert" hidden></p>
     <label><input type="checkbox" id="commitall"> arquivos</label>
   </form>
+  <section id="push" aria-label="Enviar commits" hidden>
+    <div class="row"><span id="pushtext" role="status"></span><button id="pushgo" type="button" class="primary"></button><button id="pushrequest" type="button" title="Abre a página no navegador, para você revisar e criar">Abrir pull request</button></div>
+    <ul id="pushlist"></ul>
+    <p id="pushfault" class="fault" role="alert" hidden></p>
+  </section>
 </div>
 <dialog id="search" aria-label="Buscar nas conversas">
   <input id="searchtext" type="text" role="combobox" aria-expanded="true" aria-controls="searchlist" aria-label="Buscar nas conversas" placeholder="Buscar nas conversas de todos os projetos" autocomplete="off" spellcheck="false">
@@ -182,8 +187,13 @@
     <div id="models"></div>
     <button type="button" id="propose" hidden>Analisar e propor uma equipe de agentes</button>
     <p class="hint" id="modelshint">O do PM vale na hora. O dos agentes fica gravado em <code>.claude/agents</code>, vale também na IDE e entra na próxima mensagem com o PM parado.</p>
+    <h3>Permissões</h3>
+    <div class="choices">
+      <label><span>Sem perguntar, o Claude pode</span><select id="permission"><option value="">Decidir sozinho (auto)</option><option value="acceptEdits">Só editar arquivos</option><option value="default">Só ler</option></select></label>
+    </div>
+    <p class="hint">Vale na hora, em todos os projetos. No auto, o Claude Code avalia o risco de cada ação. O que você já liberou nos ajustes do Claude Code continua liberado.</p>
     <h3>Aparência</h3>
-    <div id="looks">
+    <div class="choices">
       <label><span>Tema</span><select id="theme"><option value="">Igual ao sistema</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label>
       <label><span>Texto da conversa</span><select id="textsize"><option value="0.9">Pequeno</option><option value="">Normal</option><option value="1.15">Grande</option></select></label>
       <label><span>Documentos e arquivos</span><select id="fileside"><option value="">À esquerda</option><option value="right">À direita</option></select></label>

@@ -129,3 +129,45 @@ func TestBadge(t *testing.T) {
 		}
 	}
 }
+
+func TestPermission(t *testing.T) {
+	home, bin := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CLAUDE_AGENTS_DIR", filepath.Join(home, "cfg"))
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	os.WriteFile(filepath.Join(bin, "claude"), []byte(`#!/bin/sh
+[ "$1" = agents ] && { echo '[]'; exit; }
+echo "args $*" >> "$HOME/got"
+while read -r line; do echo "$line" >> "$HOME/got"; case "$line" in *'"type":"user"'*) echo '{"type":"result","subtype":"success","result":""}';; esac; done
+`), 0o700)
+	a := &App{project: home, procs: map[string]*proc{}, outside: map[string]external{}, errs: map[string]string{}}
+	got := func(text string) func() bool {
+		return func() bool { b, _ := os.ReadFile(filepath.Join(home, "got")); return strings.Contains(string(b), text) }
+	}
+	for _, mode := range []string{"bypassPermissions", "dontAsk", "x"} {
+		if a.SaveSettings(Settings{Permission: mode}) == nil {
+			t.Errorf("%s must be refused", mode)
+		}
+	}
+	if err := a.Send("31111111-2222-3333-4444-555555555555", "oi"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { a.releaseIdle(); time.Sleep(300 * time.Millisecond) })
+	eventually(t, "auto by default", got("--permission-mode auto "))
+	if err := a.SaveSettings(Settings{Permission: "default"}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "a running PM changes at once", got(`"mode":"default"`))
+	if got("set_model")() {
+		t.Error("the model did not change")
+	}
+	if err := a.Send("41111111-2222-3333-4444-555555555555", "oi"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the next PM starts with it", got("--permission-mode default "))
+	// A file edited by hand must not give more than the page offers.
+	os.WriteFile(settingsFile(), []byte(`{"permission":"bypassPermissions"}`), 0o600)
+	if m := a.Settings().permissionMode(); m != "auto" {
+		t.Errorf("unknown mode became %s", m)
+	}
+}

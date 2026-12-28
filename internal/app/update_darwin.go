@@ -1,10 +1,8 @@
 package app
 
 import (
-	"crypto/sha256"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"os"
 	"os/exec"
@@ -12,49 +10,17 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"syscall"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-// Update installs the latest release over this app and reopens it. PMs at work are not interrupted.
-func (a *App) Update() error {
-	if a.NewVersion() == "" {
-		return errors.New("esta já é a versão mais nova")
-	}
-	if !a.updating.TryLock() {
-		return errors.New("a atualização já está em andamento")
-	}
-	defer a.updating.Unlock()
-	exe, err := os.Executable()
-	if err != nil {
-		return err
-	}
+// replace puts the release in the place of this app, and returns the command that opens it when this process ends.
+func (a *App) replace(r release, exe string) (*exec.Cmd, error) {
 	bundle := filepath.Dir(filepath.Dir(filepath.Dir(exe))) // X.app/Contents/MacOS/X
-	a.mu.Lock()
-	r := a.latest
-	a.mu.Unlock()
 	tmp, err := install(r, bundle)
 	if err != nil {
-		return fmt.Errorf("não consegui atualizar: %w", err)
+		return nil, err
 	}
-	// This process has to end before the new one opens.
-	reopen := exec.Command("/bin/sh", "-c", `while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; rm -rf "$2"; open -n "$3"`,
-		"sh", strconv.Itoa(os.Getpid()), tmp, bundle)
-	reopen.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	if err := reopen.Start(); err != nil {
-		return err
-	}
-	runtime.Quit(a.ctx)
-	return nil
-}
-
-func run(name string, args ...string) (string, error) {
-	out, err := exec.Command(name, args...).CombinedOutput()
-	if err != nil {
-		return "", fmt.Errorf("%s: %w: %s", filepath.Base(name), err, strings.TrimSpace(string(out)))
-	}
-	return strings.TrimSpace(string(out)), nil
+	return exec.Command("/bin/sh", "-c", `while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; rm -rf "$2"; open -n "$3"`,
+		"sh", strconv.Itoa(os.Getpid()), tmp, bundle), nil
 }
 
 func plist(bundle, key string) (string, error) {
@@ -78,7 +44,7 @@ func install(r release, bundle string) (string, error) {
 		}
 	}()
 	dmg, fresh, old := filepath.Join(tmp, "new.dmg"), filepath.Join(tmp, "new.app"), filepath.Join(tmp, "old.app")
-	if err := download(r, dmg); err != nil {
+	if err := download(r, ".dmg", dmg); err != nil {
 		return "", err
 	}
 	if err := unpack(dmg, fresh); err != nil {
@@ -112,33 +78,6 @@ func install(r release, bundle string) (string, error) {
 	}
 	done = true
 	return tmp, nil
-}
-
-func download(r release, file string) error {
-	for _, asset := range r.Assets {
-		if !strings.HasSuffix(asset.Name, ".dmg") {
-			continue
-		}
-		res, err := get(asset.URL)
-		if err != nil {
-			return err
-		}
-		defer res.Body.Close()
-		f, err := os.Create(file)
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		sum := sha256.New()
-		if _, err := io.Copy(io.MultiWriter(f, sum), res.Body); err != nil {
-			return err
-		}
-		if got := fmt.Sprintf("sha256:%x", sum.Sum(nil)); got != asset.Digest {
-			return errors.New("o arquivo baixado está incompleto ou foi alterado")
-		}
-		return f.Close()
-	}
-	return errors.New("a versão nova não tem um DMG")
 }
 
 func unpack(dmg, app string) error {

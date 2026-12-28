@@ -1,13 +1,22 @@
 package app
 
 import (
+	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 const latestReleaseURL = "https://api.github.com/repos/stolato/maestro-ai/releases/latest"
@@ -79,4 +88,69 @@ func (a *App) NewVersion() string {
 		return v
 	}
 	return ""
+}
+
+// Update installs the latest release over this app and reopens it. PMs at work are not interrupted.
+func (a *App) Update() error {
+	if a.NewVersion() == "" {
+		return errors.New("esta já é a versão mais nova")
+	}
+	if !a.updating.TryLock() {
+		return errors.New("a atualização já está em andamento")
+	}
+	defer a.updating.Unlock()
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	a.mu.Lock()
+	r := a.latest
+	a.mu.Unlock()
+	reopen, err := a.replace(r, exe)
+	if err != nil {
+		return fmt.Errorf("não consegui atualizar: %w", err)
+	}
+	// This process has to end before the new one opens.
+	reopen.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := reopen.Start(); err != nil {
+		return err
+	}
+	runtime.Quit(a.ctx)
+	return nil
+}
+
+func run(name string, args ...string) (string, error) {
+	out, err := exec.Command(name, args...).CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("%s: %w: %s", filepath.Base(name), err, strings.TrimSpace(string(out)))
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+// download saves the file of the release with this ending, if it is the one GitHub has.
+func download(r release, ending, file string) error {
+	for _, asset := range r.Assets {
+		if !strings.HasSuffix(asset.Name, ending) {
+			continue
+		}
+		res, err := get(asset.URL)
+		if err != nil {
+			return err
+		}
+		defer res.Body.Close()
+		f, err := os.Create(file)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		sum := sha256.New()
+		if _, err := io.Copy(io.MultiWriter(f, sum), res.Body); err != nil {
+			return err
+		}
+		if got := fmt.Sprintf("sha256:%x", sum.Sum(nil)); got != asset.Digest {
+			return errors.New("o arquivo baixado está incompleto ou foi alterado")
+		}
+		return f.Close()
+	}
+	return errors.New("a versão nova não tem um arquivo para este sistema")
 }

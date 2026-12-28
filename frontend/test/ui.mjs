@@ -1,0 +1,220 @@
+// Tests the page in a real browser with made-up data: node frontend/test/ui.mjs [folder for screenshots]
+// It needs only Node and Chrome or Chromium (or its path in CHROME). It talks to the browser by the DevTools protocol.
+import { spawn } from 'node:child_process'
+import { createServer } from 'node:http'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { delimiter, join } from 'node:path'
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { stub } from './stub.mjs'
+
+const dist = fileURLToPath(new URL('../dist', import.meta.url)), shots = process.argv[2]
+if (shots) mkdirSync(shots, { recursive: true })
+
+// --- The browser
+const names = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']
+const chrome = process.env.CHROME || [...process.env.PATH.split(delimiter).flatMap(d => names.map(n => join(d, n))), '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync)
+if (!chrome) { console.error('Chrome or Chromium not found: give its path in CHROME'); process.exit(1) }
+const TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript', png: 'image/png' }
+const server = createServer((req, res) => {
+  const path = req.url === '/' ? '/index.html' : req.url
+  try { res.setHeader('content-type', TYPES[path.split('.').pop()] || 'text/plain'); res.end(readFileSync(dist + path)) } catch { res.statusCode = 404; res.end() }
+})
+await new Promise(ok => server.listen(0, '127.0.0.1', ok))
+const profile = mkdtempSync(join(tmpdir(), 'maestro-ui-'))
+const browser = spawn(chrome, ['--headless=new', '--remote-debugging-pipe', `--user-data-dir=${profile}`, '--no-first-run', '--disable-gpu', ...(process.env.CI ? ['--no-sandbox'] : [])], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] })
+const waiting = new Map(), crashes = []
+let lastId = 0, buffer = ''
+browser.stdio[4].setEncoding('utf8').on('data', text => {
+  const parts = (buffer + text).split('\0')
+  buffer = parts.pop()
+  for (const m of parts.map(p => JSON.parse(p))) {
+    if (m.method === 'Runtime.exceptionThrown') crashes.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text)
+    const call = waiting.get(m.id)
+    waiting.delete(m.id)
+    m.error ? call?.no(Error(m.error.message)) : call?.ok(m.result)
+  }
+})
+const send = (method, params = {}, sessionId) => new Promise((ok, no) => {
+  waiting.set(++lastId, { ok, no })
+  browser.stdio[3].write(JSON.stringify({ id: lastId, method, params, sessionId }) + '\0')
+})
+const stuck = setTimeout(() => { console.error('timed out'); browser.kill('SIGKILL'); process.exit(1) }, 90000)
+
+async function open(options = {}, width = 1100, height = 760) {
+  const { browserContextId } = await send('Target.createBrowserContext')
+  const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId })
+  const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
+  const cdp = (method, params) => send(method, params, sessionId)
+  const page = {
+    size: (width, height) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }),
+    // Code of the page, as text or as a function without outside variables other than its arguments.
+    async run(code, ...args) {
+      const expression = typeof code === 'function' ? `(${code})(${args.map(a => JSON.stringify(a)).join()})` : code
+      const r = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
+      if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text)
+      return r.result.value
+    },
+    async until(code) {
+      for (const end = Date.now() + 5000; Date.now() < end; await new Promise(r => setTimeout(r, 20))) if (await page.run(code)) return
+      throw Error('never happened: ' + code)
+    },
+    click: async selector => { await page.until(`(e => e && !e.disabled && e.checkVisibility({ visibilityProperty: true }))(document.querySelector(${JSON.stringify(selector)}))`); await page.run(s => document.querySelector(s).click(), selector) },
+    async key(key) {
+      const text = key === 'Enter' ? '\r' : undefined, windowsVirtualKeyCode = { Enter: 13, Escape: 27 }[key]
+      await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key, code: key, text, windowsVirtualKeyCode })
+      await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode })
+    },
+    type: text => cdp('Input.insertText', { text }),
+    calls: name => page.run(n => window.calls.filter(c => c[0] === n).map(c => c.slice(1)), name),
+    async shot(name) { if (shots) writeFileSync(join(shots, name + '.png'), Buffer.from((await cdp('Page.captureScreenshot')).data, 'base64')) },
+    close: () => send('Target.disposeBrowserContext', { browserContextId }),
+  }
+  await cdp('Runtime.enable'); await cdp('Page.enable')
+  await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }, { name: 'prefers-color-scheme', value: 'dark' }] })
+  await page.size(width, height)
+  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(${stub})(${JSON.stringify(options)})` })
+  await cdp('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` })
+  await page.until(options.welcome ? `document.readyState === 'complete' && !document.querySelector('#welcome').hidden` : `document.readyState === 'complete' && document.querySelector('#log .assistant') && document.querySelector('#doclist button')`)
+  return page
+}
+
+// --- What each test found
+const failed = []
+let tests = 0
+const same = (what, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) throw Error(`${what}: ${JSON.stringify(got)}, want ${JSON.stringify(want)}`) }
+async function test(name, run) {
+  tests++
+  try { await run() } catch (e) { failed.push(`${name}: ${e.message}`) }
+}
+
+// --- Layout: nothing sticks out of the window, or is cut by a box that does not scroll
+function measure() {
+  const bad = [], W = innerWidth, H = innerHeight, page = document.documentElement
+  if (Math.max(page.scrollWidth, document.body.scrollWidth) > W) bad.push(`the page scrolls to ${Math.max(page.scrollWidth, document.body.scrollWidth)}`)
+  const top = document.querySelector('dialog[open]') || document.body
+  const scrolls = e => { for (let p = e.parentElement; p; p = p.parentElement) if (p.matches('pre, table') && p.scrollWidth > p.clientWidth + 1) return true }
+  for (const e of top.querySelectorAll('button, input, select, textarea, h1, h2, label, form, #hint, .box')) {
+    const r = e.getBoundingClientRect()
+    if (r.width && r.height && getComputedStyle(e).visibility !== 'hidden' && !scrolls(e) && (r.left < -1 || r.right > W + 1)) bad.push(`${e.tagName.toLowerCase()}#${e.id || e.textContent.slice(0, 20)} goes from ${Math.round(r.left)} to ${Math.round(r.right)}`)
+  }
+  for (const s of ['#log', '#doc', '#foot', '#side', '#request', '#check', '#commit', '#push', '#settingsbox', '#inboxlist', '#find', 'main > header', '.bar'])
+    for (const e of document.querySelectorAll(s)) if (e.clientWidth && e.scrollWidth > e.clientWidth + 1) bad.push(`inside ${s}: ${e.scrollWidth} in ${e.clientWidth}`)
+  const send = document.querySelector('#send').getBoundingClientRect()
+  if (send.height && send.bottom > H + 1) bad.push(`the send button is at ${Math.round(send.bottom)}`)
+  const log = document.querySelector('#log')
+  if (log.clientHeight && log.clientHeight < 60) bad.push(`the conversation is only ${log.clientHeight} high`)
+  return bad
+}
+const SIZES = [[320, 640], [390, 800], [480, 700], [598, 1392], [719, 700], [720, 700], [960, 600], [1100, 760], [1100, 420]]
+const BUSY = { busy: true }
+const SCREENS = {
+  chat: [{}], busy: [BUSY], request: [{ request: 'question' }], permission: [{ request: 'tool' }], welcome: [{ welcome: true }],
+  changes: [BUSY, 'openChanges()'], document: [{}, `openDoc('README.md')`], file: [{}, `openFile('main.go')`], find: [{}, 'openFind()'],
+  settings: [BUSY, 'openSettings()'], inbox: [{}, 'openInbox()'], prompts: [{}, 'openPrompts()'], palette: [{}, 'openPalette()'],
+  mac: [{ ...BUSY, mac: true }], right: [{ storage: { fileside: 'right' } }],
+}
+const layout = async ([name, [options, go]]) => {
+  const page = await open(options)
+  if (go) await page.run(`Promise.resolve(${go}).then(() => {})`)
+  for (const [w, h] of SIZES) await test(`${name} at ${w}x${h}`, async () => {
+    await page.size(w, h)
+    await page.until(`innerWidth === ${w} && innerHeight === ${h}`)
+    await page.run('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))')
+    const check = async where => { await page.shot(`${name}${where}-${w}x${h}`); const bad = await page.run(measure); if (bad.length) throw Error(where + bad.join('; ')) }
+    await check('')
+    if (w < 720 && name === 'busy') { await page.click('#menu'); await check('-menu'); await page.key('Escape') }
+  })
+  await page.close()
+}
+
+// --- Actions: what the page asks of the app
+const ACTIONS = {
+  async 'the sidebar opens over a narrow window'() {
+    const page = await open({}, 598, 800), now = () => page.run(`[document.body.classList.contains('menu'), document.activeElement.id, $('main').inert, getComputedStyle($('side')).visibility]`)
+    await page.click('#menu'); same('open', await now(), [true, 'project', true, 'visible'])
+    await page.key('Escape'); same('Esc', await now(), [false, 'menu', false, 'hidden'])
+    await page.click('#menu'); await page.click('#shade'); same('outside', (await now())[0], false)
+    await page.click('#menu'); await page.click('#doclist button'); await page.until(`$('title').textContent === 'README.md'`); same('choice', (await now())[0], false)
+    await page.click('#menu'); await page.size(1100, 760); await page.until(`!$('main').inert`); same('wide', (await now())[3], 'visible')
+    await page.close()
+  },
+  async 'a message is sent, and kept if that fails'() {
+    const page = await open()
+    await page.run(`$('text').focus()`); await page.type('oi'); await page.key('Enter')
+    await page.until(`!$('text').value`)
+    same('sent', await page.calls('Send'), [['s1', 'oi']])
+    await page.run(() => { window.reply.Send = () => { throw 'caiu' } })
+    await page.type('de novo'); await page.key('Enter')
+    await page.until(`$('error').textContent === 'caiu' && !$('error').hidden`)
+    same('kept', await page.run(`$('text').value`), 'de novo')
+    await page.close()
+  },
+  async 'a permission shows the whole command'() {
+    for (const [button, allow] of [['button.primary', true], ['button[type=button]', false]]) {
+      const page = await open({ request: 'tool' })
+      await page.click(`#request ${button}`); await page.until(`window.calls.some(c => c[0] === 'Answer')`)
+      same('answer', await page.calls('Answer'), [['s1', 'r1', allow, {}]])
+      same('command', await page.run(`$('request').querySelector('pre').textContent.endsWith('--fim')`), true)
+      await page.close()
+    }
+  },
+  async 'questions are answered step by step'() {
+    const page = await open({ request: 'question' })
+    same('nothing chosen', await page.run(`$('request').querySelector('.primary').disabled`), true)
+    await page.click('#request input'); await page.click('#request .primary')
+    await page.click('#request input'); await page.click('#request .primary')
+    await page.click('#request .primary'); await page.until(`window.calls.some(c => c[0] === 'Answer')`)
+    same('answers', (await page.calls('Answer'))[0].slice(2), [true, { 'Qual caminho seguir para a responsividade?': 'Gaveta', 'Outra?': 'Sim' }])
+    await page.close()
+  },
+  async 'permissions are chosen in the settings'() {
+    const page = await open()
+    await page.click('#settings'); await page.until(`$('settingsbox').open`)
+    const choose = value => page.run(v => { const s = document.getElementById('permission'); s.value = v; s.onchange({ target: s }) }, value)
+    await choose('default'); await page.until(`window.calls.some(c => c[0] === 'SaveSettings')`)
+    same('saved', (await page.calls('SaveSettings'))[0][0], { model: '', autoResume: false, permission: 'default' })
+    await page.run(() => { window.reply.SaveSettings = () => { throw 'não deu' }; window.reply.Settings = () => ({ model: '', permission: 'default' }) })
+    await page.run('openSettings()'); await choose('acceptEdits')
+    await page.until(`!$('settingserror').hidden`)
+    same('still the old one', await page.run(`$('permission').value`), 'default')
+    await page.close()
+  },
+  async 'commits are sent, then a pull request'() {
+    const page = await open({ clean: true })
+    await page.until(`$('changes').lastElementChild.textContent === '2 para enviar'`)
+    await page.click('#changes')
+    same('button', await page.run(`$('pushgo').textContent`), 'Enviar para origin/feat/x')
+    same('commits', await page.run(`$('pushlist').textContent`), 'Muda aMuda b')
+    same('request', await page.run(`$('pushrequest').hidden`), true)
+    await page.run(() => { window.reply.Push = () => { throw 'recusado' } })
+    await page.click('#pushgo'); await page.until(`!$('pushfault').hidden && !$('pushgo').disabled`)
+    await page.run(() => { delete window.reply.Push; window.sent = unsentWork; window.reply.Branch = () => ({ ...window.sent, ahead: 0, commits: [], request: 'https://github.com/o/r/compare/feat/x' }) })
+    await page.click('#pushgo'); await page.until(`!$('pushrequest').hidden`)
+    same('fault', await page.run(`$('pushfault').hidden`), true)
+    same('sent as shown', (await page.calls('Push'))[1].map(x => x.head || x), ['/home/x/projeto-com-nome-bem-comprido', 'abc'])
+    await page.click('#pushrequest')
+    same('page', await page.calls('BrowserOpenURL'), [['https://github.com/o/r/compare/feat/x']])
+    await page.close()
+  },
+  async 'an update that fails says why'() {
+    const page = await open()
+    await page.run(() => { window.reply.NewVersion = () => '9.0.0'; window.reply.Update = () => { throw 'sem rede' }; return refreshUpdate() })
+    await page.click('#updateyes'); await page.until(`$('error').textContent === 'sem rede'`)
+    await page.until(`!$('updateyes').disabled && $('update').textContent.includes('Versão 9.0.0 disponível')`)
+    same('draft', await page.run(`localStorage.getItem('draft')`), null)
+    await page.close()
+  },
+}
+
+const jobs = [...Object.entries(SCREENS).map(s => () => layout(s)), ...Object.entries(ACTIONS).map(([name, run]) => () => test(name, run))]
+const work = async () => { for (let job; job = jobs.shift();) await job().catch(e => failed.push(String(e))) }
+await Promise.all([work(), work(), work(), work()])
+for (const c of new Set(crashes)) failed.push('error in the page: ' + c)
+clearTimeout(stuck)
+await Promise.race([new Promise(ok => { browser.once('exit', ok); send('Browser.close').catch(() => {}) }), new Promise(ok => setTimeout(ok, 3000))])
+browser.kill('SIGKILL'); server.close()
+rmSync(profile, { recursive: true, force: true, maxRetries: 5 })
+console.log(failed.length ? 'FAILED\n' + failed.join('\n') : 'ok', `\n${tests} tests, ${failed.length} failures`)
+process.exit(failed.length ? 1 : 0)

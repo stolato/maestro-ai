@@ -57,6 +57,7 @@ Veja as mudanças não commitadas por pasta, com o código colorido como em um e
 - Comentar as linhas do diff clicando no número, e enviar todos os comentários de uma vez ao PM.
 - Rodar um comando seu, como os testes, quando uma resposta termina e algo mudou. O resultado aparece nas mudanças e na notificação, e um botão manda o erro ao PM.
 - Commitar só os arquivos que você marcar, com uma mensagem sua ou sugerida pelo Haiku.
+- Enviar os commits para o GitHub ou outro remoto (push, nunca forçado) e abrir a página do pull request no navegador.
 - Descartar as mudanças de um arquivo. Uma cópia fica na pasta `discarded`, junto dos ajustes do app.
 
 <img src="docs/mudancas.png" width="760" alt="Mudanças não commitadas: a verificação que passou, a mensagem do commit e o diff de um arquivo com um comentário em uma linha">
@@ -136,7 +137,7 @@ Diferenças do macOS:
 - **Quem está trabalhando aparece no título da janela**, por exemplo `Maestro (2)` ou `Maestro (!)`, em vez do ícone do Dock.
 - **Colar prints e arquivos copiados** usa o `wl-paste` (pacote `wl-clipboard`) no Wayland ou o `xclip` no X11.
 - **Manter acordado** usa o `systemd-inhibit`: o computador não suspende sozinho enquanto há trabalho, mas fechar a tampa ainda suspende.
-- **Atualizar** abre a página da versão nova. Baixe e rode o `install.sh` de novo.
+- **Atualizar** baixa a versão nova, instala no lugar e reabre o app, como no macOS. Se o programa estiver em uma pasta do sistema, abre a página da versão.
 - Os atalhos usam `Ctrl` no lugar de `⌘`.
 
 ### Compilar
@@ -182,7 +183,7 @@ No Linux, use `Ctrl` no lugar de `⌘`.
 
 ## Antes de usar
 
-- **O PM age sem perguntar em boa parte dos casos.** Ele roda no modo de permissão `auto` do Claude Code. Para mudar, edite `--permission-mode` em `internal/app/process.go`.
+- **O PM age sem perguntar em boa parte dos casos.** Ele roda no modo de permissão `auto` do Claude Code. Para ele perguntar mais, mude em **Ajustes → Permissões**.
 - **Uma atualização do Claude Code pode quebrar algo.** O app lê as conversas em `~/.claude/projects`, que é um formato interno.
 - **O app em si só altera o projeto quando você pede:** a linha `model:` dos agentes, ao escolher um modelo, e o que você commitar ou descartar nas mudanças. O resto quem altera são o PM e os agentes.
 - **Uma conversa aberta no terminal ou na IDE fica só para leitura** no Maestro até você fechá-la lá.
@@ -191,6 +192,7 @@ No Linux, use `Ctrl` no lugar de `⌘`.
 
 ```sh
 go test ./...                    # no Linux: go test -tags webkit2_41 ./...
+node frontend/test/ui.mjs        # a interface, com dados simulados; precisa do Chrome ou Chromium
 CLAUDE_AGENTS_DIR=/tmp/maestro-dev wails dev
 ```
 
@@ -202,6 +204,7 @@ CLAUDE_AGENTS_DIR=/tmp/maestro-dev wails dev
 | `internal/app` | A janela, os processos do PM, permissões, anexos, mudanças e ajustes |
 | `internal/claude` | Leitura das conversas do Claude Code e cálculo do gasto |
 | `frontend/dist` | Interface em HTML, CSS e JavaScript puros, sem npm |
+| `frontend/test` | Testes da interface: layout em vários tamanhos e as ações principais |
 | `build` | Ícone; pacote e DMG do macOS em `darwin`, atalho, instalador e tar.gz do Linux em `linux` |
 | `docs` | Imagens deste README |
 

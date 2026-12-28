@@ -65,10 +65,11 @@ func (a *App) start(sid, project string) (*proc, error) {
 	if _, open := a.outside[sid]; open {
 		return nil, errors.New("esta conversa está aberta em outro lugar (terminal ou IDE); feche-a lá para continuar por aqui")
 	}
+	settings := a.Settings()
 	args := []string{"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-		"--permission-mode", "auto", "--permission-prompt-tool", "stdio", "--add-dir", attachmentsDir(),
+		"--permission-mode", settings.permissionMode(), "--permission-prompt-tool", "stdio", "--add-dir", attachmentsDir(),
 		"--append-system-prompt", pmPrompt + imagePrompt()}
-	if m := a.Settings().Model; m != "" {
+	if m := settings.Model; m != "" {
 		args = append(args, "--model", m)
 	}
 	if _, err := os.Stat(filepath.Join(claude.TranscriptDir(project), sid+".jsonl")); err == nil {

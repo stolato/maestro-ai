@@ -298,6 +298,9 @@ async function openSettings() {
     ...agents.map(a => row(a.name, a.model, 'Igual ao do PM', total(a.name), model => api.SetAgentModel(a.name, model))))
   $('propose').hidden = agents.length > 0
   $('modelshint').hidden = !agents.length
+  const before = s.permission || ''
+  $('permission').value = before
+  $('permission').onchange = e => { fault(''); saveSettings({ permission: e.target.value }).then(openSettings, x => { fault(x); $('permission').value = s.permission = before }) }
   $('autoresume').checked = s.autoResume
   $('autoresume').onchange = e => saveSettings({ autoResume: e.target.checked }).then(() => { autoResume = s.autoResume; render() }, fault)
   if (!$('settingsbox').open) $('settingsbox').showModal()
@@ -514,12 +517,13 @@ async function loadProject(dir, id = '', title = '') {
   $('project').textContent = dir ? dir.split('/').pop() : 'Escolher projeto…'
   projectDir = dir; docs = []; setFiles([]); openDirs.clear()
   loadReview(); loadPrompts().catch(fail)
+  unsentWork = {}; pushFault.hidden = true; renderPush()
   check = {}; checkEditing = false; renderCheck(); refreshCheck().catch(fail)
   if (!dir) return
   render()
   refreshProjects().catch(() => {})
   await refreshTeam()
-  refreshDocs(); refreshChanges()
+  refreshDocs(); refreshChanges(); refreshBranch().catch(() => {})
   const list = await api.Sessions()
   if (dir !== projectDir) return
   $('sessions').replaceChildren(...list.map(s => new Option(s.title, s.id)))
@@ -993,9 +997,7 @@ async function refreshChanges() {
   if (!changesKey.startsWith(dir + '[') || paths(list) !== paths(changes)) refreshFiles().catch(() => {})
   changesKey = key; changes = list
   markTree()
-  const sum = k => list.reduce((n, c) => n + c[k], 0)
   showChangesButton()
-  $('changes').lastElementChild.replaceChildren(`${list.length} ${list.length === 1 ? 'arquivo' : 'arquivos'} `, ...counts(sum('added'), sum('removed')))
   if (doc === CHANGES) renderChanges()
 }
 
@@ -1043,8 +1045,8 @@ function renderChanges() {
     d.ontoggle = () => { if (d.open && !pre.childNodes.length) load() }
     return d
   })])
-  sync($('doc'), nodes.length ? [checkBox, commitDone, commitBox, ...nodes] : [checkBox, commitDone, el('p', { textContent: 'Tudo commitado.' })])
-  renderCommit()
+  sync($('doc'), nodes.length ? [checkBox, commitDone, commitBox, pushBox, ...nodes] : [checkBox, commitDone, el('p', { textContent: 'Tudo commitado.' }), pushBox])
+  renderCommit(); renderPush()
   $('doc').scrollTop = top
 }
 
@@ -1177,7 +1179,11 @@ $('reviewqueue').onclick = () => sendReview(enqueueText)
 const checkBox = $('check'), [checkText, checkRun, checkFix, checkEdit, checkForm, checkCommand, checkOutput, checkFault] =
   ['checktext', 'checkrun', 'checkfix', 'checkedit', 'checkform', 'checkcommand', 'checkoutput', 'checkfault'].map($)
 let check = {}, checkEditing = false
-const showChangesButton = () => { $('changes').hidden = !changes.length && doc !== CHANGES && !['running', 'failed'].includes(check.status) }
+function showChangesButton() {
+  const sum = k => changes.reduce((n, c) => n + c[k], 0), ahead = unsentWork.ahead || 0
+  $('changes').hidden = !changes.length && !ahead && doc !== CHANGES && !['running', 'failed'].includes(check.status)
+  $('changes').lastElementChild.replaceChildren(...(changes.length || !ahead ? [`${changes.length} ${changes.length === 1 ? 'arquivo' : 'arquivos'} `, ...counts(sum('added'), sum('removed'))] : [`${ahead} para enviar`]))
+}
 async function refreshCheck() {
   const dir = projectDir
   if (!dir) return
@@ -1263,7 +1269,7 @@ async function commitStep(name, call) {
     if (dir === projectDir) { commitFault.textContent = String(e); commitFault.hidden = false }
   } finally {
     committing = ''; renderCommit()
-    refreshChanges().catch(() => {})
+    refreshChanges().catch(() => {}); refreshBranch().catch(() => {})
   }
 }
 commitBox.onsubmit = async e => {
@@ -1279,6 +1285,39 @@ commitSuggest.onclick = async () => {
   const done = await commitStep('suggest', dir => api.SuggestMessage(dir, chosenFiles()))
   if (done) { commitMsg.value = done.result; keepMessage(); commitMsg.focus() }
 }
+
+// --- Send the commits to the remote, and open the page of the pull request
+const pushBox = $('push'), [pushText, pushGo, pushRequest, pushList, pushFault] = ['pushtext', 'pushgo', 'pushrequest', 'pushlist', 'pushfault'].map($)
+let unsentWork = {}, pushing = false
+async function refreshBranch() {
+  const dir = projectDir, b = dir ? await api.Branch() : {}
+  if (dir !== projectDir) return
+  unsentWork = b
+  showChangesButton(); renderPush()
+}
+function renderPush() {
+  const { name, remote, ahead, behind, commits, request } = unsentWork, can = ahead > 0 || unsentWork.new
+  pushBox.hidden = !name
+  if (!name) return
+  const text = (ahead ? `${ahead} ${ahead === 1 ? 'commit' : 'commits'} em ${name} para enviar` : unsentWork.new ? `${name} ainda não está em ${remote}` : `${name}: nada para enviar`) +
+    (behind ? `. ${remote} tem ${behind} que ${behind === 1 ? 'não está' : 'não estão'} aqui.` : '')
+  if (pushText.textContent !== text) pushText.textContent = text
+  pushGo.hidden = !can; pushGo.disabled = pushing
+  pushGo.textContent = pushing ? 'Enviando…' : `Enviar para ${remote}/${name}`
+  pushRequest.hidden = !request || can
+  const lines = [...(commits || []), ...(ahead > commits?.length ? [`e mais ${ahead - commits.length}`] : [])]
+  pushList.hidden = !lines.length
+  if (pushList.dataset.key !== JSON.stringify(lines)) { pushList.dataset.key = JSON.stringify(lines); pushList.replaceChildren(...lines.map(textContent => el('li', { textContent }))) }
+}
+pushGo.onclick = async () => {
+  const dir = projectDir
+  pushing = true; pushFault.hidden = true; renderPush()
+  try { await api.Push(dir, unsentWork) } catch (e) { if (dir === projectDir) { pushFault.textContent = String(e); pushFault.hidden = false } }
+  pushing = false; renderPush()
+  refreshBranch().catch(() => {})
+}
+pushRequest.onclick = () => window.runtime.BrowserOpenURL(unsentWork.request)
+setInterval(() => refreshBranch().catch(() => {}), 5000)
 
 function askDiscard(c) {
   const box = $('discard'), dir = projectDir

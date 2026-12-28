@@ -1,0 +1,41 @@
+// stub runs in the page before main.js, in the place of the Go side: made-up answers, chosen to be long and hard to fit.
+// window.calls keeps what the page asked for; a test changes an answer in window.reply.
+export function stub(o) {
+  if (o.mac) Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' })
+  else Object.defineProperty(navigator, 'platform', { get: () => 'Linux x86_64' })
+  for (const k in o.storage) localStorage.setItem(k, o.storage[k])
+  const now = Date.now(), project = '/home/x/projeto-com-nome-bem-comprido'
+  const html = '<p>Resposta com <code>internal/app/process_linux_nome_comprido.go:123</code> e tabela:</p><table><tr><th>Coluna um</th><th>Coluna dois</th><th>Coluna três</th><th>Coluna quatro</th></tr><tr><td>valor comprido</td><td>valor</td><td>valor</td><td>valor</td></tr></table><pre><code>go build -tags desktop,production,webkit2_41 -trimpath -ldflags "-s -w" -o build/bin/maestro .</code></pre>'
+  const requests = {
+    question: { id: 'r1', agentId: '', tool: 'AskUserQuestion', input: { questions: [
+      { question: 'Qual caminho seguir para a responsividade?', options: [{ label: 'Gaveta', description: 'A lateral abre por cima da conversa' }, { label: 'Colapsar', description: 'Só ícones' }] },
+      { question: 'Outra?', options: [{ label: 'Sim' }] }] } },
+    tool: { id: 'r1', agentId: '', tool: 'Bash', input: { command: 'rsync ' + 'pasta/arquivo '.repeat(80) + '--fim' } },
+  }
+  const time = '2026-01-02T12:00:00Z'
+  const answers = {
+    Setup: { claude: '2.0.0', loggedIn: !o.welcome, project: o.welcome ? '' : project }, Settings: { model: '', autoResume: false }, Version: '1.0.0', CanNotify: true, NewVersion: '',
+    AgentModels: o.busy ? [{ name: 'desenvolvedor-frontend', model: 'opus' }] : [],
+    State: {
+      owner: 'app', busy: !!o.busy, cost: 1, context: o.busy ? 250000 : 1000, model: 'claude-opus-4-5', error: '', pending: o.request ? [requests[o.request]] : [],
+      limited: o.busy ? now + 1e6 : 0, held: o.busy ? 'o limite acabou' : '', queue: o.busy ? [{ id: '1', text: 'Mensagem na fila que é bem comprida para caber' }] : [],
+      agents: o.busy ? [{ id: 'a', type: 'desenvolvedor-frontend', description: 'Ajustar o layout', status: 'running', cost: 1, context: 10, updated: now }] : [],
+    },
+    Sessions: [{ id: 's1', title: 'Atualização e instalação do app' }, { id: 's2', title: 'Outra' }], OtherSessions: {}, Since: { finished: [], commits: [] },
+    Projects: [{ dir: project, sid: 's1', status: '', count: 0 }, { dir: '/home/x/b', sid: 's9', status: 'waiting', count: 2 }],
+    Docs: ['README.md', 'BACKLOG.md', 'docs/a.md'].map(path => ({ path, updated: now })), Files: ['main.go', 'internal/app/run.go'],
+    Changes: o.clean ? [] : [{ path: 'internal/app/um_nome_de_arquivo_bem_comprido.go', status: 'new', added: 120, removed: 33 }, { path: 'main.go', status: 'changed', added: 1, removed: 2 }],
+    Branch: { name: o.clean ? 'feat/x' : 'feat/um-nome-de-branch-bem-comprido-mesmo', remote: 'origin', head: 'abc', ahead: 2, behind: o.clean ? 0 : 1, commits: ['Muda a', 'Muda b'], new: false, request: '' },
+    CheckState: o.clean ? {} : { command: 'go test ./...', status: 'failed', at: now, output: 'FAIL x' }, Prompts: [], Commands: [],
+    Usage: { updated: now, session: { percent: 57, resetsAt: now + 9e6 }, week: { percent: 87, resetsAt: now + 4e8 } },
+    ReadDoc: '<h1>Título</h1>' + html, DiffLines: [{ kind: 'add', line: 1, parts: [{ text: 'x := 1 // ' + 'abc '.repeat(40) }] }],
+    ReadFile: { updated: 1, cut: false, lines: [[{ text: 'package main ' + 'x'.repeat(150) }]] },
+    Inbox: [{ sid: 's9', project: '/home/x/projeto-b', title: 'Uma conversa de título comprido', at: now, news: true, boss: 'PM', html, held: 'parada', queued: 2 }],
+  }
+  const thread = [{ role: 'user', text: 'pode reiniciar o app', time }, { role: 'assistant', text: 'x', html, time }, { role: 'tool', text: 'Bash: Check the running app and its window with a long line' }, { role: 'assistant', text: 'y', html, time }]
+  window.calls = []
+  window.reply = { Thread: (sid, agent, offset) => ({ offset: 9, entries: offset ? [] : thread }) }
+  const call = name => async (...args) => { window.calls.push(structuredClone([name, ...args])); return structuredClone(window.reply[name] ? window.reply[name](...args) : answers[name] ?? null) }
+  window.go = { app: { App: new Proxy({}, { get: (_, name) => call(name) }) } }
+  window.runtime = { EventsOn() {}, Hide() {}, ClipboardSetText: async () => true, BrowserOpenURL: call('BrowserOpenURL') }
+}

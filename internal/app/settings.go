@@ -16,6 +16,7 @@ import (
 type Settings struct {
 	Model      string `json:"model"`      // of the PM, empty for the CLI default
 	AutoResume bool   `json:"autoResume"` // go on by itself when the usage limit resets
+	Permission string `json:"permission"` // what the PM and its agents do without asking, empty for auto
 }
 
 type AgentModel struct {
@@ -25,6 +26,16 @@ type AgentModel struct {
 
 // Aliases, so agents follow new versions without editing anything.
 var models = []string{"", "opus", "sonnet", "haiku", "fable"}
+
+// permissions are modes of Claude Code. The ones that never ask are left out on purpose: here the user can always answer.
+var permissions = []string{"", "acceptEdits", "default"}
+
+func (s Settings) permissionMode() string {
+	if !slices.Contains(permissions, s.Permission) || s.Permission == "" {
+		return "auto"
+	}
+	return s.Permission
+}
 
 func settingsFile() string { return filepath.Join(configDir(), "settings.json") }
 
@@ -36,10 +47,13 @@ func (a *App) Settings() Settings {
 	return s
 }
 
-// SaveSettings also switches the PMs already running to the chosen model.
+// SaveSettings also switches the PMs already running to the chosen model and permissions.
 func (a *App) SaveSettings(s Settings) error {
 	if !slices.Contains(models, s.Model) {
 		return fmt.Errorf("modelo desconhecido: %s", s.Model)
+	}
+	if !slices.Contains(permissions, s.Permission) {
+		return fmt.Errorf("modo de permissão desconhecido: %s", s.Permission)
 	}
 	before := a.Settings()
 	b, err := json.Marshal(s)
@@ -52,12 +66,17 @@ func (a *App) SaveSettings(s Settings) error {
 	if err := os.WriteFile(settingsFile(), b, 0o600); err != nil {
 		return err
 	}
-	if s.Model == before.Model {
-		return nil
-	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	for _, p := range a.procs {
+		if mode := s.permissionMode(); mode != before.permissionMode() {
+			if err := p.control(map[string]any{"subtype": "set_permission_mode", "mode": mode}); err != nil {
+				return err
+			}
+		}
+		if s.Model == before.Model {
+			continue
+		}
 		if s.Model == "" {
 			p.stale = true // there is no "default" to switch to: applies on the next start
 		} else if err := p.control(map[string]any{"subtype": "set_model", "model": s.Model}); err != nil {
