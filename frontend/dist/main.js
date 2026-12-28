@@ -517,13 +517,13 @@ async function loadProject(dir, id = '', title = '') {
   $('project').textContent = dir ? dir.split('/').pop() : 'Escolher projeto…'
   projectDir = dir; docs = []; setFiles([]); openDirs.clear()
   loadReview(); loadPrompts().catch(fail)
-  unsentWork = {}; pushFault.hidden = true; renderPush()
+  remoteWork = {}; pushFault.hidden = true; renderPush()
   check = {}; checkEditing = false; renderCheck(); refreshCheck().catch(fail)
   if (!dir) return
   render()
   refreshProjects().catch(() => {})
   await refreshTeam()
-  refreshDocs(); refreshChanges(); refreshBranch().catch(() => {})
+  refreshDocs(); refreshChanges(); refreshBranch().catch(() => {}); askRemoteIfOld(60000)
   const list = await api.Sessions()
   if (dir !== projectDir) return
   $('sessions').replaceChildren(...list.map(s => new Option(s.title, s.id)))
@@ -1006,6 +1006,7 @@ const counts = (added, removed) => [added && el('span', { className: 'add', text
 function openChanges() {
   closeMenu()
   leaveFile()
+  askRemoteIfOld(30000)
   doc = CHANGES; $('bottom').hidden = true
   $('doc').replaceChildren()
   renderChanges(); render(); renderDocs()
@@ -1180,9 +1181,10 @@ const checkBox = $('check'), [checkText, checkRun, checkFix, checkEdit, checkFor
   ['checktext', 'checkrun', 'checkfix', 'checkedit', 'checkform', 'checkcommand', 'checkoutput', 'checkfault'].map($)
 let check = {}, checkEditing = false
 function showChangesButton() {
-  const sum = k => changes.reduce((n, c) => n + c[k], 0), ahead = unsentWork.ahead || 0
-  $('changes').hidden = !changes.length && !ahead && doc !== CHANGES && !['running', 'failed'].includes(check.status)
-  $('changes').lastElementChild.replaceChildren(...(changes.length || !ahead ? [`${changes.length} ${changes.length === 1 ? 'arquivo' : 'arquivos'} `, ...counts(sum('added'), sum('removed'))] : [`${ahead} para enviar`]))
+  const sum = k => changes.reduce((n, c) => n + c[k], 0), { ahead = 0, behind = 0 } = remoteWork
+  $('changes').hidden = !changes.length && !ahead && !behind && doc !== CHANGES && !['running', 'failed'].includes(check.status)
+  $('changes').lastElementChild.replaceChildren(...(changes.length || !(ahead || behind) ? [`${changes.length} ${changes.length === 1 ? 'arquivo' : 'arquivos'} `, ...counts(sum('added'), sum('removed')), ...(behind ? [el('span', { textContent: ` ↓${behind}`, title: `${behind} para receber`, ariaLabel: `, ${behind} para receber` })] : [])]
+    : [[ahead && `${ahead} para enviar`, behind && `${behind} para receber`].filter(Boolean).join(' · ')]))
 }
 async function refreshCheck() {
   const dir = projectDir
@@ -1286,38 +1288,72 @@ commitSuggest.onclick = async () => {
   if (done) { commitMsg.value = done.result; keepMessage(); commitMsg.focus() }
 }
 
-// --- Send the commits to the remote, and open the page of the pull request
-const pushBox = $('push'), [pushText, pushGo, pushRequest, pushList, pushFault] = ['pushtext', 'pushgo', 'pushrequest', 'pushlist', 'pushfault'].map($)
-let unsentWork = {}, pushing = false
+// --- Receive commits from the remote, send the ones made here, and open the page of the pull request
+const pushBox = $('push'), [pushText, pullGo, pullAsk, pushGo, pushRequest, fetchGo, pushList, pushFault] = ['pushtext', 'pullgo', 'pullask', 'pushgo', 'pushrequest', 'fetchgo', 'pushlist', 'pushfault'].map($)
+let remoteWork = {}, remoteStep = '' // what is going on: fetch, pull or push
+const asked = new Map() // when the remote of each project was last asked, and if it failed
 async function refreshBranch() {
   const dir = projectDir, b = dir ? await api.Branch() : {}
   if (dir !== projectDir) return
-  unsentWork = b
+  remoteWork = b
   showChangesButton(); renderPush()
 }
 function renderPush() {
-  const { name, remote, ahead, behind, commits, request } = unsentWork, can = ahead > 0 || unsentWork.new
+  const { name, remote, ahead, behind, commits, incoming, request } = remoteWork, both = ahead > 0 && behind > 0
   pushBox.hidden = !name
   if (!name) return
-  const text = (ahead ? `${ahead} ${ahead === 1 ? 'commit' : 'commits'} em ${name} para enviar` : unsentWork.new ? `${name} ainda não está em ${remote}` : `${name}: nada para enviar`) +
-    (behind ? `. ${remote} tem ${behind} que ${behind === 1 ? 'não está' : 'não estão'} aqui.` : '')
+  const count = n => `${n} ${n === 1 ? 'commit' : 'commits'}`
+  const text = (both ? `${name}: ${count(ahead)} para enviar e ${behind} para receber. É preciso juntar os dois lados.`
+    : behind ? `${count(behind)} de ${remote}/${name} para receber` : ahead ? `${count(ahead)} em ${name} para enviar`
+    : remoteWork.new ? `${name} ainda não está em ${remote}` : `${name}: nada para enviar ou receber`) +
+    (asked.get(projectDir)?.failed ? ` (não consegui consultar ${remote})` : '')
   if (pushText.textContent !== text) pushText.textContent = text
-  pushGo.hidden = !can; pushGo.disabled = pushing
-  pushGo.textContent = pushing ? 'Enviando…' : `Enviar para ${remote}/${name}`
-  pushRequest.hidden = !request || can
-  const lines = [...(commits || []), ...(ahead > commits?.length ? [`e mais ${ahead - commits.length}`] : [])]
+  for (const b of [pullGo, pullAsk, pushGo, fetchGo]) b.disabled = !!remoteStep
+  pullGo.hidden = !behind || both
+  pullGo.textContent = remoteStep === 'pull' ? 'Recebendo…' : `Receber de ${remote}/${name}`
+  pullAsk.hidden = !both
+  pullAsk.textContent = `Pedir ao ${boss()} para juntar`
+  pullAsk.disabled ||= !sid || state.owner === 'outside'
+  pushGo.hidden = behind > 0 || !(ahead > 0 || remoteWork.new)
+  pushGo.textContent = remoteStep === 'push' ? 'Enviando…' : `Enviar para ${remote}/${name}`
+  pushRequest.hidden = !request || ahead > 0 || behind > 0
+  fetchGo.textContent = remoteStep === 'fetch' ? 'Verificando…' : 'Verificar'
+  const some = (list, n, what) => [...(list || []).map(x => `${what}: ${x}`), ...(n > list?.length ? [`e mais ${n - list.length} para ${what.toLowerCase()}`] : [])]
+  const lines = [...some(incoming, behind, 'Receber'), ...some(commits, ahead, 'Enviar')]
   pushList.hidden = !lines.length
   if (pushList.dataset.key !== JSON.stringify(lines)) { pushList.dataset.key = JSON.stringify(lines); pushList.replaceChildren(...lines.map(textContent => el('li', { textContent }))) }
 }
-pushGo.onclick = async () => {
+async function remoteDo(step, call) {
+  if (remoteStep) return
   const dir = projectDir
-  pushing = true; pushFault.hidden = true; renderPush()
-  try { await api.Push(dir, unsentWork) } catch (e) { if (dir === projectDir) { pushFault.textContent = String(e); pushFault.hidden = false } }
-  pushing = false; renderPush()
-  refreshBranch().catch(() => {})
+  remoteStep = step; pushFault.hidden = true; renderPush()
+  try { await call(dir) } catch (e) { if (dir === projectDir) { pushFault.textContent = String(e); pushFault.hidden = false } }
+  remoteStep = ''
+  await refreshBranch().catch(() => {}); renderPush()
 }
-pushRequest.onclick = () => window.runtime.BrowserOpenURL(unsentWork.request)
+async function askRemote(dir) {
+  asked.set(dir, { at: Date.now() })
+  try { await api.Fetch(dir) } catch (e) { asked.set(dir, { at: Date.now(), failed: true }); throw e }
+}
+// By itself it says nothing but that it failed: without a network the rest of the app goes on.
+function askRemoteIfOld(age) {
+  const dir = projectDir
+  if (!dir || remoteStep || Date.now() - (asked.get(dir)?.at || 0) < age) return
+  askRemote(dir).catch(() => {}).then(refreshBranch).catch(() => {})
+}
+fetchGo.onclick = () => remoteDo('fetch', askRemote)
+pushGo.onclick = () => remoteDo('push', dir => api.Push(dir, remoteWork))
+pullGo.onclick = () => remoteDo('pull', async dir => {
+  await api.Pull(dir, remoteWork)
+  refreshChanges().catch(() => {}); refreshDocs().catch(() => {}); refreshFiles().catch(() => {})
+})
+pullAsk.onclick = () => {
+  const { name, remote, ahead, behind } = remoteWork
+  sendText(`A branch ${name} tem ${ahead} commit(s) só aqui e ${behind} só em ${remote}/${name}. Junte os dois lados sem perder nada: veja o que mudou em cada um, escolha entre merge e rebase conforme o histórico do projeto, resolva os conflitos e rode os testes. Não mexa no que não está commitado, não use push forçado e não faça push. Se um conflito depender de uma decisão minha, pergunte.`)
+}
+pushRequest.onclick = () => window.runtime.BrowserOpenURL(remoteWork.request)
 setInterval(() => refreshBranch().catch(() => {}), 5000)
+setInterval(() => askRemoteIfOld(5 * 60000), 30000)
 
 function askDiscard(c) {
   const box = $('discard'), dir = projectDir

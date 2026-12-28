@@ -58,7 +58,7 @@ func TestPush(t *testing.T) {
 	if b = a.Branch(); b.Ahead != 1 || b.Behind != 1 {
 		t.Errorf("both ways: %+v", b)
 	}
-	if err := a.Push(dir, b); err == nil || !strings.Contains(err.Error(), "git pull") || there("feat/x") != other {
+	if err := a.Push(dir, b); err == nil || !strings.Contains(err.Error(), "Verifique de novo") || there("feat/x") != other {
 		t.Errorf("must be refused: %v", err)
 	}
 	git("checkout", "-q", "--detach")

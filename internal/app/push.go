@@ -12,17 +12,19 @@ import (
 	"time"
 )
 
-// Branch is what the user can send to the remote. It is compared with the branch of the same name there, as it was the
-// last time git talked to the remote: this app does not fetch.
+// Branch is what the user can send to the remote or receive from it. It is compared with the branch of the same name
+// there, as it was the last time git talked to the remote: Fetch does it.
 type Branch struct {
-	Name    string   `json:"name"`    // empty when there is nothing to send to: no repository, branch, commit or remote
-	Remote  string   `json:"remote"`  // usually origin
-	Head    string   `json:"head"`    // the last commit
-	Ahead   int      `json:"ahead"`   // commits only here
-	Behind  int      `json:"behind"`  // commits only there
-	Commits []string `json:"commits"` // the subjects of the first ones that are only here
-	New     bool     `json:"new"`     // not in the remote yet
-	Request string   `json:"request"` // the page that opens a pull request, empty if there is none to open
+	Name     string   `json:"name"`     // empty when there is nothing to send to: no repository, branch, commit or remote
+	Remote   string   `json:"remote"`   // usually origin
+	Head     string   `json:"head"`     // the last commit
+	Ahead    int      `json:"ahead"`    // commits only here
+	Behind   int      `json:"behind"`   // commits only there
+	Commits  []string `json:"commits"`  // the subjects of the first ones that are only here
+	There    string   `json:"there"`    // the last commit of the remote, empty if the branch is new
+	Incoming []string `json:"incoming"` // the subjects of the first ones that are only there
+	New      bool     `json:"new"`      // not in the remote yet
+	Request  string   `json:"request"`  // the page that opens a pull request, empty if there is none to open
 }
 
 const maxCommits = 20
@@ -52,16 +54,23 @@ func branchOf(dir string) Branch {
 	}
 	// Not the upstream: a branch started from origin/main follows main, and must not be sent there.
 	there := "refs/remotes/" + remote + "/" + name
-	b := Branch{Name: name, Remote: remote, Head: head, Commits: []string{}, New: ask("rev-parse", "--verify", "-q", there) == ""}
-	only := []string{head, "^" + there}
+	b := Branch{Name: name, Remote: remote, Head: head, Commits: []string{}, Incoming: []string{}, There: ask("rev-parse", "--verify", "-q", there)}
+	b.New = b.There == ""
+	subjects := func(only ...string) []string {
+		return strings.Split(ask(append([]string{"log", "--format=%s", "-" + strconv.Itoa(maxCommits)}, only...)...), "\n")
+	}
+	only := []string{head, "^" + b.There}
 	if b.New {
 		only = []string{head, "--not", "--remotes=" + remote}
 	} else {
-		b.Behind, _ = strconv.Atoi(ask("rev-list", "--count", there, "^"+head))
+		b.Behind, _ = strconv.Atoi(ask("rev-list", "--count", b.There, "^"+head))
+		if b.Behind > 0 {
+			b.Incoming = subjects(b.There, "^"+head)
+		}
 	}
 	b.Ahead, _ = strconv.Atoi(ask(append([]string{"rev-list", "--count"}, only...)...))
 	if b.Ahead > 0 {
-		b.Commits = strings.Split(ask(append([]string{"log", "--format=%s", "-" + strconv.Itoa(maxCommits)}, only...)...), "\n")
+		b.Commits = subjects(only...)
 	}
 	main := strings.TrimPrefix(ask("symbolic-ref", "--short", "-q", "refs/remotes/"+remote+"/HEAD"), remote+"/")
 	if !b.New && name != main && (main != "" || (name != "main" && name != "master")) {
@@ -116,7 +125,7 @@ func (a *App) Push(dir string, shown Branch) error {
 	case ctx.Err() != nil:
 		return errors.New("o envio demorou demais e foi interrompido")
 	case err != nil && (strings.Contains(text, "(fetch first)") || strings.Contains(text, "(non-fast-forward)")):
-		return errors.New(now.Remote + "/" + now.Name + " tem commits que não estão aqui. Traga-os antes (git pull), ou peça isso na conversa")
+		return errors.New(now.Remote + "/" + now.Name + " tem commits que não estão aqui. Verifique de novo para recebê-los antes")
 	case err != nil && text != "":
 		return errors.New(text)
 	case err != nil:

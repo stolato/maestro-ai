@@ -133,8 +133,8 @@
     <p id="commitfault" class="fault" role="alert" hidden></p>
     <label><input type="checkbox" id="commitall"> arquivos</label>
   </form>
-  <section id="push" aria-label="Enviar commits" hidden>
-    <div class="row"><span id="pushtext" role="status"></span><button id="pushgo" type="button" class="primary"></button><button id="pushrequest" type="button" title="Abre a página no navegador, para você revisar e criar">Abrir pull request</button></div>
+  <section id="push" aria-label="Receber e enviar commits" hidden>
+    <div class="row"><span id="pushtext" role="status"></span><button id="pullgo" type="button" class="primary"></button><button id="pullask" type="button" class="primary"></button><button id="pushgo" type="button" class="primary"></button><button id="pushrequest" type="button" title="Abre a página no navegador, para você revisar e criar">Abrir pull request</button><button id="fetchgo" type="button" class="quiet" title="Consulta o que há de novo no remoto">Verificar</button></div>
     <ul id="pushlist"></ul>
     <p id="pushfault" class="fault" role="alert" hidden></p>
   </section>

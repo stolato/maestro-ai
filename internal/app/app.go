@@ -42,6 +42,7 @@ type external struct {
 	SessionID string `json:"sessionId"`
 	Status    string `json:"status"`
 	StartedAt int64  `json:"startedAt"`
+	Cwd       string `json:"cwd"`
 }
 
 // Request is a permission prompt or a question waiting for the user.
