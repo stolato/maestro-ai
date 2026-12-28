@@ -319,7 +319,7 @@ function render() {
   const running = state.agents.filter(a => a.status === 'running').length
   $('log').hidden = !!doc
   $('doc').hidden = !doc
-  $('title').textContent = doc === CHANGES ? 'Mudanças não commitadas' : doc || (agent ? `${cur.type}: ${cur.description}` : boss())
+  $('title').textContent = doc === CHANGES ? 'Mudanças' : doc || (agent ? `${cur.type}: ${cur.description}` : boss())
   $('title').title = $('title').textContent
   $('back').hidden = !agent && !doc
   const status = running === 0 ? 'nenhum agente rodando' : running === 1 ? '1 agente rodando' : `${running} agentes rodando`
@@ -517,7 +517,7 @@ async function loadProject(dir, id = '', title = '') {
   $('project').textContent = dir ? dir.split('/').pop() : 'Escolher projeto…'
   projectDir = dir; docs = []; setFiles([]); openDirs.clear()
   loadReview(); loadPrompts().catch(fail)
-  remoteWork = {}; pushFault.hidden = true; renderPush()
+  remoteWork = {}; branchNames = []; pushFault.hidden = true; closeBranchForm(); renderPush(); renderBranches()
   check = {}; checkEditing = false; renderCheck(); refreshCheck().catch(fail)
   if (!dir) return
   render()
@@ -1010,6 +1010,7 @@ function openChanges() {
   doc = CHANGES; $('bottom').hidden = true
   $('doc').replaceChildren()
   renderChanges(); render(); renderDocs()
+  refreshBranch().catch(() => {})
   $('doc').scrollTop = 0
 }
 
@@ -1046,7 +1047,7 @@ function renderChanges() {
     d.ontoggle = () => { if (d.open && !pre.childNodes.length) load() }
     return d
   })])
-  sync($('doc'), nodes.length ? [checkBox, commitDone, commitBox, pushBox, ...nodes] : [checkBox, commitDone, el('p', { textContent: 'Tudo commitado.' }), pushBox])
+  sync($('doc'), nodes.length ? [branchBox, checkBox, commitDone, commitBox, pushBox, ...nodes] : [branchBox, checkBox, commitDone, el('p', { textContent: 'Tudo commitado.' }), pushBox])
   renderCommit(); renderPush()
   $('doc').scrollTop = top
 }
@@ -1181,10 +1182,10 @@ const checkBox = $('check'), [checkText, checkRun, checkFix, checkEdit, checkFor
   ['checktext', 'checkrun', 'checkfix', 'checkedit', 'checkform', 'checkcommand', 'checkoutput', 'checkfault'].map($)
 let check = {}, checkEditing = false
 function showChangesButton() {
-  const sum = k => changes.reduce((n, c) => n + c[k], 0), { ahead = 0, behind = 0 } = remoteWork
-  $('changes').hidden = !changes.length && !ahead && !behind && doc !== CHANGES && !['running', 'failed'].includes(check.status)
-  $('changes').lastElementChild.replaceChildren(...(changes.length || !(ahead || behind) ? [`${changes.length} ${changes.length === 1 ? 'arquivo' : 'arquivos'} `, ...counts(sum('added'), sum('removed')), ...(behind ? [el('span', { textContent: ` ↓${behind}`, title: `${behind} para receber`, ariaLabel: `, ${behind} para receber` })] : [])]
-    : [[ahead && `${ahead} para enviar`, behind && `${behind} para receber`].filter(Boolean).join(' · ')]))
+  const sum = k => changes.reduce((n, c) => n + c[k], 0), { ahead = 0, behind = 0, head } = remoteWork
+  $('changes').hidden = !head && !changes.length && doc !== CHANGES && !['running', 'failed'].includes(check.status)
+  $('changes').lastElementChild.replaceChildren(...(changes.length ? [`${changes.length} ${changes.length === 1 ? 'arquivo' : 'arquivos'} `, ...counts(sum('added'), sum('removed')), ...(behind ? [el('span', { textContent: ` ↓${behind}`, title: `${behind} para receber`, ariaLabel: `, ${behind} para receber` })] : [])]
+    : [[ahead && `${ahead} para enviar`, behind && `${behind} para receber`].filter(Boolean).join(' · ') || 'em dia']))
 }
 async function refreshCheck() {
   const dir = projectDir
@@ -1212,7 +1213,7 @@ function renderCheck() {
   const pre = checkOutput.lastElementChild
   if (pre.textContent !== (output || '')) { pre.textContent = output || ''; pre.scrollTop = pre.scrollHeight }
   $('changes').firstElementChild.className = running ? 'running' : stale ? '' : status || ''
-  $('changes').title = command && status ? full : 'O que ainda não foi commitado'
+  $('changes').title = command && status ? full : 'Commit, branch, pull e push'
   showChangesButton()
 }
 const checkStep = async call => {
@@ -1293,15 +1294,15 @@ const pushBox = $('push'), [pushText, pullGo, pullAsk, pushGo, pushRequest, fetc
 let remoteWork = {}, remoteStep = '' // what is going on: fetch, pull or push
 const asked = new Map() // when the remote of each project was last asked, and if it failed
 async function refreshBranch() {
-  const dir = projectDir, b = dir ? await api.Branch() : {}
+  const dir = projectDir, [b, list] = dir ? await Promise.all([api.Branch(), doc === CHANGES ? api.Branches() : null]) : [{}]
   if (dir !== projectDir) return
-  remoteWork = b
-  showChangesButton(); renderPush()
+  remoteWork = b; if (list) branchNames = list
+  showChangesButton(); renderPush(); renderBranches()
 }
 function renderPush() {
   const { name, remote, ahead, behind, commits, incoming, request } = remoteWork, both = ahead > 0 && behind > 0
-  pushBox.hidden = !name
-  if (!name) return
+  pushBox.hidden = !name || !remote
+  if (pushBox.hidden) return
   const count = n => `${n} ${n === 1 ? 'commit' : 'commits'}`
   const text = (both ? `${name}: ${count(ahead)} para enviar e ${behind} para receber. É preciso juntar os dois lados.`
     : behind ? `${count(behind)} de ${remote}/${name} para receber` : ahead ? `${count(ahead)} em ${name} para enviar`
@@ -1354,6 +1355,44 @@ pullAsk.onclick = () => {
 pushRequest.onclick = () => window.runtime.BrowserOpenURL(remoteWork.request)
 setInterval(() => refreshBranch().catch(() => {}), 5000)
 setInterval(() => askRemoteIfOld(5 * 60000), 30000)
+
+// --- Go to another branch, or start one
+const branchBox = $('branches'), [branchList, branchNew, branchForm, branchName, branchFault] = ['branchlist', 'branchnew', 'branchform', 'branchname', 'branchfault'].map($)
+let branchNames = [], switching = false
+function renderBranches() {
+  const { name, head } = remoteWork
+  branchBox.hidden = !head
+  branchList.disabled = branchNew.disabled = switching
+  const key = JSON.stringify([name, head && !name && head, branchNames])
+  if (!head || branchList.dataset.key === key) return // rebuilding would close the list
+  branchList.dataset.key = key
+  const here = branchNames.filter(b => !b.remote), there = branchNames.filter(b => b.remote)
+  if (name && !here.some(b => b.name === name)) here.unshift({ name })
+  const group = there.length ? el('optgroup', { label: 'Só em ' + there[0].remote }, ...there.map(b => new Option(b.name, b.name))) : ''
+  branchList.replaceChildren(...(name ? [] : [new Option(`nenhuma (commit ${head.slice(0, 7)})`, '')]), ...here.map(b => new Option(b.name, b.name)), group)
+  branchList.value = name || ''
+}
+function closeBranchForm() { branchForm.hidden = true; branchNew.hidden = false; branchName.value = ''; branchFault.hidden = true }
+async function switchBranch(name, create) {
+  if (switching) return
+  const dir = projectDir
+  switching = true; branchFault.hidden = true; renderBranches()
+  try {
+    await api.SwitchBranch(dir, name, create)
+    if (dir === projectDir) { closeBranchForm(); commitDone.hidden = pushFault.hidden = true }
+  } catch (e) { if (dir === projectDir) { branchFault.textContent = String(e); branchFault.hidden = false } }
+  switching = false
+  if (dir === projectDir) branchList.value = remoteWork.name || ''
+  renderBranches()
+  await refreshBranch().catch(() => {})
+  refreshChanges().catch(() => {}); refreshDocs().catch(() => {}); refreshFiles().catch(() => {})
+}
+branchList.onchange = () => { if (branchList.value) switchBranch(branchList.value, false) }
+branchNew.onclick = () => { branchForm.hidden = false; branchNew.hidden = true; branchName.focus() }
+branchName.oninput = () => { const at = branchName.selectionStart; branchName.value = branchName.value.replace(/\s/g, '-'); branchName.setSelectionRange(at, at) } // git takes no spaces
+branchName.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); $('branchcancel').click() } }
+branchForm.onsubmit = e => { e.preventDefault(); if (branchName.value) switchBranch(branchName.value, true) }
+$('branchcancel').onclick = () => { closeBranchForm(); branchNew.focus() }
 
 function askDiscard(c) {
   const box = $('discard'), dir = projectDir
@@ -1491,7 +1530,7 @@ function openPalette() {
       { kind: 'Tela', name: 'Pendências', go: openInbox },
       { kind: 'Tela', name: 'Prompts salvos', go: openPrompts },
       ...promptsHere().map(p => ({ kind: 'Prompt', name: '/' + p.name, go: () => usePrompt(p) })),
-      { kind: 'Tela', name: 'Mudanças não commitadas e verificação', go: openChanges },
+      { kind: 'Tela', name: 'Mudanças: commit, branch, pull, push e verificação', go: openChanges },
       { kind: 'Tela', name: 'Buscar nas conversas', go: () => openSearch() },
       ...docs.map(d => ({ kind: 'Documento', name: d.path, go: () => openDoc(d.path) })),
       ...Object.entries(others).flatMap(([dir, sessions]) => sessions.map(s => ({ kind: 'Conversa', name: s.title, note: base(dir), go: () => visit(dir, s.id) }))),

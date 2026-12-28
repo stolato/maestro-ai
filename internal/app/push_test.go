@@ -8,7 +8,7 @@ import (
 func TestPush(t *testing.T) {
 	dir, write, git := repo(t, map[string]string{"a.txt": "um\n"})
 	a := &App{project: dir}
-	if b := a.Branch(); b.Name != "" {
+	if b := a.Branch(); b.Remote != "" || b.Name == "" || a.Push(dir, b) == nil {
 		t.Errorf("nowhere to send to: %+v", b)
 	}
 	remote := t.TempDir()

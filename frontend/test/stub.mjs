@@ -26,6 +26,7 @@ export function stub(o) {
     Docs: ['README.md', 'BACKLOG.md', 'docs/a.md'].map(path => ({ path, updated: now })), Files: ['main.go', 'internal/app/run.go'],
     Changes: o.clean ? [] : [{ path: 'internal/app/um_nome_de_arquivo_bem_comprido.go', status: 'new', added: 120, removed: 33 }, { path: 'main.go', status: 'changed', added: 1, removed: 2 }],
     Branch: { name: o.clean ? 'feat/x' : 'feat/um-nome-de-branch-bem-comprido-mesmo', remote: 'origin', head: 'abc', ahead: 2, behind: o.clean ? 0 : 1, commits: ['Muda a', 'Muda b'], there: 'def', incoming: o.clean ? [] : ['Uma mudança de outra pessoa com um assunto comprido'], new: false, request: '' },
+    Branches: [{ name: o.clean ? 'feat/x' : 'feat/um-nome-de-branch-bem-comprido-mesmo', remote: '' }, { name: 'main', remote: '' }, { name: 'delas', remote: 'origin' }],
     CheckState: o.clean ? {} : { command: 'go test ./...', status: 'failed', at: now, output: 'FAIL x' }, Prompts: [], Commands: [],
     Usage: { updated: now, session: { percent: 57, resetsAt: now + 9e6 }, week: { percent: 87, resetsAt: now + 4e8 } },
     ReadDoc: '<h1>Título</h1>' + html, DiffLines: [{ kind: 'add', line: 1, parts: [{ text: 'x := 1 // ' + 'abc '.repeat(40) }] }],

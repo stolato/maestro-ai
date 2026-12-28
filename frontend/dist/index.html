@@ -27,7 +27,7 @@
       <nav id="finishedlist" aria-label="Agentes terminados"></nav>
     </details>
   </div>
-  <button id="changes" title="O que ainda não foi commitado" hidden><b>Mudanças</b> <span></span></button>
+  <button id="changes" title="Commit, branch, pull e push" hidden><b>Mudanças</b> <span></span></button>
   <details id="docs" open hidden>
     <summary>Documentos</summary>
     <nav id="doclist" aria-label="Documentos"></nav>
@@ -133,6 +133,14 @@
     <p id="commitfault" class="fault" role="alert" hidden></p>
     <label><input type="checkbox" id="commitall"> arquivos</label>
   </form>
+  <section id="branches" aria-label="Branch" hidden>
+    <div class="row"><label for="branchlist">Branch</label><select id="branchlist"></select><button id="branchnew" type="button">Nova branch</button></div>
+    <form id="branchform" hidden>
+      <div class="row"><input id="branchname" type="text" aria-label="Nome da nova branch" placeholder="feat/minha-ideia" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="primary">Criar</button><button id="branchcancel" type="button" class="quiet">Cancelar</button></div>
+      <p class="hint">Começa de onde você está. O que ainda não foi commitado vai junto.</p>
+    </form>
+    <p id="branchfault" class="fault" role="alert" hidden></p>
+  </section>
   <section id="push" aria-label="Receber e enviar commits" hidden>
     <div class="row"><span id="pushtext" role="status"></span><button id="pullgo" type="button" class="primary"></button><button id="pullask" type="button" class="primary"></button><button id="pushgo" type="button" class="primary"></button><button id="pushrequest" type="button" title="Abre a página no navegador, para você revisar e criar">Abrir pull request</button><button id="fetchgo" type="button" class="quiet" title="Consulta o que há de novo no remoto">Verificar</button></div>
     <ul id="pushlist"></ul>

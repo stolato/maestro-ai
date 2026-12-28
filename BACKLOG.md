@@ -9,3 +9,6 @@
   - Limite: as perguntas passam pelos servidores do Telegram, sem criptografia de ponta a ponta.
   - Antes de começar: testar se o Remote Control do Claude Code funciona com as sessões que o app abre (`claude -p` com stream-json). Se funcionar, talvez o bot não seja necessário.
   - Fora da primeira versão: mensagens livres, histórico e diffs. Um app próprio só se o bot for usado todo dia.
+- [ ] **Resultado do CI depois do push:** mostrar na tela de Mudanças se passou ou falhou, com um botão para mandar o erro ao PM.
+  - Precisa funcionar em GitHub, GitLab e Bitbucket, não só no GitHub Actions.
+  - Definir antes como entrar na conta de cada um: repositórios privados exigem login ou token.

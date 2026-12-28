@@ -12,12 +12,12 @@ import (
 	"time"
 )
 
-// Branch is what the user can send to the remote or receive from it. It is compared with the branch of the same name
+// Branch is where the project is, and what the user can send to the remote or receive from it. It is compared with the branch of the same name
 // there, as it was the last time git talked to the remote: Fetch does it.
 type Branch struct {
-	Name     string   `json:"name"`     // empty when there is nothing to send to: no repository, branch, commit or remote
-	Remote   string   `json:"remote"`   // usually origin
-	Head     string   `json:"head"`     // the last commit
+	Name     string   `json:"name"`     // empty when the project is at a commit outside any branch
+	Remote   string   `json:"remote"`   // usually origin, empty if there is none
+	Head     string   `json:"head"`     // the last commit, empty without a repository or before the first one
 	Ahead    int      `json:"ahead"`    // commits only here
 	Behind   int      `json:"behind"`   // commits only there
 	Commits  []string `json:"commits"`  // the subjects of the first ones that are only here
@@ -38,7 +38,7 @@ func branchOf(dir string) Branch {
 	}
 	name, head := ask("symbolic-ref", "--short", "-q", "HEAD"), ask("rev-parse", "--verify", "-q", "HEAD")
 	if name == "" || head == "" {
-		return Branch{}
+		return Branch{Head: head}
 	}
 	remote := ask("config", "branch."+name+".remote")
 	if remotes := strings.Fields(ask("remote")); remote == "" || remote == "." {
@@ -50,7 +50,7 @@ func branchOf(dir string) Branch {
 		}
 	}
 	if remote == "" {
-		return Branch{}
+		return Branch{Name: name, Head: head}
 	}
 	// Not the upstream: a branch started from origin/main follows main, and must not be sent there.
 	there := "refs/remotes/" + remote + "/" + name
@@ -111,7 +111,7 @@ const pushTime = 5 * time.Minute // the hooks of the project may run its tests
 // Push sends the branch as it was shown, to the one with the same name. It never forces.
 func (a *App) Push(dir string, shown Branch) error {
 	now := branchOf(dir)
-	if dir != a.Project() || now.Name == "" || now.Name != shown.Name || now.Remote != shown.Remote || now.Head != shown.Head {
+	if dir != a.Project() || now.Name == "" || now.Remote == "" || now.Name != shown.Name || now.Remote != shown.Remote || now.Head != shown.Head {
 		return errors.New("o projeto mudou agora há pouco. Confira de novo antes de enviar")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), pushTime)

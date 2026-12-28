@@ -57,6 +57,7 @@ Veja as mudanças não commitadas por pasta, com o código colorido como em um e
 - Comentar as linhas do diff clicando no número, e enviar todos os comentários de uma vez ao PM.
 - Rodar um comando seu, como os testes, quando uma resposta termina e algo mudou. O resultado aparece nas mudanças e na notificação, e um botão manda o erro ao PM.
 - Commitar só os arquivos que você marcar, com uma mensagem sua ou sugerida pelo Haiku.
+- Criar uma branch ou trocar para outra, daqui ou do remoto, sem perder o que não foi commitado.
 - Receber os commits novos do remoto (pull), só quando dá para avançar sem merge e sem ninguém trabalhando no projeto. Se os dois lados mudaram, um botão pede ao PM para juntar.
 - Enviar os commits para o GitHub ou outro remoto (push, nunca forçado) e abrir a página do pull request no navegador.
 - Descartar as mudanças de um arquivo. Uma cópia fica na pasta `discarded`, junto dos ajustes do app.

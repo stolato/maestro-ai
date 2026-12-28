@@ -99,7 +99,7 @@ function measure() {
     const r = e.getBoundingClientRect()
     if (r.width && r.height && getComputedStyle(e).visibility !== 'hidden' && !scrolls(e) && (r.left < -1 || r.right > W + 1)) bad.push(`${e.tagName.toLowerCase()}#${e.id || e.textContent.slice(0, 20)} goes from ${Math.round(r.left)} to ${Math.round(r.right)}`)
   }
-  for (const s of ['#log', '#doc', '#foot', '#side', '#request', '#check', '#commit', '#push', '#settingsbox', '#inboxlist', '#find', 'main > header', '.bar'])
+  for (const s of ['#log', '#doc', '#foot', '#side', '#request', '#check', '#branches', '#commit', '#push', '#settingsbox', '#inboxlist', '#find', 'main > header', '.bar'])
     for (const e of document.querySelectorAll(s)) if (e.clientWidth && e.scrollWidth > e.clientWidth + 1) bad.push(`inside ${s}: ${e.scrollWidth} in ${e.clientWidth}`)
   const send = document.querySelector('#send').getBoundingClientRect()
   if (send.height && send.bottom > H + 1) bad.push(`the send button is at ${Math.round(send.bottom)}`)
@@ -111,7 +111,7 @@ const SIZES = [[320, 640], [390, 800], [480, 700], [598, 1392], [719, 700], [720
 const BUSY = { busy: true }
 const SCREENS = {
   chat: [{}], busy: [BUSY], request: [{ request: 'question' }], permission: [{ request: 'tool' }], welcome: [{ welcome: true }],
-  changes: [BUSY, 'openChanges()'], document: [{}, `openDoc('README.md')`], file: [{}, `openFile('main.go')`], find: [{}, 'openFind()'],
+  changes: [BUSY, 'openChanges()'], branch: [BUSY, `(openChanges(), $('branchnew').click())`], document: [{}, `openDoc('README.md')`], file: [{}, `openFile('main.go')`], find: [{}, 'openFind()'],
   settings: [BUSY, 'openSettings()'], inbox: [{}, 'openInbox()'], prompts: [{}, 'openPrompts()'], palette: [{}, 'openPalette()'],
   mac: [{ ...BUSY, mac: true }], right: [{ storage: { fileside: 'right' } }],
 }
@@ -215,6 +215,27 @@ const ACTIONS = {
     same('both sides', await page.run(`[$('pullgo').hidden, $('pushgo').hidden]`), [true, true])
     await page.click('#pullask'); await page.until(`window.calls.some(c => c[0] === 'Send')`)
     same('request', (await page.calls('Send'))[0][1].includes('não faça push'), true)
+    await page.close()
+  },
+  async 'a branch is created or chosen'() {
+    const page = await open({ clean: true })
+    await page.run(() => { window.at = { name: 'main', remote: 'origin', head: 'abc', there: 'abc', ahead: 0, behind: 0, commits: [], incoming: [], new: false, request: '' }; window.reply.Branch = () => window.at; return refreshBranch() })
+    same('always there', await page.run(`[$('changes').hidden, $('changes').lastElementChild.textContent]`), [false, 'em dia'])
+    await page.click('#changes'); await page.until(`$('branchlist').options.length === 3`)
+    same('now', await page.run(`$('branchlist').value`), 'main')
+    await page.run(() => { window.reply.SwitchBranch = (dir, name) => { if (name === 'delas') throw 'não commitou'; window.at = { ...window.at, name, new: true } } })
+    await page.run(() => { const s = document.getElementById('branchlist'); s.value = 'delas'; s.onchange() })
+    await page.until(`$('branchfault').textContent === 'não commitou' && !$('branchlist').disabled`)
+    same('still there', await page.run(`$('branchlist').value`), 'main')
+    await page.click('#branchnew'); await page.type('feat/minha ideia'); await page.key('Enter')
+    await page.until(`$('branchform').hidden && $('branchlist').value === 'feat/minha-ideia'`)
+    same('asked', (await page.calls('SwitchBranch')).map(c => c.slice(1)), [['delas', false], ['feat/minha-ideia', true]])
+    same('can be sent', await page.run(`[$('pushgo').hidden, $('pushgo').textContent, $('branchfault').hidden]`), [false, 'Enviar para origin/feat/minha-ideia', true])
+    await page.run(() => { window.at = { name: 'main', remote: '', head: 'abc' }; return refreshBranch() })
+    same('no remote', await page.run(`[$('push').hidden, $('branches').hidden, $('changes').hidden]`), [true, false, false])
+    await page.run(() => { window.at = { name: '', remote: '', head: '' }; return refreshBranch() })
+    await page.run(`open('')`); await page.run('refreshBranch()')
+    same('not a repository', await page.run(`$('changes').hidden`), true)
     await page.close()
   },
   async 'an update that fails says why'() {
