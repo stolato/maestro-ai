@@ -124,6 +124,7 @@ function appendTool(text) {
 }
 
 function open(id) {
+  closeMenu()
   agent = id; doc = ''; leaveFile(); offset = 0; loaded = false; view++; lastTool = ''
   closeFind()
   $('log').replaceChildren()
@@ -280,6 +281,7 @@ async function showAway() {
 // --- Settings
 const MODELS = [['opus', 'Opus'], ['sonnet', 'Sonnet'], ['haiku', 'Haiku'], ['fable', 'Fable']]
 async function openSettings() {
+  closeMenu()
   const fault = e => { $('settingserror').hidden = !e; $('settingserror').textContent = e ? String(e) : '' }
   fault('')
   const [s, agents] = await Promise.all([api.Settings(), api.AgentModels()])
@@ -322,6 +324,7 @@ function render() {
   const agentRunning = agent && !doc && cur.status !== 'done' && state.agents.find(a => a.id === agent)?.status === 'running'
   $('stop').hidden = state.owner !== 'app' || !(agentRunning || (state.busy && (!agent || doc)))
   $('stop').lastChild.textContent = agentRunning ? `Parar ${cur.type}` : 'Interromper ' + boss()
+  $('stop').title = $('stop').lastChild.textContent // in a narrow window only the icon shows
   $('stop').onclick = () => (agentRunning ? api.StopAgent(sid, cur.id) : api.Interrupt(sid)).then(refresh, fail)
   $('working').hidden = !!doc || cur.status !== 'running'
   $('working').lastChild.textContent = `${cur.type}${cur.model ? ` (${modelName(cur.model)})` : ''} está trabalhando${lastTool ? ' · ' + lastTool : '…'}`
@@ -550,6 +553,8 @@ async function refreshProjects() {
   const others = list.filter(p => p.dir !== projectDir)
   const call = others.find(p => p.status === 'waiting') || others.find(p => p.status === 'news')
   $('project').className = call?.status || ''
+  $('menu').className = 'quiet icon ' + (call?.status || '')
+  $('menu').title = $('menu').ariaLabel = 'Abrir a lateral' + (call ? `. ${call.dir.split('/').pop()}: ${PROJECT[call.status]}` : '')
   $('project').title = [projectDir, call ? `${call.dir.split('/').pop()}: ${PROJECT[call.status]}` : 'Trocar de projeto'].filter(Boolean).join('\n')
   const count = list.reduce((n, p) => n + p.count, 0)
   $('inboxopen').hidden = !count
@@ -649,6 +654,7 @@ $('viewer').onclose = () => { zoom = null; picture.removeAttribute('src'); pictu
 
 // --- Inbox: what waits for the user in all projects, answered without leaving this one
 function openInbox() {
+  closeMenu()
   $('inbox').showModal()
   return refreshInbox()
 }
@@ -996,6 +1002,7 @@ async function refreshChanges() {
 const counts = (added, removed) => [added && el('span', { className: 'add', textContent: `+${added} ` }), removed && el('span', { className: 'del', textContent: `−${removed}` })].filter(Boolean)
 
 function openChanges() {
+  closeMenu()
   leaveFile()
   doc = CHANGES; $('bottom').hidden = true
   $('doc').replaceChildren()
@@ -1323,6 +1330,25 @@ function renderDocs() {
 }
 setInterval(() => refreshDocs().catch(() => {}), 5000)
 
+// --- In a narrow window the sidebar is out of sight and opens over the conversation. The width is the one in style.css.
+const narrow = matchMedia('(max-width: 719px)')
+function openMenu() {
+  document.body.classList.add('menu')
+  $('menu').ariaExpanded = 'true'; $('main').inert = true
+  $('project').focus()
+}
+function closeMenu() {
+  if (!$('main').inert) return
+  const inside = $('side').contains(document.activeElement)
+  document.body.classList.remove('menu')
+  $('menu').ariaExpanded = 'false'; $('main').inert = false
+  if (inside && narrow.matches) $('menu').focus()
+}
+$('menu').onclick = openMenu
+$('shade').onclick = closeMenu
+$('side').addEventListener('click', e => { if (e.target.closest('nav button')) closeMenu() })
+narrow.onchange = closeMenu
+
 $('projects').onbeforetoggle = e => {
   if (e.newState !== 'open') return
   const r = $('project').getBoundingClientRect()
@@ -1357,6 +1383,7 @@ $('log').onscroll = () => {
 new ResizeObserver(() => { if ($('bottom').hidden) scrollToEnd() }).observe($('log'))
 document.onkeydown = e => {
   if (document.querySelector('dialog[open]') || $('projects').matches(':popover-open')) return
+  if (e.key === 'Escape' && $('main').inert) return closeMenu()
   if (e.key === 'Escape' && !$('find').hidden) return closeFind()
   // No Close item in the Window menu: ⌘W does what the red button does.
   if (mac && e.metaKey && e.key === 'w') { e.preventDefault(); return window.runtime.Hide() }
@@ -1379,6 +1406,7 @@ const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 const base = dir => dir.split('/').pop()
 
 function openPalette() {
+  closeMenu()
   const here = projectDir
   const set = (list, others) => {
     places = [
@@ -1450,6 +1478,7 @@ $('palette').onclick = e => { if (e.target === $('palette')) $('palette').close(
 let results = [], result = 0, searchCall = 0, searchTimer = 0
 let seek = null // the message to show when its conversation loads
 function openSearch(text = '') {
+  closeMenu()
   $('searchtext').value = text || $('searchtext').value
   if (!$('search').open) $('search').showModal()
   $('searchtext').select()
@@ -1616,6 +1645,7 @@ $('promptsopen').onclick = () => openPrompts().catch(fail)
 // --- ⌘F: the web view has no find of its own
 let hits = [], hit = -1
 function openFind() {
+  closeMenu()
   $('find').hidden = false
   $('findtext').select()
   if ($('findtext').value) search()

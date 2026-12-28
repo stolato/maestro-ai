@@ -17,7 +17,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; height: 100vh; display: grid; grid-template: minmax(0, 1fr) / 272px 1fr; font: 14px/1.55 system-ui; background: var(--bg); color: var(--text); }
+body { margin: 0; height: 100vh; display: grid; grid-template: minmax(0, 1fr) / 272px minmax(0, 1fr); font: 14px/1.55 system-ui; background: var(--bg); color: var(--text); }
 p { margin: 0; }
 /* The window has no title bar: the top 52px of the sidebar hold the window buttons. The window is dragged by the empty
    parts of the sidebar and by the conversation header; the drag mark is inherited, so controls take it back. */
@@ -35,13 +35,13 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button.primary:hover:enabled { filter: brightness(1.1); }
 .row { display: flex; gap: 8px; }
 
-aside { background: var(--side); border-right: 1px solid var(--line); padding: 52px 12px 12px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+aside { background: var(--side); border-right: 1px solid var(--line); padding: 52px 12px 12px; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; }
 #project { font-weight: 600; text-align: left; border-color: transparent; background: none; padding-left: 8px; }
 #project:hover { background: var(--hover); }
 #project::after { content: " ▾" / ""; color: var(--muted); }
 #project.waiting::before, #project.news::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--warn); }
 #project.news::before { background: var(--accent); }
-#projects { position: fixed; inset: auto; width: 320px; max-height: 70vh; overflow-y: auto; margin: 0; padding: 8px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px #0004; }
+#projects { position: fixed; inset: auto; width: min(320px, 100vw - 24px); max-height: 70vh; overflow-y: auto; margin: 0; padding: 8px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px #0004; }
 #projects nav { margin: 0; padding: 0; }
 #pick { width: 100%; margin-top: 8px; }
 .row select { flex: 1; min-width: 0; padding-inline: 6px; }
@@ -165,11 +165,11 @@ dialog footer { display: flex; align-items: center; justify-content: space-betwe
 .bar-track i { display: block; height: 100%; background: var(--accent); }
 .high .bar-track i { background: var(--bad); }
 
-main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+main { container: main / inline-size; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 header { display: flex; align-items: center; gap: 12px; padding: 0 20px; height: 52px; flex: none; border-bottom: 1px solid var(--line); }
 h1 { font-size: 15px; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#status { color: var(--muted); font-size: 13px; flex: 1; white-space: nowrap; }
-header button { padding: 3px 9px; white-space: nowrap; }
+#status { color: var(--muted); font-size: 13px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+header button { flex: none; padding: 3px 9px; white-space: nowrap; }
 button.icon { display: grid; place-items: center; padding: 5px 9px; }
 #findopen:hover { color: var(--text); }
 #stop { display: inline-flex; align-items: center; gap: 6px; }
@@ -434,3 +434,69 @@ body:has(> #right:not([hidden])) { grid-template-columns: 272px minmax(0, 1fr) 2
 #right #docs { max-height: 50%; flex-shrink: 0; border-top: 0; padding-top: 0; }
 #right #tree { max-height: none; flex: 0 1 auto; }
 #right #docs[hidden] + #tree { border-top: 0; padding-top: 0; }
+
+/* Narrow windows. What is inside the conversation follows its own width (@container), which depends on the sidebar. */
+#menu, #shade { display: none; }
+.request .row, #check .row, #commit .row, #promptform .row, #review header { flex-wrap: wrap; }
+#checktext, #checkcommand, #promptname { flex-basis: 180px; }
+@container main (max-width: 700px) {
+  #hint { display: none; } /* still read by screen readers, as the description of the message box */
+  #promptsopen { margin-right: auto; }
+}
+@container main (max-width: 520px) {
+  main > header { gap: 8px; padding: 0 12px; }
+  #log, #doc { padding: 14px 12px; }
+  #foot { padding: 0 12px 12px; }
+  #find { left: 12px; right: 12px; }
+  #find input { flex: 1; width: 0; min-width: 0; }
+  #findall { display: none; }
+  #stop { gap: 0; padding: 7px 9px; }
+  #stop span { font-size: 0; }
+  #big, #limited, #invite, .file summary { flex-wrap: wrap; }
+  #limited span { flex-basis: 200px; }
+  :is(#big, #invite) span { flex-basis: 100%; } /* two buttons: they go below, together */
+  .file summary > span:first-of-type { flex-basis: 150px; }
+  .file summary button { margin-left: auto; }
+  .source pre span { padding-left: 4em; }
+  .source pre span::before { width: 3em; }
+}
+@container main (max-width: 400px) {
+  #attach { gap: 0; font-size: 0; }
+  .bar { flex-wrap: wrap; gap: 6px; }
+}
+@container main (max-width: 340px) {
+  #send { gap: 0; font-size: 0; }
+}
+@media (max-width: 719px) {
+  body { grid-template-columns: minmax(0, 1fr); }
+  #menu { position: relative; display: grid; margin-left: -4px; }
+  :is(#menu.waiting, #menu.news)::after { content: ""; position: absolute; top: 2px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+  #menu.news::after { background: var(--accent); }
+  #side { position: fixed; inset: 0 auto 0 0; z-index: 4; width: min(300px, 86vw); visibility: hidden; translate: -100%; }
+  .menu #side { visibility: visible; translate: 0; box-shadow: 0 0 40px #0006; }
+  .menu #shade { display: block; position: fixed; inset: 0; z-index: 3; background: #0005; }
+  /* The window buttons of macOS are over the conversation now. */
+  body:not(.notmac) main > header { padding-left: 84px; }
+}
+@media (max-width: 719px) and (prefers-reduced-motion: no-preference) {
+  #side { transition: translate .16s ease-out, visibility .16s; }
+  .menu #side { transition: translate .16s ease-out; } /* visible at once, or it could not take the focus */
+}
+@media (max-width: 520px) {
+  dialog { padding: 16px; }
+  #looks label { grid-template-columns: minmax(0, 1fr) 140px; }
+  #models label { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  #models label span { overflow-wrap: anywhere; }
+  #models select { grid-column: 1 / -1; }
+  #inboxlist { padding: 0 14px; }
+  #inboxlist article > header, #welcome li { flex-wrap: wrap; }
+  #inboxlist article > header span { flex-basis: 140px; }
+  #welcome { padding: 16px; }
+  #welcome li div { flex-basis: 150px; }
+}
+/* Low windows: the notices leave room for the conversation. */
+@media (max-height: 560px) {
+  #big { display: none; }
+  #queue, #review { max-height: 18vh; }
+  .request { max-height: 45vh; }
+}
