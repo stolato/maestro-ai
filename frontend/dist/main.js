@@ -607,7 +607,7 @@ async function loadProject(dir, id = '', title = '') {
   projectDir = dir; docs = []; setFiles([], null); openDirs.clear()
   loadReview(); loadPrompts().catch(fail)
   remoteWork = {}; branchNames = []; pushFault.hidden = true; renderPush(); renderBranches()
-  past = null; seen = null; asking = { path: '', text: '', limit: PAGE }; $('historytext').value = ''
+  past = null; seen = null; asking = { path: '', text: '', limit: PAGE }; historyText.value = ''; clearTimeout(historyTimer); historyCall++
   check = {}; checkEditing = false; renderCheck(); refreshCheck().catch(fail)
   if (!dir) return
   render()
@@ -1367,10 +1367,14 @@ addEventListener('resize', () => { for (const x of document.querySelectorAll('#t
 // What is not saved would be left with a path that no longer exists.
 const under = path => tabs().filter(t => t.path === path || (path.endsWith('/') && t.path.startsWith(path)))
 const draftIn = path => under(path).find(t => t.file?.dirty)
-function askPath(title, button, value, go) {
+const PATH_HINT = $('pathhint').textContent, PATH_SAMPLE = $('pathtext').placeholder
+function askPath(title, button, value, go, branchHint = '') {
   const box = $('pathbox'), input = $('pathtext')
   $('pathtitle').textContent = title; $('pathyes').textContent = button
   $('pathfault').hidden = true
+  $('pathhint').textContent = branchHint || PATH_HINT
+  input.placeholder = branchHint ? 'feat/minha-ideia' : PATH_SAMPLE
+  input.oninput = branchHint ? () => spaceless(input) : null
   input.value = value
   $('pathform').onsubmit = async e => {
     e.preventDefault()
@@ -1528,6 +1532,8 @@ function diffLines(lines, comments = true) {
 // --- The history: the tree of commits, and what each one changed
 const HISTORY = ':history', COMMIT = ':commit', PAGE = 100, inGit = () => doc === CHANGES || doc === HISTORY || doc === COMMIT
 const gitTabs = $('gittabs'), historyBox = $('historybox'), historyList = $('historylist'), commitView = $('commitview')
+// Kept from the start: while another page is open they are out of the document, where $ does not find them.
+const [historyText, historyAll, historyFile, historyStatus, historyMore] = ['historytext', 'historyall', 'historyfile', 'historystatus', 'historymore'].map($)
 let past = null, asking = { path: '', text: '', limit: PAGE } // the commits on screen, and what was asked for
 let seen = null // the commit that is open
 let historyTop = 0, historyCall = 0
@@ -1563,7 +1569,7 @@ async function loadHistory() {
 }
 function askHistory(change) {
   asking = { ...asking, ...change }
-  $('historystatus').textContent = 'Buscando…'
+  historyStatus.textContent = 'Buscando…'
   loadHistory().then(drawHistory, fail)
 }
 
@@ -1607,10 +1613,10 @@ function drawHistory() {
   const rows = some ? list.map(() => ({ at: 0, up: [], through: [], down: [] })) : graph(list)
   const width = 16 + GAP * (Math.min(LANES, Math.max(1, ...rows.map(r => Math.max(r.at, ...r.up, ...r.through, ...r.down) + 1))) - 1)
   const focused = document.activeElement?.dataset?.hash
-  $('historyall').value = everyBranch() ? 'all' : 'here'
-  $('historyall').disabled = !!asking.path
-  $('historyfile').hidden = !asking.path
-  $('historyfile').firstChild.textContent = `Só ${asking.path} `
+  historyAll.value = everyBranch() ? 'all' : 'here'
+  historyAll.disabled = !!asking.path
+  historyFile.hidden = !asking.path
+  historyFile.firstChild.textContent = `Só ${asking.path} `
   historyList.replaceChildren(...list.map((c, i) => {
     const b = el('button', { type: 'button', onclick: () => openCommit(c.hash) }, drawLane(rows[i], width),
       el('span', {}, el('span', { className: 'subject' }, ...refsOf(c), el('b', { textContent: c.subject || '(sem mensagem)', title: c.subject })),
@@ -1619,14 +1625,14 @@ function drawHistory() {
     return el('li', {}, b)
   }))
   if (focused) historyList.querySelector(`[data-hash="${focused}"]`)?.focus({ preventScroll: true })
-  $('historymore').hidden = !past?.more
-  $('historystatus').textContent = !past ? 'Lendo o histórico…' : list.length ? '' : some ? 'Nenhum commit encontrado.' : 'Ainda não há commits.'
+  historyMore.hidden = !past?.more
+  historyStatus.textContent = !past ? 'Lendo o histórico…' : list.length ? '' : some ? 'Nenhum commit encontrado.' : 'Ainda não há commits.'
 }
-$('historyall').onchange = e => { localStorage.setItem('history', e.target.value); askHistory({ limit: PAGE }) }
-$('historymore').onclick = () => askHistory({ limit: asking.limit + PAGE })
-$('historyfile').lastChild.onclick = () => { askHistory({ path: '', limit: PAGE }); $('historytext').focus() }
+historyAll.onchange = e => { localStorage.setItem('history', e.target.value); askHistory({ limit: PAGE }) }
+historyMore.onclick = () => askHistory({ limit: asking.limit + PAGE })
+historyFile.lastChild.onclick = () => { askHistory({ path: '', limit: PAGE }); historyText.focus() }
 let historyTimer = 0
-$('historytext').oninput = () => { clearTimeout(historyTimer); historyTimer = setTimeout(() => askHistory({ text: $('historytext').value.trim(), limit: PAGE }), 300) }
+historyText.oninput = () => { clearTimeout(historyTimer); historyTimer = setTimeout(() => askHistory({ text: historyText.value.trim(), limit: PAGE }), 300) }
 
 async function openCommit(hash) {
   if (doc === HISTORY) historyTop = $('doc').scrollTop
@@ -1642,6 +1648,7 @@ async function openCommit(hash) {
       el('h2', { textContent: c.subject || '(sem mensagem)' }),
       ...(c.message ? [el('p', { className: 'message', textContent: c.message })] : []),
       el('p', { className: 'about' }, ...refsOf(c), `${c.author} · ${exactly(c.at)} · `, el('code', { textContent: c.hash.slice(0, 10), title: c.hash }), c.unsent ? ' · não enviado' : '', c.parents.length > 1 ? ' · merge, comparado com a branch que recebeu' : ''),
+      el('div', { className: 'row' }, ...commitActions(dir, c)),
       el('p', { className: 'about' }, `${c.files.length} ${c.files.length === 1 ? 'arquivo' : 'arquivos'} `, ...counts(sum('added'), sum('removed'))),
       ...c.files.slice(0, most).map(f => commitFile(dir, c, f)),
       ...(c.files.length > most ? [el('p', { className: 'about', textContent: `e mais ${c.files.length - most} arquivos` })] : []))
@@ -1650,6 +1657,32 @@ async function openCommit(hash) {
     $('doc').scrollTop = 0
     commitView.firstChild.focus()
   } catch (e) { fail(e); fileFault = sendError }
+}
+function commitActions(dir, c) {
+  const button = (textContent, title, onclick) => el('button', { type: 'button', textContent, title, onclick })
+  const site = c.page && ({ 'github.com': 'GitHub', 'bitbucket.org': 'Bitbucket' }[new URL(c.page).hostname] || 'GitLab')
+  return [
+    button('Criar branch aqui…', 'Começa uma branch a partir deste commit', () => askPath('Nova branch neste commit', 'Criar e ir para ela', '', async name => {
+      if (!name) throw 'Escreva o nome da branch.'
+      if (dir !== projectDir) throw 'O projeto aberto mudou.'
+      if (!await switchBranch(name, true, c.hash)) throw branchFault.textContent || 'Espere a troca de branch terminar.'
+      if (doc === COMMIT) openHistory()
+    }, 'O projeto vai para ela, e os arquivos voltam a como eram neste commit. A branch atual continua como está.')),
+    ...(c.here ? [button('Desfazer este commit…', 'Cria um commit novo que faz o contrário deste', () => askSure('Desfazer este commit?', 'Desfazer',
+      `Um commit novo vai fazer o contrário de “${c.subject}”. O histórico continua inteiro, e nada é enviado.${c.parents.length > 1 ? ' Como é um merge, juntar a mesma branch de novo depois não traz estas mudanças de volta sozinho.' : ''}`, false, async () => {
+        await api.Revert(dir, c.hash)
+        if (dir !== projectDir) return
+        await refreshBranch().catch(() => {})
+        refreshChanges().catch(() => {}); refreshFiles().catch(() => {}); refreshDocs().catch(() => {})
+        if (doc === COMMIT) { seen = null; openHistory(); $('doc').scrollTop = 0 }
+      }))] : []),
+    button('Copiar código', c.hash, async e => {
+      const b = e.currentTarget
+      try { if (!await window.runtime.ClipboardSetText(c.hash)) throw 'Não consegui copiar.' } catch (e) { return fail(e) }
+      b.textContent = '✓ Copiado'; setTimeout(() => b.textContent = 'Copiar código', 1500)
+    }),
+    ...(site ? [button('Abrir no ' + site, c.page, () => window.runtime.BrowserOpenURL(c.page))] : []),
+  ]
 }
 function commitFile(dir, c, f) {
   const pre = el('pre', { tabIndex: 0, ariaLabel: 'O que o commit mudou em ' + f.path })
@@ -1887,7 +1920,7 @@ commitSuggest.onclick = async () => {
 }
 
 // --- Receive commits from the remote, send the ones made here, and open the page of the pull request
-const pushBox = $('push'), [pushText, pullGo, pullAsk, pushGo, pushRequest, fetchGo, pushList, pushFault] = ['pushtext', 'pullgo', 'pullask', 'pushgo', 'pushrequest', 'fetchgo', 'pushlist', 'pushfault'].map($)
+const pushBox = $('push'), pushMore = $('pushmore'), [pushText, pullGo, pullAsk, pushGo, pushRequest, fetchGo, pushList, pushFault] = ['pushtext', 'pullgo', 'pullask', 'pushgo', 'pushrequest', 'fetchgo', 'pushlist', 'pushfault'].map($)
 let remoteWork = {}, remoteStep = '' // what is going on: fetch, pull or push
 const asked = new Map() // when the remote of each project was last asked, and if it failed
 async function refreshBranch() {
@@ -1919,7 +1952,7 @@ function renderPush() {
   fetchGo.textContent = remoteStep === 'fetch' ? 'Verificando…' : 'Verificar'
   const some = (list, n, what) => [...(list || []).map(x => `${what}: ${x}`), ...(n > list?.length ? [`e mais ${n - list.length} para ${what.toLowerCase()}`] : [])]
   const lines = [...some(incoming, behind, 'Receber'), ...some(commits, ahead, 'Enviar')]
-  $('pushmore').hidden = !lines.length
+  pushMore.hidden = !lines.length
   if (pushList.dataset.key !== JSON.stringify(lines)) { pushList.dataset.key = JSON.stringify(lines); pushList.replaceChildren(...lines.map(textContent => el('li', { textContent }))) }
 }
 async function remoteDo(step, call) {
@@ -1993,13 +2026,13 @@ branchMenu.ontoggle = e => {
 }
 $('branchfind').oninput = () => { spaceless($('branchfind')); branchFault.hidden = true; renderBranchMenu() }
 $('branchfind').onkeydown = e => { if (e.key === 'Enter' && $('branchfind').value) { e.preventDefault(); $('branchoptions').querySelector($('branchfind').value === remoteWork.name ? 'button' : 'button:not([aria-current])')?.click() } }
-async function switchBranch(name, create) {
+async function switchBranch(name, create, from = '') {
   if (switching) return
   const dir = projectDir
   let done = false
   switching = true; branchFault.hidden = true; renderBranchMenu()
   try {
-    await api.SwitchBranch(dir, name, create)
+    await (from ? api.BranchAt(dir, name, from) : api.SwitchBranch(dir, name, create))
     done = true
     if (dir === projectDir) commitDone.hidden = pushFault.hidden = true
   } catch (e) { if (dir === projectDir) { branchFault.textContent = String(e); branchFault.hidden = false } }

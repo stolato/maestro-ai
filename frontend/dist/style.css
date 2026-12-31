@@ -164,8 +164,10 @@ dialog footer { display: flex; align-items: center; justify-content: space-betwe
 #settingsbox > header { display: flex; align-items: center; justify-content: space-between; height: auto; padding: 14px 14px 14px 22px; border-bottom: 1px solid var(--line); }
 .panes { display: grid; grid-template-columns: 190px minmax(0, 1fr); height: min(440px, 76vh); }
 #settingsnav { margin: 0; padding: 12px 10px; overflow-y: auto; border-right: 1px solid var(--line); background: var(--side); }
-#settingsnav button { flex: none; border-radius: 6px; font-size: 13px; }
+#settingsnav button { display: flex; align-items: center; gap: 9px; flex: none; border-radius: 6px; font-size: 13px; }
 #settingsnav button:hover { background: var(--hover); }
+#settingsnav svg { flex: none; color: var(--muted); }
+#settingsnav [aria-current] svg { color: var(--accent); }
 #settingsnav button[aria-current] { background: var(--mine); font-weight: 600; }
 #settingsnav small { flex: none; padding: 4px 9px; font-weight: 600; }
 #settingsproject { margin-top: 12px; }
@@ -439,6 +441,8 @@ button.ln:hover, .ln:focus-visible { background: var(--accent); color: var(--on-
 #commitview .message { white-space: pre-wrap; }
 #commitview .about { margin-top: 8px; color: var(--muted); font-size: 13px; }
 #commitview .ref { margin-right: 6px; }
+#commitview .row { flex-wrap: wrap; margin-top: 12px; }
+#commitview .row button { padding: 4px 10px; font-size: 13px; }
 #pickall { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding-left: 14px; }
 #pickall input { margin: 0; accent-color: var(--accent); }
 #commitfault { margin-bottom: 8px; }
@@ -666,7 +670,7 @@ body:has(> #right:not([hidden])) { grid-template-columns: 272px minmax(0, 1fr) 2
   /* The sections go in a row at the top. */
   .panes { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); height: min(520px, 80vh); }
   #settingsnav { flex-direction: row; padding: 8px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); scrollbar-width: none; }
-  #settingsnav small { display: none; }
+  #settingsnav :is(small, svg) { display: none; } /* the four names fit without the icons */
   #settingsnav button { white-space: nowrap; }
   #settingsbox#settingsbox { padding: 0; }
   dialog { padding: 16px; }

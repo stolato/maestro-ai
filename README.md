@@ -62,6 +62,7 @@ Veja as mudanças não commitadas por pasta, com o código colorido como em um e
 - Receber os commits novos do remoto (pull), só quando dá para avançar sem merge e sem ninguém trabalhando no projeto. Se os dois lados mudaram, um botão pede ao PM para juntar.
 - Enviar os commits para o GitHub ou outro remoto (push, nunca forçado) e abrir a página do pull request no navegador.
 - Ver o **histórico** como uma árvore de commits, de todas as branches ou só da atual, com o que ainda não foi enviado marcado. Clique em um commit para ver a mensagem, os arquivos e o diff de cada um, ou para perguntar ao PM sobre ele.
+- Em um commit, criar uma branch a partir dele, copiar o código, abrir no site ou desfazê-lo com um commit novo (revert). Se der conflito, tudo volta como estava. O app não faz reset, rebase nem push forçado.
 - Buscar commits por mensagem, autor ou código, e ver só os de um arquivo, pelo **⋯** no topo dele.
 - Descartar as mudanças de um arquivo. Uma cópia fica na pasta `discarded`, junto dos ajustes do app.
 

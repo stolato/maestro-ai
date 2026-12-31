@@ -84,18 +84,10 @@ var scpAddress = regexp.MustCompile(`^(?:[^@/]+@)?([^:/]+):([^/].*)$`)
 // requestPage is where the site of the remote opens a pull request. Nothing of the address but the site and the
 // repository goes there: it may have a password.
 func requestPage(remote, branch string) string {
-	host, repo := "", ""
-	if m := scpAddress.FindStringSubmatch(remote); m != nil && !strings.Contains(remote, "://") {
-		host, repo = m[1], m[2]
-	} else if u, err := url.Parse(remote); err == nil && (u.Scheme == "https" || u.Scheme == "ssh") {
-		host, repo = u.Hostname(), strings.Trim(u.Path, "/")
-	}
-	repo = strings.TrimSuffix(strings.TrimSuffix(repo, "/"), ".git")
-	if !strings.Contains(repo, "/") {
-		return ""
-	}
-	page := "https://" + host + (&url.URL{Path: "/" + repo}).EscapedPath()
+	page, host := repoPage(remote)
 	switch {
+	case page == "":
+		return ""
 	case host == "github.com":
 		return page + "/compare/" + strings.ReplaceAll(url.PathEscape(branch), "%2F", "/") + "?expand=1"
 	case strings.HasPrefix(host, "gitlab."):
@@ -104,6 +96,35 @@ func requestPage(remote, branch string) string {
 		return page + "/pull-requests/new?" + url.Values{"source": {branch}}.Encode()
 	}
 	return ""
+}
+
+func commitPage(remote, hash string) string {
+	page, host := repoPage(remote)
+	switch {
+	case page == "":
+		return ""
+	case host == "github.com":
+		return page + "/commit/" + hash
+	case strings.HasPrefix(host, "gitlab."):
+		return page + "/-/commit/" + hash
+	case host == "bitbucket.org":
+		return page + "/commits/" + hash
+	}
+	return ""
+}
+
+func repoPage(remote string) (page, host string) {
+	repo := ""
+	if m := scpAddress.FindStringSubmatch(remote); m != nil && !strings.Contains(remote, "://") {
+		host, repo = m[1], m[2]
+	} else if u, err := url.Parse(remote); err == nil && (u.Scheme == "https" || u.Scheme == "ssh") {
+		host, repo = u.Hostname(), strings.Trim(u.Path, "/")
+	}
+	repo = strings.TrimSuffix(strings.TrimSuffix(repo, "/"), ".git")
+	if !strings.Contains(repo, "/") {
+		return "", ""
+	}
+	return "https://" + host + (&url.URL{Path: "/" + repo}).EscapedPath(), host
 }
 
 const pushTime = 5 * time.Minute // the hooks of the project may run its tests

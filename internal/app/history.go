@@ -152,6 +152,8 @@ type CommitView struct {
 	Commit
 	Message string   `json:"message"` // without the subject
 	Files   []Change `json:"files"`   // against the first parent
+	Here    bool     `json:"here"`    // part of the branch of now
+	Page    string   `json:"page"`    // on the site of the remote, empty if it is not there
 }
 
 var fullHash = regexp.MustCompile(`^[0-9a-f]{40}([0-9a-f]{24})?$`)
@@ -186,6 +188,13 @@ func (a *App) ShowCommit(dir, hash string) (CommitView, error) {
 	}
 	v.Commit, _ = parseCommit(line)
 	v.Unsent = unsentIn(dir)[hash]
+	v.Here = isHere(dir, hash)
+	if remote := branchOf(dir).Remote; remote != "" {
+		if there, _ := gitIn(dir, "for-each-ref", "--count=1", "--contains="+hash, "refs/remotes/"+remote+"/"); len(there) > 0 {
+			address, _ := gitIn(dir, "remote", "get-url", remote)
+			v.Page = commitPage(strings.TrimSpace(string(address)), hash)
+		}
+	}
 	v.Message = strings.TrimSpace(strings.ToValidUTF8(body, "�"))
 	kinds := map[string]string{}
 	names, err := gitIn(dir, showArgs(hash, "--name-status", "-z")...)
@@ -236,4 +245,55 @@ func (a *App) CommitDiff(dir, hash, name string) ([]DiffLine, error) {
 	before, _ := gitIn(dir, "show", hash+"^:./"+name)
 	after, _ := gitIn(dir, "show", hash+":./"+name)
 	return diffLines(string(diff), colors(name, before), colors(name, after)), nil
+}
+
+func isHere(dir, hash string) bool {
+	_, err := gitIn(dir, "merge-base", "--is-ancestor", hash, "HEAD")
+	return err == nil
+}
+
+// Revert undoes a commit with a new one. The history stays, and so does what is not committed: if the files changed too
+// much since, nothing is done.
+func (a *App) Revert(dir, hash string) error {
+	if err := a.checkCommit(dir, hash); err != nil {
+		return err
+	}
+	if branchOf(dir).Name == "" {
+		return errors.New("o projeto não está em uma branch. Vá para uma antes")
+	}
+	if !isHere(dir, hash) {
+		return errors.New("este commit não faz parte da branch atual")
+	}
+	if a.busyIn(dir) {
+		return errors.New("há alguém trabalhando neste projeto. Espere terminar para não trocar os arquivos no meio")
+	}
+	// Going back from a failure must never end what someone else started.
+	for _, ref := range []string{"MERGE_HEAD", "REVERT_HEAD", "CHERRY_PICK_HEAD"} {
+		if started(dir, ref) {
+			return errors.New("há um merge, revert ou cherry-pick pela metade neste projeto. Termine-o antes")
+		}
+	}
+	args := []string{"revert", "--no-edit"}
+	if parents, _ := gitIn(dir, "rev-parse", hash+"^@"); len(strings.Fields(string(parents))) > 1 {
+		args = append(args, "-m", "1")
+	}
+	err := gitWrite(dir, "", append(args, hash)...)
+	if err == nil {
+		return nil
+	}
+	if strings.Contains(err.Error(), "would be overwritten") {
+		return errors.New("desfazer este commit muda arquivos que você ainda não commitou. Faça o commit ou descarte antes. Nada foi alterado")
+	}
+	if started(dir, "REVERT_HEAD") {
+		if back := gitWrite(dir, "", "revert", "--abort"); back != nil {
+			return errors.New("o revert parou no meio e não consegui voltar. Peça ajuda ao PM antes de continuar.\n\n" + back.Error())
+		}
+		return errors.New("não dá para desfazer sozinho: ou os mesmos trechos mudaram depois, ou ele já foi desfeito. Nada foi alterado. O PM pode resolver isso com você")
+	}
+	return err
+}
+
+func started(dir, ref string) bool {
+	_, err := gitIn(dir, "rev-parse", "--verify", "-q", ref)
+	return err == nil
 }

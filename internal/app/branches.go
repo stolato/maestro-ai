@@ -40,6 +40,18 @@ func branchesOf(dir, remote string) []BranchName {
 // SwitchBranch takes the project to another branch, or to a new one started here. What is not committed goes along, as
 // git does; it refuses if that would overwrite something.
 func (a *App) SwitchBranch(dir, name string, create bool) error {
+	return a.switchTo(dir, name, create, "HEAD")
+}
+
+// BranchAt starts a branch at a commit and takes the project there.
+func (a *App) BranchAt(dir, name, hash string) error {
+	if err := a.checkCommit(dir, hash); err != nil {
+		return err
+	}
+	return a.switchTo(dir, name, true, hash)
+}
+
+func (a *App) switchTo(dir, name string, create bool, from string) error {
 	if dir != a.Project() {
 		return errors.New("o projeto aberto mudou")
 	}
@@ -60,7 +72,7 @@ func (a *App) SwitchBranch(dir, name string, create bool) error {
 	case create && known != nil:
 		return fmt.Errorf("a branch %s já existe", name)
 	case create:
-		args = []string{"switch", "-q", "--no-track", "-c", name}
+		args = []string{"switch", "-q", "--no-track", "-c", name, from}
 	case known == nil:
 		return fmt.Errorf("a branch %s não existe mais", name)
 	case known.Remote != "":

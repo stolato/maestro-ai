@@ -35,7 +35,7 @@ export function stub(o) {
       { hash: 'c'.repeat(40), parents: ['d'.repeat(40)], author: 'Bia', at: now - 4e6, subject: 'No lado', refs: [{ name: 'lado', kind: 'branch' }], unsent: false },
       { hash: 'b'.repeat(40), parents: ['d'.repeat(40)], author: 'Ana', at: now - 9e6, subject: 'Na principal', refs: [], unsent: true },
       { hash: 'd'.repeat(40), parents: ['e'.repeat(40)], author: 'Ana', at: now - 9e8, subject: 'Primeiro', refs: [{ name: 'origin/main', kind: 'remote' }, { name: 'v1.0.0', kind: 'tag' }], unsent: false }] },
-    ShowCommit: { hash: 'a'.repeat(40), parents: ['b'.repeat(40), 'c'.repeat(40)], author: 'Ana', at: now, subject: 'Junta a branch com um assunto bem comprido para caber na linha', message: 'Por que mudou.\n\nMais uma linha.', refs: [{ name: 'main', kind: 'head' }], unsent: true,
+    ShowCommit: { hash: 'a'.repeat(40), parents: ['b'.repeat(40), 'c'.repeat(40)], author: 'Ana', at: now, subject: 'Junta a branch com um assunto bem comprido para caber na linha', message: 'Por que mudou.\n\nMais uma linha.', refs: [{ name: 'main', kind: 'head' }], unsent: true, here: true, page: 'https://github.com/o/r/commit/aaa',
       files: [{ path: 'main.go', status: 'changed', added: 3, removed: 1 }, { path: 'pasta/um_nome_de_arquivo_bem_comprido_mesmo.go', status: 'new', added: 120, removed: 0 }] },
     CommitDiff: [{ kind: 'hunk', line: 0, parts: [{ text: '@@ -1 +1 @@' }] }, { kind: 'del', line: 1, parts: [{ text: 'antes' }] }, { kind: 'add', line: 1, parts: [{ text: 'depois ' + 'x'.repeat(150) }] }],
     Folders: [], Drafts: [], Formatter: '', IDEs: [], SearchText: { hits: [], cut: false }, ReadFile: { updated: 1, cut: false, lines: [[{ text: 'package main ' + 'x'.repeat(150) }]] },

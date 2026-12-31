@@ -528,6 +528,44 @@ const ACTIONS = {
     await page.click('#historyfile button'); await page.until(`window.calls.findLast(c => c[0] === 'History')[2].path === '' && $('historyfile').hidden`)
     await page.close()
   },
+  async 'another project opens after each page of git was left'() {
+   for (const go of ['openChanges()', 'openHistory()', `openCommit('a')`]) {
+    const page = await open()
+    await page.run(go); await page.until(`inGit()`); await page.run(`openHistory()`); await page.until(`$('historylist').children.length === 4`)
+    await page.run(`$('historytext').focus()`); await page.type('lado'); await page.run(go); await page.run(`openDoc('README.md')`); await page.until(`doc === 'README.md' && !$('gittabs')`)
+    same('the branch is still read', await page.run(`refreshBranch().then(() => 'ok', String)`), 'ok')
+    await page.run(() => { window.fault = ''; loadProject('/outro/projeto').then(() => { window.fault = 'ok' }, e => { window.fault = String(e) }) })
+    await page.until(`window.fault`)
+    same('loads to the end after ' + go, await page.run(`window.fault`), 'ok')
+    await new Promise(done => setTimeout(done, 400)) // the search waits 300 ms
+    same('no error', await page.run(`sendError`), '')
+    await page.run(`openHistory()`)
+    same('the search did not come along', await page.run(`[$('historytext').value, asking.text]`), ['', ''])
+    await page.close()
+   }
+  },
+  async 'a branch starts at a commit, and a commit is undone'() {
+    const page = await open()
+    const press = name => page.run(name => { [...$('commitview').querySelectorAll('.row button')].find(b => b.textContent.startsWith(name)).click() }, name)
+    await page.run(`openHistory()`); await page.run(`openCommit('a')`); await page.until(`doc === COMMIT`)
+    await page.run(() => { window.reply.BranchAt = (d, name) => { if (name === 'main') throw 'a branch main já existe' } })
+    await press('Criar branch'); await page.type('main'); await page.key('Enter')
+    await page.until(`!$('pathfault').hidden && $('pathfault').textContent.includes('já existe')`)
+    await page.run(`$('pathtext').select()`); await page.type('feat/volta atras'); await page.key('Enter')
+    await page.until(`!$('pathbox').open && doc === HISTORY`)
+    same('created', (await page.calls('BranchAt')).at(-1).slice(1), ['feat/volta-atras', 'a'.repeat(40)])
+    await page.run(`openCommit('a')`); await page.until(`doc === COMMIT`)
+    await page.run(() => { window.reply.Revert = () => { throw 'não dá para desfazer sozinho' } })
+    await press('Desfazer'); same('asks', await page.run(`$('discard').open && $('discardtext').textContent.includes('merge')`), true)
+    same('not before', (await page.calls('Revert')).length, 0)
+    await page.click('#discardyes'); await page.until(`$('discardfault').textContent.includes('não dá')`)
+    await page.run(() => { window.reply.Revert = () => {} }); await page.click('#discardyes'); await page.until(`!$('discard').open && doc === HISTORY`)
+    await page.run(() => { window.reply.ShowCommit = () => ({ hash: 'c', parents: [], refs: [], files: [], author: 'x', at: 1, subject: 's', here: false, page: '' }) })
+    await page.run(`openCommit('c')`); await page.until(`doc === COMMIT && seen.hash === 'c'`)
+    same('of another branch, not sent', await page.run(`[...$('commitview').querySelectorAll('.row button')].map(b => b.textContent)`), ['Criar branch aqui…', 'Copiar código'])
+    await page.run(`open('')`); await page.run(`askNew('', false)`); same('the hint of files is back', await page.run(`$('pathhint').textContent.startsWith('Caminho')`), true)
+    await page.close()
+  },
   async 'the limit and the queue are one notice'() {
     const page = await open({ busy: true })
     same('one', await page.run(`[$('limited').hidden, $('big').hidden, $('queue').hidden, $('queuego').textContent, /volta às .* Na fila \\(1\\)$/.test($('queue').querySelector('span').textContent)]`), [true, true, false, 'Tentar agora', true])
