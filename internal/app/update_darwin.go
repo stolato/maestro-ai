@@ -1,7 +1,6 @@
 package app
 
 import (
-	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -10,6 +9,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 // replace puts the release in the place of this app, and returns the command that opens it when this process ends.
@@ -30,7 +31,7 @@ func plist(bundle, key string) (string, error) {
 // install puts the release in the place of bundle. The caller removes the returned folder, which holds the old app.
 func install(r release, bundle string) (string, error) {
 	if !strings.HasSuffix(bundle, ".app") || strings.Contains(bundle, "/AppTranslocation/") || strings.HasPrefix(bundle, "/Volumes/") {
-		return "", errors.New("mova o Maestro para a pasta Aplicativos e abra de lá")
+		return "", lang.Error("mova o Maestro para a pasta Aplicativos e abra de lá")
 	}
 	// Beside the app: a rename only works inside the same disk.
 	tmp, err := os.MkdirTemp(filepath.Dir(bundle), ".maestro-update-")
@@ -60,7 +61,7 @@ func install(r release, bundle string) (string, error) {
 	newID, _ := plist(fresh, "CFBundleIdentifier")
 	version, _ := plist(fresh, "CFBundleShortVersionString")
 	if newID != id || version != r.version() {
-		return "", fmt.Errorf("o arquivo baixado não é o Maestro %s", r.version())
+		return "", fmt.Errorf(lang.T("o arquivo baixado não é o Maestro %s"), r.version())
 	}
 	if err := keepSignature(bundle, fresh); err != nil {
 		return "", err
@@ -72,7 +73,7 @@ func install(r release, bundle string) (string, error) {
 		if back := os.Rename(old, bundle); back != nil {
 			log.Print("update: ", back)
 			done = true // the old app is in there
-			return "", fmt.Errorf("%w; o app anterior ficou em %s", err, old)
+			return "", fmt.Errorf(lang.T("%w; o app anterior ficou em %s"), err, old)
 		}
 		return "", err
 	}

@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/stolato/maestro-ai/internal/claude"
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 type Found struct {
@@ -42,7 +43,7 @@ func (a *App) Search(text string) []Found {
 	})
 	out = out[:min(maxFound, len(out))]
 	for i := range out {
-		out[i].Title = cmp.Or(claude.Title(filepath.Join(claude.TranscriptDir(out[i].Project), out[i].SID+".jsonl")), "Conversa sem título")
+		out[i].Title = cmp.Or(claude.Title(filepath.Join(claude.TranscriptDir(out[i].Project), out[i].SID+".jsonl")), lang.T("Conversa sem título"))
 	}
 	return out
 }

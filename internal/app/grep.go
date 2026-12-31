@@ -3,7 +3,6 @@ package app
 import (
 	"bufio"
 	"context"
-	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -13,6 +12,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 type TextHit struct {
@@ -33,7 +34,7 @@ const maxTextHits = 500
 func (a *App) SearchText(dir, text string, exact bool) (TextHits, error) {
 	out := TextHits{Hits: []TextHit{}}
 	if dir != a.Project() {
-		return out, errors.New("o projeto aberto mudou")
+		return out, lang.Error("o projeto aberto mudou")
 	}
 	if strings.TrimSpace(text) == "" || strings.ContainsAny(text, "\r\n\x00") {
 		return out, nil
@@ -112,7 +113,7 @@ func envHits(dir, name, text string, exact bool) (out []TextHit) {
 			continue
 		}
 		if key += "=••••"; !ok {
-			key = "(linha escondida)"
+			key = lang.T("(linha escondida)")
 		}
 		out = append(out, TextHit{name, i + 1, key})
 	}

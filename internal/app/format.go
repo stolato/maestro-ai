@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 // formatter finds what formats a file: gofmt, or the Prettier installed in the project, which runs code of the project.
@@ -46,7 +48,7 @@ func (a *App) Formatter(dir, name string) string {
 // Format returns the text formatted. The file is not touched.
 func (a *App) Format(dir, name, text string) (string, error) {
 	if dir != a.Project() {
-		return "", errors.New("o projeto aberto mudou")
+		return "", lang.Error("o projeto aberto mudou")
 	}
 	label, args := formatter(dir, name)
 	if label == "" {
@@ -60,7 +62,7 @@ func (a *App) Format(dir, name, text string) (string, error) {
 	cmd.Stdout, cmd.Stderr = &out, &fault
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() != nil {
-			return "", errors.New(label + " demorou demais")
+			return "", errors.New(label + lang.T(" demorou demais"))
 		}
 		first, _, _ := strings.Cut(strings.TrimSpace(fault.String()), "\n")
 		if first == "" {
@@ -69,7 +71,7 @@ func (a *App) Format(dir, name, text string) (string, error) {
 		return "", errors.New(label + ": " + first)
 	}
 	if out.Len() == 0 && strings.TrimSpace(text) != "" {
-		return "", errors.New(label + " não devolveu nada")
+		return "", errors.New(label + lang.T(" não devolveu nada"))
 	}
 	return out.String(), nil
 }

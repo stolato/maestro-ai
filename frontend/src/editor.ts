@@ -19,7 +19,9 @@ const colors = tagHighlighter([
   { tag: [t.tagName, t.attributeName, t.definition(t.propertyName), t.definition(t.variableName)], class: 't-attr' },
 ])
 
-const portuguese = EditorState.phrases.of({
+// The libraries speak English. The page chose the language before it loaded this file.
+const inPortuguese = document.documentElement.lang === 'pt-BR'
+const phrases = EditorState.phrases.of(!inPortuguese ? {} : {
   Find: 'Buscar', Replace: 'Trocar por', next: 'próximo', previous: 'anterior', all: 'todos', 'match case': 'maiúsculas', regexp: 'regex', 'by word': 'palavra inteira',
   replace: 'trocar', 'replace all': 'trocar todos', close: 'fechar', 'current match': 'resultado atual', 'replaced $ matches': '$ trocas feitas', 'replaced match on line $': 'troca feita na linha $',
   'on line': 'na linha', 'Go to line': 'Ir para a linha', go: 'ir', 'Fold line': 'Recolher', 'Unfold line': 'Abrir', 'folded code': 'código recolhido', unfold: 'abrir', Completions: 'Sugestões',
@@ -127,7 +129,7 @@ class Byline extends WidgetType {
   toDOM(view: EditorView) {
     const b = document.createElement('button'), a = this.author
     b.className = 'cm-byline'; b.type = 'button'; b.tabIndex = -1; b.ariaHidden = 'true' // the menu of the file has the same
-    b.textContent = a ? `${a.name.split(' ')[0]}, ${a.when} · ${a.title}` : 'ainda não commitada'
+    b.textContent = a ? `${a.name.split(' ')[0]}, ${a.when} · ${a.title}` : inPortuguese ? 'ainda não commitada' : 'not committed yet'
     b.disabled = !a
     b.onmousedown = e => e.preventDefault() // the cursor stays
     b.onclick = () => a && this.blames.open(a.hash)
@@ -154,7 +156,7 @@ class AuthorMark extends GutterMarker {
     const box = document.createElement('div'), a = this.author
     box.className = 'cm-author' + (this.first && !this.top ? ' first' : '') + (this.lit ? ' cm-lit' : '')
     box.style.setProperty('--heat', a ? 15 + Math.round(a.heat * 85) + '%' : '0%')
-    if (this.first) box.append(...(a ? [face(a.name)] : []), Object.assign(document.createElement('span'), { className: 'title', textContent: a ? a.title : 'não commitada' }), Object.assign(document.createElement('time'), { textContent: a?.when ?? '' }))
+    if (this.first) box.append(...(a ? [face(a.name)] : []), Object.assign(document.createElement('span'), { className: 'title', textContent: a ? a.title : inPortuguese ? 'não commitada' : 'not committed' }), Object.assign(document.createElement('time'), { textContent: a?.when ?? '' }))
     return box
   }
 }
@@ -201,11 +203,11 @@ function difference(from: Text, to: Text) {
 
 // openCompare shows the file on the disk at the left and what the user typed at the right, which can be changed.
 export function openCompare(parent: HTMLElement, path: string, disk: string, mine: string) {
-  const common = [lineNumbers(), syntaxHighlighting(colors), portuguese, EditorState.tabSize.of(4), EditorView.lineWrapping]
+  const common = [lineNumbers(), syntaxHighlighting(colors), phrases, EditorState.tabSize.of(4), EditorView.lineWrapping]
   const view = new MergeView({
     parent, revertControls: 'a-to-b', collapseUnchanged: { margin: 3, minSize: 6 },
-    a: { doc: disk, extensions: [common, EditorState.readOnly.of(true), EditorView.contentAttributes.of({ 'aria-label': 'No disco' })] },
-    b: { doc: mine, extensions: [common, history(), drawSelection(), keymap.of([...defaultKeymap, ...historyKeymap]), indentUnit.of(indentOf(mine, path)), EditorView.contentAttributes.of({ 'aria-label': 'O seu' })] },
+    a: { doc: disk, extensions: [common, EditorState.readOnly.of(true), EditorView.contentAttributes.of({ 'aria-label': inPortuguese ? 'No disco' : 'On disk' })] },
+    b: { doc: mine, extensions: [common, history(), drawSelection(), keymap.of([...defaultKeymap, ...historyKeymap]), indentUnit.of(indentOf(mine, path)), EditorView.contentAttributes.of({ 'aria-label': inPortuguese ? 'O seu' : 'Yours' })] },
   })
   return { text: () => view.b.state.doc.toString(), close: () => view.destroy() }
 }
@@ -228,7 +230,7 @@ export function openEditor(parent: HTMLElement, path: string, text: string, onCh
         marks, blame, hovered, beside.of([]), inline.of([]), lineNumbers(), markGutter, foldGutter({ openText: '⌄', closedText: '›' }), completion, known && known.name !== 'Markdown' ? words : [], highlightActiveLineGutter(), highlightActiveLine(), history(), drawSelection(), dropCursor(), rectangularSelection(),
         EditorState.allowMultipleSelections.of(true), indentOnInput(), bracketMatching(), closeBrackets(), search({ top: true }), highlightSelectionMatches(),
         keymap.of([{ key: 'Mod-Alt-b', run: peek }, ...closeBracketsKeymap, ...defaultKeymap.filter(k => k.key !== 'Mod-i'), /* opens what is waiting for the user */ ...searchKeymap, ...historyKeymap, ...foldKeymap, indentWithTab]), // Esc and then Tab leaves the text
-        indentUnit.of(indentOf(text, path)), EditorState.tabSize.of(4), syntaxHighlighting(colors), portuguese,
+        indentUnit.of(indentOf(text, path)), EditorState.tabSize.of(4), syntaxHighlighting(colors), phrases,
         EditorView.contentAttributes.of({ 'aria-label': path }), EditorView.updateListener.of(u => { if (u.docChanged) onChange() }),
         language.of([]), locked.of([]), wrapped.of([]),
       ],

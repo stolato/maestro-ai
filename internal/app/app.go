@@ -15,6 +15,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/stolato/maestro-ai/internal/claude"
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 type App struct {
@@ -75,6 +76,7 @@ func NewApp() *App {
 	if b, err := os.ReadFile(configFile()); err == nil {
 		a.project = strings.TrimSpace(string(b))
 	}
+	lang.Set(a.Settings().Language)
 	a.loadQueue()
 	a.attach()
 	return a

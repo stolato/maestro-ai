@@ -3,11 +3,12 @@ package app
 import (
 	"bufio"
 	"context"
-	"errors"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 // Blame tells which commit wrote each line of a file, as it is in one commit.
@@ -69,9 +70,9 @@ func (a *App) Blame(dir, head, name string) (Blame, error) {
 	}
 	if err := cmd.Wait(); err != nil {
 		if ctx.Err() != nil {
-			return Blame{}, errors.New("o histórico deste arquivo é longo demais para mostrar quem mudou cada linha")
+			return Blame{}, lang.Error("o histórico deste arquivo é longo demais para mostrar quem mudou cada linha")
 		}
-		return Blame{}, errors.New("não consegui ver quem mudou cada linha deste arquivo")
+		return Blame{}, lang.Error("não consegui ver quem mudou cada linha deste arquivo")
 	}
 	return out, nil
 }

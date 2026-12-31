@@ -8,6 +8,7 @@ import { delimiter, join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { stub } from './stub.mjs'
+import { untranslated } from './texts.mjs'
 
 const dist = fileURLToPath(new URL('../dist', import.meta.url)), shots = process.argv[2]
 if (shots) mkdirSync(shots, { recursive: true })
@@ -116,6 +117,7 @@ const SCREENS = {
   prepare: [{}, `(() => { const p = projectDir; window.reply.Projects = () => [{ dir: '/h/loja', status: '', sid: '', count: 0, parent: '' }, { dir: p, status: '', sid: '', count: 0, parent: '/h/loja' }]; window.reply.PrepareState = () => ({ status: 'failed', command: 'npm install --um-comando-bem-comprido', output: 'npm ERR! ' + 'x'.repeat(200), at: 5 }); return refreshProjects().then(refreshPrepare).then(() => { prepareBox.firstElementChild.open = true }) })()`],
   newtask: [{}, `refreshBranch().then(() => { files.push('.env'); $('newtask').click() })`],
   setsedit: [{}, `openSettings().then(() => showPane('editor'))`], looks: [{}, `openSettings().then(() => showPane('looks'))`], team: [BUSY, `openSettings().then(() => showPane('team'))`], auto: [{}, `openSettings().then(() => showPane('auto'))`], inbox: [{}, 'openInbox()'], prompts: [{}, 'openPrompts()'], palette: [{}, 'openPalette()'],
+  english: [{ ...BUSY, storage: { lang: 'en' } }, 'openChanges()'], englishsettings: [{ storage: { lang: 'en' } }, 'openSettings()'], englishwelcome: [{ welcome: true, storage: { lang: 'en' } }],
   mac: [{ ...BUSY, mac: true }], right: [{ storage: { fileside: 'right' } }],
 }
 const layout = async ([name, [options, go]]) => {
@@ -134,6 +136,19 @@ const layout = async ([name, [options, go]]) => {
 
 // --- Actions: what the page asks of the app
 const ACTIONS = {
+  async 'every text has a translation'() { same('missing or with other values', untranslated(), []) },
+  async 'the language is chosen in the settings'() {
+    const page = await open()
+    await page.run(`$('text').value = 'por enviar'; unsent.set('/b', { text: 'de outro', attached: [] }); window.before = true; openSettings()`)
+    const choose = () => page.run(() => { const s = document.getElementById('lang'); s.value = 'en'; s.onchange({ target: s }) })
+    await page.run('risk = true'); await choose(); same('an .env is not lost', await page.run(`[$('lang').value, $('settingserror').hidden, localStorage.getItem('lang')]`), ['pt-BR', false, 'pt-BR'])
+    await page.run('risk = false'); await choose(); await page.until(`!window.before && document.readyState === 'complete' && document.querySelector('#log .assistant')`)
+    same('in English', await page.run(`[document.documentElement.lang, $('send').textContent.trim(), $('settings').ariaLabel, $('text').placeholder, tr\`há \${3} min\`]`), ['en', 'Send', 'Settings', 'Message Claude', '3 min ago'])
+    await page.run('openChanges()'); same('a file in the root', await page.run(`[...$('doc').querySelectorAll('.file summary > span:first-of-type')].at(-1).textContent`), 'main.go')
+    same('told to the app', await page.calls('SetLanguage'), [['en']])
+    same('what was not sent stays', await page.run(`[$('text').value, unsent.get('/b').text]`), ['por enviar', 'de outro'])
+    await page.close()
+  },
   async 'the sidebar opens over a narrow window'() {
     const page = await open({}, 598, 800), now = () => page.run(`[document.body.classList.contains('menu'), document.activeElement.id, $('main').inert, getComputedStyle($('side')).visibility]`)
     await page.click('#menu'); same('open', await now(), [true, 'project', true, 'visible'])
@@ -505,7 +520,7 @@ const ACTIONS = {
     await page.run(() => { window.disk = 'a\nb\nc do agente\n' })
     await page.click('#editsave'); await page.until(`!$('editcompare').hidden`)
     same('one way to save', await page.run(`$('editsave').hidden`), true)
-    await page.click('#editcompare'); await page.until(`comparing`)
+    await page.click('#editcompare'); await page.until(`comparing && $('comparebox').querySelectorAll('.cm-merge-revert button').length === 2`)
     await page.shot('compare')
     await page.run(`$('comparebox').querySelectorAll('.cm-merge-revert button')[1].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))`)
     await page.click('#compareyes'); await page.until(`window.disk === 'meu a\\nb\\nc do agente\\n'`)

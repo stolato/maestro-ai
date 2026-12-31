@@ -11,12 +11,15 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 type Settings struct {
 	Model      string `json:"model"`      // of the PM, empty for the CLI default
 	AutoResume bool   `json:"autoResume"` // go on by itself when the usage limit resets
 	Permission string `json:"permission"` // what the PM and its agents do without asking, empty for auto
+	Language   string `json:"language"`   // the one the page shows, for what is said before it loads
 }
 
 type AgentModel struct {
@@ -47,13 +50,24 @@ func (a *App) Settings() Settings {
 	return s
 }
 
+// SetLanguage is called by the page when it loads: it knows the choice of the user and the language of the system.
+func (a *App) SetLanguage(code string) error {
+	lang.Set(code)
+	s := a.Settings()
+	if s.Language == code {
+		return nil
+	}
+	s.Language = code
+	return a.SaveSettings(s)
+}
+
 // SaveSettings also switches the PMs already running to the chosen model and permissions.
 func (a *App) SaveSettings(s Settings) error {
 	if !slices.Contains(models, s.Model) {
-		return fmt.Errorf("modelo desconhecido: %s", s.Model)
+		return fmt.Errorf(lang.T("modelo desconhecido: %s"), s.Model)
 	}
 	if !slices.Contains(permissions, s.Permission) {
-		return fmt.Errorf("modo de permissão desconhecido: %s", s.Permission)
+		return fmt.Errorf(lang.T("modo de permissão desconhecido: %s"), s.Permission)
 	}
 	before := a.Settings()
 	b, err := json.Marshal(s)
@@ -115,7 +129,7 @@ func agentModels(project string) []AgentModel {
 func setModel(file, model string) (string, error) {
 	loc := frontmatter.FindStringSubmatchIndex(file)
 	if loc == nil {
-		return "", fmt.Errorf("o arquivo do agente não tem cabeçalho")
+		return "", lang.Error("o arquivo do agente não tem cabeçalho")
 	}
 	head := modelLine.ReplaceAllString(file[loc[2]:loc[3]], "")
 	if model != "" {
@@ -131,7 +145,7 @@ func setModel(file, model string) (string, error) {
 // SetAgentModel edits .claude/agents/<name>.md, the only project file this app ever writes.
 func (a *App) SetAgentModel(name, model string) error {
 	if !slices.Contains(models, model) {
-		return fmt.Errorf("modelo desconhecido: %s", model)
+		return fmt.Errorf(lang.T("modelo desconhecido: %s"), model)
 	}
 	root, err := os.OpenRoot(a.Project())
 	if err != nil {

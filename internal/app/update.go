@@ -3,7 +3,6 @@ package app
 import (
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -17,6 +16,8 @@ import (
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 const latestReleaseURL = "https://api.github.com/repos/stolato/maestro-ai/releases/latest"
@@ -93,10 +94,10 @@ func (a *App) NewVersion() string {
 // Update installs the latest release over this app and reopens it. PMs at work are not interrupted.
 func (a *App) Update() error {
 	if a.NewVersion() == "" {
-		return errors.New("esta já é a versão mais nova")
+		return lang.Error("esta já é a versão mais nova")
 	}
 	if !a.updating.TryLock() {
-		return errors.New("a atualização já está em andamento")
+		return lang.Error("a atualização já está em andamento")
 	}
 	defer a.updating.Unlock()
 	exe, err := os.Executable()
@@ -108,7 +109,7 @@ func (a *App) Update() error {
 	a.mu.Unlock()
 	reopen, err := a.replace(r, exe)
 	if err != nil {
-		return fmt.Errorf("não consegui atualizar: %w", err)
+		return fmt.Errorf(lang.T("não consegui atualizar: %w"), err)
 	}
 	// This process has to end before the new one opens.
 	reopen.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
@@ -148,9 +149,9 @@ func download(r release, ending, file string) error {
 			return err
 		}
 		if got := fmt.Sprintf("sha256:%x", sum.Sum(nil)); got != asset.Digest {
-			return errors.New("o arquivo baixado está incompleto ou foi alterado")
+			return lang.Error("o arquivo baixado está incompleto ou foi alterado")
 		}
 		return f.Close()
 	}
-	return errors.New("a versão nova não tem um arquivo para este sistema")
+	return lang.Error("a versão nova não tem um arquivo para este sistema")
 }

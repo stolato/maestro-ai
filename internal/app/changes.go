@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 type Change struct {
@@ -86,7 +88,7 @@ func (a *App) FileDiff(path string) (string, error) {
 		}
 	}
 	if len(out) > maxDiff {
-		out = append(bytes.ToValidUTF8(out[:maxDiff], nil), "\n… diff cortado: arquivo muito grande"...)
+		out = append(bytes.ToValidUTF8(out[:maxDiff], nil), lang.T("\n… diff cortado: arquivo muito grande")...)
 	}
 	return string(out), nil
 }

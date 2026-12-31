@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 // Branch is where the project is, and what the user can send to the remote or receive from it. It is compared with the branch of the same name
@@ -133,7 +135,7 @@ const pushTime = 5 * time.Minute // the hooks of the project may run its tests
 func (a *App) Push(dir string, shown Branch) error {
 	now := branchOf(dir)
 	if dir != a.Project() || now.Name == "" || now.Remote == "" || now.Name != shown.Name || now.Remote != shown.Remote || now.Head != shown.Head {
-		return errors.New("o projeto mudou agora há pouco. Confira de novo antes de enviar")
+		return lang.Error("o projeto mudou agora há pouco. Confira de novo antes de enviar")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), pushTime)
 	defer cancel()
@@ -144,9 +146,9 @@ func (a *App) Push(dir string, shown Branch) error {
 	text := strings.TrimSpace(string(out))
 	switch {
 	case ctx.Err() != nil:
-		return errors.New("o envio demorou demais e foi interrompido")
+		return lang.Error("o envio demorou demais e foi interrompido")
 	case err != nil && (strings.Contains(text, "(fetch first)") || strings.Contains(text, "(non-fast-forward)")):
-		return errors.New(now.Remote + "/" + now.Name + " tem commits que não estão aqui. Verifique de novo para recebê-los antes")
+		return errors.New(now.Remote + "/" + now.Name + lang.T(" tem commits que não estão aqui. Verifique de novo para recebê-los antes"))
 	case err != nil && text != "":
 		return errors.New(text)
 	case err != nil:

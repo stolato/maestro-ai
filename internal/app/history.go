@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 type Ref struct {
@@ -46,7 +48,7 @@ const commitFormat = "--format=%H%x1f%P%x1f%an%x1f%at%x1f%D%x1f%s"
 func (a *App) History(dir string, q HistoryQuery) (History, error) {
 	out := History{Commits: []Commit{}}
 	if dir != a.Project() {
-		return out, errors.New("o projeto mudou")
+		return out, lang.Error("o projeto mudou")
 	}
 	if _, err := gitIn(dir, "rev-parse", "--verify", "-q", "HEAD"); err != nil {
 		return out, nil // no commits yet
@@ -93,7 +95,7 @@ func (a *App) History(dir string, q HistoryQuery) (History, error) {
 	}
 	err = cmd.Wait()
 	if late {
-		return out, errors.New("o histórico demorou demais para responder")
+		return out, lang.Error("o histórico demorou demais para responder")
 	}
 	if err != nil && !out.More && len(out.Commits) == 0 {
 		return out, gitFault(err)
@@ -160,7 +162,7 @@ var fullHash = regexp.MustCompile(`^[0-9a-f]{40}([0-9a-f]{24})?$`)
 
 func (a *App) checkCommit(dir, hash string) error {
 	if dir != a.Project() || !fullHash.MatchString(hash) {
-		return errors.New("commit não encontrado neste projeto")
+		return lang.Error("commit não encontrado neste projeto")
 	}
 	return nil
 }
@@ -230,7 +232,7 @@ func (a *App) CommitDiff(dir, hash, name string) ([]DiffLine, error) {
 		return nil, err
 	}
 	if !filepath.IsLocal(name) {
-		return nil, errors.New("arquivo fora do projeto")
+		return nil, lang.Error("arquivo fora do projeto")
 	}
 	if secret(name) {
 		return nil, errSecret
@@ -240,7 +242,7 @@ func (a *App) CommitDiff(dir, hash, name string) ([]DiffLine, error) {
 		return nil, gitFault(err)
 	}
 	if len(diff) > maxDiff {
-		diff = append(bytes.ToValidUTF8(diff[:maxDiff], nil), "\n… diff cortado: arquivo muito grande"...)
+		diff = append(bytes.ToValidUTF8(diff[:maxDiff], nil), lang.T("\n… diff cortado: arquivo muito grande")...)
 	}
 	before, _ := gitIn(dir, "show", hash+"^:./"+name)
 	after, _ := gitIn(dir, "show", hash+":./"+name)
@@ -259,18 +261,18 @@ func (a *App) Revert(dir, hash string) error {
 		return err
 	}
 	if branchOf(dir).Name == "" {
-		return errors.New("o projeto não está em uma branch. Vá para uma antes")
+		return lang.Error("o projeto não está em uma branch. Vá para uma antes")
 	}
 	if !isHere(dir, hash) {
-		return errors.New("este commit não faz parte da branch atual")
+		return lang.Error("este commit não faz parte da branch atual")
 	}
 	if a.busyIn(dir) {
-		return errors.New("há alguém trabalhando neste projeto. Espere terminar para não trocar os arquivos no meio")
+		return lang.Error("há alguém trabalhando neste projeto. Espere terminar para não trocar os arquivos no meio")
 	}
 	// Going back from a failure must never end what someone else started.
 	for _, ref := range []string{"MERGE_HEAD", "REVERT_HEAD", "CHERRY_PICK_HEAD"} {
 		if started(dir, ref) {
-			return errors.New("há um merge, revert ou cherry-pick pela metade neste projeto. Termine-o antes")
+			return lang.Error("há um merge, revert ou cherry-pick pela metade neste projeto. Termine-o antes")
 		}
 	}
 	args := []string{"revert", "--no-edit"}
@@ -282,13 +284,13 @@ func (a *App) Revert(dir, hash string) error {
 		return nil
 	}
 	if strings.Contains(err.Error(), "would be overwritten") {
-		return errors.New("desfazer este commit muda arquivos que você ainda não commitou. Faça o commit ou descarte antes. Nada foi alterado")
+		return lang.Error("desfazer este commit muda arquivos que você ainda não commitou. Faça o commit ou descarte antes. Nada foi alterado")
 	}
 	if started(dir, "REVERT_HEAD") {
 		if back := gitWrite(dir, "", "revert", "--abort"); back != nil {
-			return errors.New("o revert parou no meio e não consegui voltar. Peça ajuda ao PM antes de continuar.\n\n" + back.Error())
+			return errors.New(lang.T("o revert parou no meio e não consegui voltar. Peça ajuda ao PM antes de continuar.\n\n") + back.Error())
 		}
-		return errors.New("não dá para desfazer sozinho: ou os mesmos trechos mudaram depois, ou ele já foi desfeito. Nada foi alterado. O PM pode resolver isso com você")
+		return lang.Error("não dá para desfazer sozinho: ou os mesmos trechos mudaram depois, ou ele já foi desfeito. Nada foi alterado. O PM pode resolver isso com você")
 	}
 	return err
 }

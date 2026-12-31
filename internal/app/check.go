@@ -14,6 +14,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 // A command the user chose for each project, such as its tests, runs when a PM finishes and something changed.
@@ -150,13 +152,13 @@ func (a *App) RunCheck(dir, sid string) error {
 		return err
 	}
 	if m[dir] == "" {
-		return errors.New("escolha o comando da verificação")
+		return lang.Error("escolha o comando da verificação")
 	}
 	return a.runCheck(&proc{sid: sid, project: dir}, m[dir])
 }
 
 func (a *App) runCheck(p *proc, command string) error {
-	return a.runCommand(p, p.project, command, "verificação passou", "verificação falhou")
+	return a.runCommand(p, p.project, command, lang.T("verificação passou"), lang.T("verificação falhou"))
 }
 
 // runCommand runs a command of the user in the project of p, as the only one with this key.
@@ -168,7 +170,7 @@ func (a *App) runCommand(p *proc, key, command, passed, failed string) error {
 	if old := a.checks[key]; old != nil && old.Status == "running" {
 		a.mu.Unlock()
 		cancel()
-		return errors.New("o comando já está rodando")
+		return lang.Error("o comando já está rodando")
 	}
 	if a.checks == nil {
 		a.checks = map[string]*checking{}
@@ -195,7 +197,7 @@ func (a *App) runCommand(p *proc, key, command, passed, failed string) error {
 		switch {
 		case errors.Is(ctx.Err(), context.DeadlineExceeded):
 			status = "failed"
-			fmt.Fprintf(c.output, "\nParou: passou de %d minutos.", int(checkLimit.Minutes()))
+			fmt.Fprintf(c.output, lang.T("\nParou: passou de %d minutos."), int(checkLimit.Minutes()))
 		case ctx.Err() != nil:
 			status = "stopped"
 		case err != nil:

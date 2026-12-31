@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"time"
+
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 var unsafeName = regexp.MustCompile(`[^\pL\pN._-]+`)
@@ -60,7 +62,7 @@ func (a *App) PasteClipboard() (string, error) {
 		name = filepath.Base(source)
 	}
 	if st, err := os.Stat(tmp.Name()); err != nil || st.Size() > 20<<20 {
-		return "", fmt.Errorf("%q passa de 20 MB", name)
+		return "", fmt.Errorf(lang.T("%q passa de 20 MB"), name)
 	}
 	final, err := os.CreateTemp(attachmentsDir(), time.Now().Format("20060102-150405")+"-*-"+unsafeName.ReplaceAllString(name, "-"))
 	if err != nil {

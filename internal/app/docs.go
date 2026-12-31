@@ -2,7 +2,6 @@ package app
 
 import (
 	"bytes"
-	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -13,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/stolato/maestro-ai/internal/claude"
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 type Doc struct {
@@ -58,7 +58,7 @@ func openIn(dir, name string) (*os.File, error) {
 // ReadDoc returns a Markdown file as safe HTML.
 func (a *App) ReadDoc(name string) (string, error) {
 	if !strings.EqualFold(path.Ext(name), ".md") {
-		return "", errors.New("só arquivos .md podem ser abertos")
+		return "", lang.Error("só arquivos .md podem ser abertos")
 	}
 	f, err := openIn(a.Project(), name)
 	if err != nil {

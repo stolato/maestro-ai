@@ -18,6 +18,8 @@ import (
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/renderer/html"
+
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 // Markdown is shared by the threads and the project documents. Goldmark drops raw HTML and javascript: links unless html.WithUnsafe is set. Keep it off:
@@ -203,9 +205,9 @@ func readLine(line []byte) []Entry {
 		case b.Type != "text" || e.Text == "":
 			continue
 		case d.Origin.Kind == "task-notification":
-			e.Role, e.Text = "note", cmp.Or(between(e.Text, "<summary>", "</summary>"), "Agente terminou uma tarefa")
+			e.Role, e.Text = "note", cmp.Or(between(e.Text, "<summary>", "</summary>"), lang.T("Agente terminou uma tarefa"))
 		case d.IsCompact:
-			e.Role, e.Text = "note", "Conversa anterior resumida"
+			e.Role, e.Text = "note", lang.T("Conversa anterior resumida")
 		case d.Type == "user":
 			if c, ok := readCommand(e.Text); ok {
 				if c.Text == "" {

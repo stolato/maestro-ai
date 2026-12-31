@@ -3,13 +3,14 @@ package app
 import (
 	"cmp"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 // Messages waiting for the PM to finish what it is doing. They go one at a time, and only after a turn that ended well.
@@ -66,7 +67,7 @@ func (a *App) Unqueue(sid, id string) error {
 	defer a.mu.Unlock()
 	items := slices.DeleteFunc(slices.Clone(a.queue[sid]), func(q Queued) bool { return q.ID == id })
 	if len(items) == len(a.queue[sid]) {
-		return errors.New("esta mensagem já saiu da fila")
+		return lang.Error("esta mensagem já saiu da fila")
 	}
 	return a.setQueue(sid, items)
 }
@@ -90,7 +91,7 @@ func (a *App) SendQueued(sid string) error {
 		defer a.mu.Unlock()
 		a.setQueue(sid, append([]Queued{q}, a.queue[sid]...))
 		if p := a.procs[sid]; p != nil {
-			p.hold = "não foi possível enviar: " + err.Error()
+			p.hold = lang.T("não foi possível enviar: ") + err.Error()
 		}
 	}
 	return err
@@ -103,11 +104,11 @@ func (a *App) held(sid string) string {
 	case len(a.queue[sid]) == 0:
 		return ""
 	case p == nil:
-		return "a conversa não está rodando"
+		return lang.T("a conversa não está rodando")
 	case p.busy:
 		return ""
 	case !p.limitedUntil.IsZero():
-		return "o limite de uso acabou"
+		return lang.T("o limite de uso acabou")
 	}
 	return p.hold
 }
@@ -122,11 +123,11 @@ func (a *App) queueReady(p *proc, now time.Time) bool {
 func holdAfter(ok, interrupted bool, answer string) string {
 	switch {
 	case interrupted:
-		return "você interrompeu"
+		return lang.T("você interrompeu")
 	case !ok:
-		return "a última resposta terminou com erro"
+		return lang.T("a última resposta terminou com erro")
 	case strings.HasSuffix(strings.TrimRight(answer, " \n\t*_`)\""), "?"):
-		return "a última resposta termina com uma pergunta"
+		return lang.T("a última resposta termina com uma pergunta")
 	}
 	return ""
 }

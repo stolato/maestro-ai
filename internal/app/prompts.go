@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode"
+
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 // Prompt is a message the user saved, called by typing / and its name.
@@ -29,7 +31,7 @@ func (a *App) Prompts() ([]Prompt, error) {
 		err = json.Unmarshal(b, &list)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("não consegui ler os prompts salvos: %w", err)
+		return nil, fmt.Errorf(lang.T("não consegui ler os prompts salvos: %w"), err)
 	}
 	return list, nil
 }
@@ -41,11 +43,11 @@ func (a *App) SavePrompts(list []Prompt) error {
 		key := [2]string{p.Project, strings.ToLower(p.Name)}
 		switch {
 		case p.Name == "" || strings.ContainsFunc(p.Name, unicode.IsSpace) || strings.Contains(p.Name, "/"):
-			return errors.New("o nome não pode ter espaço nem barra")
+			return lang.Error("o nome não pode ter espaço nem barra")
 		case strings.TrimSpace(p.Text) == "":
-			return errors.New("escreva o texto do prompt")
+			return lang.Error("escreva o texto do prompt")
 		case seen[key]:
-			return fmt.Errorf("já existe um prompt chamado /%s", p.Name)
+			return fmt.Errorf(lang.T("já existe um prompt chamado /%s"), p.Name)
 		}
 		seen[key] = true
 	}

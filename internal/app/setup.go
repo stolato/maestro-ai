@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 // Setup tells the welcome screen what is still missing.
@@ -70,10 +72,10 @@ func (a *App) InstallClaude() error {
 		if len(text) > 600 {
 			text = "…" + text[len(text)-600:]
 		}
-		return fmt.Errorf("a instalação falhou: %v\n%s", err, text)
+		return fmt.Errorf(lang.T("a instalação falhou: %v\n%s"), err, text)
 	}
 	if claudePath() == "" {
-		return fmt.Errorf("a instalação terminou, mas o comando claude não apareceu")
+		return lang.Error("a instalação terminou, mas o comando claude não apareceu")
 	}
 	return nil
 }
@@ -82,14 +84,14 @@ func (a *App) InstallClaude() error {
 func (a *App) Login() error {
 	claude := claudePath()
 	if claude == "" {
-		return fmt.Errorf("instale o Claude Code primeiro")
+		return lang.Error("instale o Claude Code primeiro")
 	}
 	if err := os.MkdirAll(configDir(), 0o700); err != nil {
 		return err
 	}
 	script := filepath.Join(configDir(), "login.command")
 	quoted := "'" + strings.ReplaceAll(claude, "'", `'\''`) + "'"
-	body := "#!/bin/sh\nclear\n" + quoted + " auth login && echo && echo 'Pronto. Pode voltar ao Maestro.'\n"
+	body := "#!/bin/sh\nclear\n" + quoted + " auth login && echo && echo '" + lang.T("Pronto. Pode voltar ao Maestro.") + "'\n"
 	if err := os.WriteFile(script, []byte(body), 0o700); err != nil {
 		return err
 	}

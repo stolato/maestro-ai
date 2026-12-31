@@ -6,6 +6,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 // ide is a code editor installed in this computer. args opens a file in a line, with the project around it if it can.
@@ -50,5 +52,5 @@ func (a *App) OpenInIDE(dir, name string, line int, with string) error {
 		go cmd.Wait()
 		return nil
 	}
-	return errors.New(with + " não foi encontrado")
+	return errors.New(with + lang.T(" não foi encontrado"))
 }

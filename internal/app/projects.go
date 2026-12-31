@@ -10,6 +10,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/stolato/maestro-ai/internal/claude"
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 // One window shows one project at a time. The PMs of the others go on working, and the page shows how they are.
@@ -88,23 +89,23 @@ func (a *App) OpenProject(dir string) error {
 	ok := slices.Contains(a.known(), dir)
 	a.mu.Unlock()
 	if !ok {
-		return errors.New("a pasta do projeto não foi encontrada: " + dir)
+		return errors.New(lang.T("a pasta do projeto não foi encontrada: ") + dir)
 	}
 	return a.setProject(dir)
 }
 
 func (a *App) PickProject() (string, error) {
-	dir, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: "Pasta do projeto"})
+	dir, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: lang.T("Pasta do projeto")})
 	if err != nil || dir == "" {
 		return a.Project(), err
 	}
 	return a.admit(dir, func() bool {
 		answer, err := runtime.MessageDialog(a.ctx, runtime.MessageDialogOptions{
-			Type: runtime.QuestionDialog, Title: "Você confia nesta pasta?",
-			Message: dir + "\n\nAo abrir, o git e o Claude Code podem rodar comandos definidos dentro dela. Só continue se conhecer a origem do projeto.",
-			Buttons: []string{"Confiar e abrir", "Cancelar"}, DefaultButton: "Cancelar", CancelButton: "Cancelar",
+			Type: runtime.QuestionDialog, Title: lang.T("Você confia nesta pasta?"),
+			Message: dir + lang.T("\n\nAo abrir, o git e o Claude Code podem rodar comandos definidos dentro dela. Só continue se conhecer a origem do projeto."),
+			Buttons: []string{lang.T("Confiar e abrir"), lang.T("Cancelar")}, DefaultButton: lang.T("Cancelar"), CancelButton: lang.T("Cancelar"),
 		})
-		return err == nil && (answer == "Confiar e abrir" || answer == "Yes") // Linux has its own buttons
+		return err == nil && (answer == lang.T("Confiar e abrir") || answer == "Yes") // Linux has its own buttons
 	})
 }
 

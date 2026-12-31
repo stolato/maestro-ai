@@ -11,6 +11,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 // Folders lists the project's empty folders, each with a / at the end: git, and so Files, only knows about files. It is
@@ -49,14 +51,14 @@ func (a *App) Folders() []string {
 func inTree(name string) error {
 	for _, part := range strings.Split(name, "/") {
 		if strings.EqualFold(part, ".git") {
-			return errors.New("a pasta .git é do próprio git e não pode ser mudada aqui")
+			return lang.Error("a pasta .git é do próprio git e não pode ser mudada aqui")
 		}
 	}
 	if name == "." || !filepath.IsLocal(name) || path.Clean(name) != name || strings.ContainsAny(name, "\x00\r\n") {
-		return errors.New("caminho inválido: use um dentro do projeto, como src/app.ts")
+		return lang.Error("caminho inválido: use um dentro do projeto, como src/app.ts")
 	}
 	if secret(name) && !envFile(name) {
-		return errors.New("arquivos de senhas e chaves não são mostrados nem mudados aqui")
+		return lang.Error("arquivos de senhas e chaves não são mostrados nem mudados aqui")
 	}
 	return nil
 }
@@ -67,7 +69,7 @@ func free(root *os.Root, project, name string, folder bool) error {
 		return err
 	}
 	if _, err := root.Lstat(name); err == nil {
-		return errors.New("já existe: " + name)
+		return errors.New(lang.T("já existe: ") + name)
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -77,14 +79,14 @@ func free(root *os.Root, project, name string, folder bool) error {
 	}
 	// Not gitIn: this command refuses its GIT_LITERAL_PATHSPECS.
 	if exec.Command("git", "-C", project, "check-ignore", "-q", "--", "./"+asked).Run() == nil && !envFile(name) {
-		return errors.New("o .gitignore do projeto ignora este caminho, então ele não apareceria na lista")
+		return lang.Error("o .gitignore do projeto ignora este caminho, então ele não apareceria na lista")
 	}
 	return root.MkdirAll(path.Dir(name), 0o755)
 }
 
 func (a *App) openTree(dir string) (*os.Root, error) {
 	if dir != a.Project() {
-		return nil, errors.New("o projeto aberto mudou")
+		return nil, lang.Error("o projeto aberto mudou")
 	}
 	return os.OpenRoot(dir)
 }
@@ -128,7 +130,7 @@ func (a *App) Rename(dir, from, to string) error {
 		return err
 	}
 	if strings.HasPrefix(to, from+"/") {
-		return errors.New("uma pasta não pode ir para dentro dela mesma")
+		return lang.Error("uma pasta não pode ir para dentro dela mesma")
 	}
 	// On a Mac, a.ts and A.ts are the same file: changing only the case is not writing over something.
 	if there, err := root.Lstat(to); err == nil && os.SameFile(st, there) && strings.EqualFold(from, to) && from != to {

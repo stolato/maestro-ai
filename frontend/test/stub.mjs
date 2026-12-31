@@ -3,6 +3,7 @@
 export function stub(o) {
   if (o.mac) Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' })
   else Object.defineProperty(navigator, 'platform', { get: () => 'Linux x86_64' })
+  if (!localStorage.getItem('lang')) localStorage.setItem('lang', 'pt-BR') // what the tests read; a page loaded again keeps its own
   for (const k in o.storage) localStorage.setItem(k, o.storage[k])
   const now = Date.now(), project = '/home/x/projeto-com-nome-bem-comprido'
   const html = '<p>Resposta com <code>internal/app/process_linux_nome_comprido.go:123</code> e tabela:</p><table><tr><th>Coluna um</th><th>Coluna dois</th><th>Coluna três</th><th>Coluna quatro</th></tr><tr><td>valor comprido</td><td>valor</td><td>valor</td><td>valor</td></tr></table><pre><code>go build -tags desktop,production,webkit2_41 -trimpath -ldflags "-s -w" -o build/bin/maestro .</code></pre>'

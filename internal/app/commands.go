@@ -5,11 +5,12 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 // Command is a command or skill of Claude Code, called by typing / and its name.
@@ -30,7 +31,7 @@ func (a *App) Commands() ([]Command, error) {
 	cmd.Stdin = strings.NewReader(`{"type":"control_request","request_id":"commands","request":{"subtype":"initialize"}}` + "\n")
 	out, err := cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("não consegui listar os comandos do Claude Code: %w", err)
+		return nil, fmt.Errorf(lang.T("não consegui listar os comandos do Claude Code: %w"), err)
 	}
 	return parseCommands(out)
 }
@@ -61,5 +62,5 @@ func parseCommands(out []byte) ([]Command, error) {
 		}
 		return list, nil
 	}
-	return nil, errors.New("o Claude Code não informou os comandos")
+	return nil, lang.Error("o Claude Code não informou os comandos")
 }

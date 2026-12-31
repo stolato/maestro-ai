@@ -3,7 +3,6 @@ package app
 import (
 	"bufio"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	"github.com/stolato/maestro-ai/internal/claude"
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 // A PM must survive the app being closed or crashing. So it runs in its own session, reads from a named pipe and
@@ -49,9 +49,9 @@ const pmPrompt = `O usuário acompanha esta conversa por um app que mostra a fer
 
 // imagePrompt tells where images can be shown from: ServeHTTP only opens the project and the attachments folder.
 func imagePrompt() string {
-	return ` O app também mostra imagens (png, jpg, gif, webp e svg) dentro das mensagens. ` +
-		`Quando você ou um agente criar uma imagem que interesse ao usuário, mostre-a na resposta com ![descrição](caminho absoluto do arquivo). ` +
-		`Só aparecem imagens que estejam no projeto ou em ` + attachmentsDir() + `: salve nessa pasta as que não fizerem parte do projeto, com um nome novo e sem espaços.`
+	return lang.T(` O app também mostra imagens (png, jpg, gif, webp e svg) dentro das mensagens. `+
+		`Quando você ou um agente criar uma imagem que interesse ao usuário, mostre-a na resposta com ![descrição](caminho absoluto do arquivo). `+
+		`Só aparecem imagens que estejam no projeto ou em `) + attachmentsDir() + lang.T(`: salve nessa pasta as que não fizerem parte do projeto, com um nome novo e sem espaços.`)
 }
 
 func runFile(sid, ext string) string { return filepath.Join(configDir(), "run", sid+ext) }
@@ -63,12 +63,12 @@ func (a *App) start(sid, project string) (*proc, error) {
 		return p, nil
 	}
 	if _, open := a.outside[sid]; open {
-		return nil, errors.New("esta conversa está aberta em outro lugar (terminal ou IDE); feche-a lá para continuar por aqui")
+		return nil, lang.Error("esta conversa está aberta em outro lugar (terminal ou IDE); feche-a lá para continuar por aqui")
 	}
 	settings := a.Settings()
 	args := []string{"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 		"--permission-mode", settings.permissionMode(), "--permission-prompt-tool", "stdio", "--add-dir", attachmentsDir(),
-		"--append-system-prompt", pmPrompt + imagePrompt()}
+		"--append-system-prompt", lang.T(pmPrompt) + imagePrompt()}
 	if m := settings.Model; m != "" {
 		args = append(args, "--model", m)
 	}
@@ -208,7 +208,7 @@ func (a *App) follow(p *proc, replay int64) {
 	delete(a.procs, p.sid)
 	if !p.stopped {
 		stderr, _ := os.ReadFile(runFile(p.sid, ".err"))
-		a.errs[p.sid] = strings.TrimSpace("O processo do Claude terminou.\n" + string(stderr))
+		a.errs[p.sid] = strings.TrimSpace(lang.T("O processo do Claude terminou.\n") + string(stderr))
 		a.tell(p, a.errs[p.sid], true)
 	}
 	removeRunFiles(p.sid)
@@ -357,15 +357,15 @@ func (a *App) Answer(sid, reqID string, allow bool, answers map[string]string) e
 	defer a.mu.Unlock()
 	p := a.procs[sid]
 	if p == nil {
-		return errors.New("o processo do Claude não está mais rodando")
+		return lang.Error("o processo do Claude não está mais rodando")
 	}
 	r, ok := p.take(reqID)
 	if !ok {
 		return nil // already cancelled by the PM
 	}
-	res := map[string]any{"behavior": "deny", "message": "O usuário negou."}
+	res := map[string]any{"behavior": "deny", "message": lang.T("O usuário negou.")}
 	if r.Tool == "AskUserQuestion" {
-		res["message"] = "O usuário prefere responder pelo chat. Encerre o turno e espere a mensagem dele."
+		res["message"] = lang.T("O usuário prefere responder pelo chat. Encerre o turno e espere a mensagem dele.")
 	}
 	if allow {
 		if len(answers) > 0 {

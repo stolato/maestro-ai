@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/stolato/maestro-ai/internal/claude"
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 const resumeMessage = "O limite de uso resetou. Continue de onde parou, incluindo o trabalho de agentes que pararam no meio."
@@ -79,8 +80,8 @@ func (a *App) watch(now time.Time) {
 		a.checkAfter(p)
 	}
 	for _, p := range resume {
-		if err := a.Send(p.sid, resumeMessage); err == nil {
-			a.notify(p, "Limite resetado", boss(p.project)+" voltou a trabalhar.")
+		if err := a.Send(p.sid, lang.T(resumeMessage)); err == nil {
+			a.notify(p, lang.T("Limite resetado"), boss(p.project)+lang.T(" voltou a trabalhar."))
 		}
 	}
 }

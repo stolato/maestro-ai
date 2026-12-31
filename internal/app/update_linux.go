@@ -18,6 +18,8 @@ import (
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 const releasesPage = "https://github.com/stolato/maestro-ai/releases/latest"
@@ -28,7 +30,7 @@ func (a *App) replace(r release, exe string) (*exec.Cmd, error) {
 	if errors.Is(err, fs.ErrPermission) {
 		// Installed for the whole system, by a package manager or by root: it is updated the same way.
 		runtime.BrowserOpenURL(a.ctx, releasesPage)
-		return nil, fmt.Errorf("sem permissão para alterar %s. Abri a página da versão nova no navegador", filepath.Dir(exe))
+		return nil, fmt.Errorf(lang.T("sem permissão para alterar %s. Abri a página da versão nova no navegador"), filepath.Dir(exe))
 	}
 	if err != nil {
 		return nil, err
@@ -67,10 +69,10 @@ func install(r release, exe, data string) error {
 	defer cancel()
 	version, err := exec.CommandContext(ctx, fresh, "--version").CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("a versão nova não abre neste sistema: %w: %s", err, bytes.TrimSpace(version))
+		return fmt.Errorf(lang.T("a versão nova não abre neste sistema: %w: %s"), err, bytes.TrimSpace(version))
 	}
 	if string(bytes.TrimSpace(version)) != r.version() {
-		return fmt.Errorf("o arquivo baixado não é o Maestro %s", r.version())
+		return fmt.Errorf(lang.T("o arquivo baixado não é o Maestro %s"), r.version())
 	}
 	if err := os.Rename(fresh, exe); err != nil {
 		return err

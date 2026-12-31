@@ -8,6 +8,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 // Draft is what the user typed in a file and did not save, kept for the next time the app opens.
@@ -28,7 +30,7 @@ func draftFile(dir, name string) string {
 // KeepDraft writes a draft to the disk. Files with passwords are refused: they must not have copies.
 func (a *App) KeepDraft(d Draft) error {
 	if secret(d.Path) {
-		return errors.New("o que é digitado neste arquivo não é guardado fora dele")
+		return lang.Error("o que é digitado neste arquivo não é guardado fora dele")
 	}
 	b, err := json.Marshal(d)
 	if err != nil {

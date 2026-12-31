@@ -8,4 +8,4 @@ install -Dm755 maestro "$HOME/.local/bin/maestro"
 install -Dm644 maestro.svg "$data/icons/hicolor/scalable/apps/maestro.svg"
 install -Dm644 maestro.desktop "$data/applications/maestro.desktop"
 command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" || true
-echo "Maestro instalado em $HOME/.local/bin/maestro. Abra pelo menu de aplicativos."
+echo "Maestro is installed in $HOME/.local/bin/maestro. Open it from the application menu."

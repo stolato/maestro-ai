@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Maestro
-Comment=Converse com um PM e acompanhe os agentes do Claude Code
+Comment=Talk to a PM and follow the agents of Claude Code
+Comment[pt_BR]=Converse com um PM e acompanhe os agentes do Claude Code
 Exec=maestro
 Icon=maestro
 Terminal=false

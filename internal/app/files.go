@@ -8,6 +8,8 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"github.com/stolato/maestro-ai/internal/lang"
 )
 
 // The files of the project can be read in the app, and quick edits made by the user are saved in edit.go.
@@ -48,7 +50,7 @@ func (a *App) Files() []string {
 	return slices.Compact(out) // a file with a merge conflict is listed once per version
 }
 
-var errSecret = errors.New("este arquivo pode ter senhas ou chaves e não é mostrado aqui")
+var errSecret = lang.Error("este arquivo pode ter senhas ou chaves e não é mostrado aqui")
 
 // secret tells by its name if a file usually holds passwords or keys.
 func secret(name string) bool {
@@ -78,10 +80,10 @@ func openListed(project, name string) (*os.Root, os.FileInfo, error) {
 	if envFile(name) {
 		args = []string{"ls-files", "-co", "-z", "--", name} // usually ignored
 	} else if secret(name) {
-		return nil, nil, errors.New("este arquivo pode ter senhas ou chaves e não é mostrado aqui")
+		return nil, nil, lang.Error("este arquivo pode ter senhas ou chaves e não é mostrado aqui")
 	}
 	if listed, err := gitIn(project, args...); err != nil || !slices.Contains(strings.Split(string(listed), "\x00"), name) {
-		return nil, nil, errors.New("arquivo não encontrado no projeto: " + name)
+		return nil, nil, errors.New(lang.T("arquivo não encontrado no projeto: ") + name)
 	}
 	root, err := os.OpenRoot(project)
 	if err != nil {
@@ -90,7 +92,7 @@ func openListed(project, name string) (*os.Root, os.FileInfo, error) {
 	// Not a link either: it could lead to a file that is not shown.
 	st, err := root.Lstat(name)
 	if err == nil && !st.Mode().IsRegular() {
-		err = errors.New("só arquivos comuns podem ser abertos, não links ou pastas")
+		err = lang.Error("só arquivos comuns podem ser abertos, não links ou pastas")
 	}
 	if err != nil {
 		root.Close()
@@ -123,7 +125,7 @@ func (a *App) ReadFile(name string, since int64) (*FileView, error) {
 		return nil, err
 	}
 	if bytes.IndexByte(src[:min(len(src), 8000)], 0) >= 0 {
-		return nil, errors.New("arquivo binário: não há texto para mostrar")
+		return nil, lang.Error("arquivo binário: não há texto para mostrar")
 	}
 	if len(src) > maxColored {
 		view.Cut = true
