@@ -5,7 +5,7 @@ on:
     branches: [main]
     tags: ["v*"]
 permissions:
-  contents: write
+  contents: read
 jobs:
   macos:
     # Not macos-latest: GitHub often had no machine for it and cancelled the job after 15 minutes in the queue.
@@ -67,6 +67,8 @@ jobs:
           if-no-files-found: error
 
   publish:
+    permissions:
+      contents: write
     if: github.ref_type == 'tag'
     needs: [macos, linux]
     runs-on: ubuntu-24.04

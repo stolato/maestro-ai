@@ -90,8 +90,16 @@ func TestSecretsStayHere(t *testing.T) {
 			t.Errorf("%s on the screen: %v", n, lines)
 		}
 	}
+	write("AGENTS.md", "visivel")
+	for name, to := range map[string]string{"NOTAS.md": ".env", "x.md": "id_rsa", "c.md": ".git/config", "CLAUDE.md": "AGENTS.md"} {
+		os.Symlink(to, filepath.Join(dir, name))
+		if html, err := a.ReadDoc(name); (err == nil) != (to == "AGENTS.md") {
+			t.Errorf("%s -> %s: %q %v", name, to, html, err)
+		}
+	}
+	write(".env", "A=SEGREDO\nKEY=\"-----BEGIN\nSEGREDOxyz==\nfim SEGREDO=\"\nB=SEGREDO\n")
 	hits, _ := a.SearchText(dir, "SEGREDO", true)
-	if strings.Contains(fmt.Sprint(hits), "SEGREDO") {
+	if text := fmt.Sprint(hits); strings.Contains(text, "SEGREDO") || !strings.Contains(text, "5 B=••••") || strings.Count(text, "escondida") != 2 {
 		t.Errorf("found: %v", hits)
 	}
 }

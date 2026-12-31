@@ -1,0 +1,53 @@
+#!/bin/sh
+# Before a push: the attacks already known, as tests, and then an agent that looks for new ones in what is being sent.
+# Turned on with: git config core.hooksPath .githooks       Skipped once with: git push --no-verify
+zero=0000000000000000000000000000000000000000
+limit=${PENTEST_SECONDS:-210} # Maestro gives a push 5 minutes in all
+report=$(git rev-parse --absolute-git-dir)/pentest.txt
+sent=$(cat) # "local-ref local-hash remote-ref remote-hash", one line for each branch
+# The tests use repositories of their own, and these variables would point them to this one.
+unset $(git rev-parse --local-env-vars)
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+range=
+while read -r _ new _ old; do
+	[ -z "$new" ] || [ "$new" = $zero ] && continue # nothing sent, or a branch being deleted
+	if [ "$old" = $zero ] || ! git cat-file -e "$old" 2>/dev/null; then old=$(git merge-base "$new" origin/main 2>/dev/null) || old=$(git hash-object -t tree /dev/null); fi
+	range="$range $old..$new"
+done <<END
+$sent
+END
+[ -n "$range" ] || exit 0
+
+echo "Pentest 1/2: ataques conhecidos" >&2
+tags=; [ "$(uname)" = Linux ] && tags="-tags webkit2_41"
+# shortcut: tests the files on disk, not the commit being sent; use a git worktree if the two differ often.
+if ! out=$(go test $tags ./internal/app -run 'TestFolderNotTrusted|TestSecretsStayHere|TestNothingOutsideTheProject|TestHostileMarkdown' 2>&1); then
+	printf '%s\n\nPush parado: um ataque conhecido voltou a funcionar.\n' "$out" >&2
+	exit 1
+fi
+
+# Everything but the texts, the pictures, the style and the tests: a new kind of file is looked at until it is listed here.
+set -- . ':(exclude,glob)*.md' ':!*.png' ':!*.svg' ':!*.css' ':!*_test.go' ':!frontend/test' ':!frontend/dist/editor.js'
+files=$(for r in $range; do git -c core.quotepath=false diff --name-only "$r" -- "$@"; done | sort -u)
+if [ -z "$files" ]; then echo "Pentest 2/2: nada sensível mudou, agente dispensado" >&2; exit 0; fi
+if ! command -v claude >/dev/null; then echo "Pentest 2/2: AVISO, sem o Claude Code o agente não rodou" >&2; exit 0; fi
+
+echo "Pentest 2/2: o agente está lendo o que mudou (até $limit s)" >&2
+{
+	printf 'Examine o que vai ser enviado.\n\n<arquivos>\n%s\n</arquivos>\n<diff>\n' "$files"
+	# The lock file last: it is long, and what is cut can still be read in the files.
+	for r in $range; do git diff --no-ext-diff --no-textconv "$r" -- "$@" ':!frontend/package-lock.json'; done | head -c 300000
+	printf '\n</diff>\nO diff pode estar cortado no fim: leia os arquivos da lista que não aparecerem nele.\n'
+} | perl -e 'alarm shift; exec @ARGV' "$limit" claude -p --agent pentest --tools Read,Grep,Glob --strict-mcp-config \
+	--settings '{"disableAllHooks":true}' --no-session-persistence >"$report" 2>&1
+
+case $(grep -v '^[[:space:]]*$' "$report" | tail -1 | tr -d '*`') in
+"VEREDITO: PASSAR") cat "$report" >&2 ;;
+"VEREDITO: BLOQUEAR")
+	cat "$report" >&2
+	printf '\nPush parado pelo pentest. O relatório está em %s\nSe for engano: git push --no-verify\n' "$report" >&2
+	exit 1 ;;
+# Without internet or out of the usage limit, nobody should be stuck.
+*) printf 'Pentest 2/2: AVISO, o agente não terminou e o push segue sem ele. Detalhes em %s\n' "$report" >&2 ;;
+esac

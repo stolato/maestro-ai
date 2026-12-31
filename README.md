@@ -214,6 +214,14 @@ node frontend/test/ui.mjs        # a interface, com dados simulados; precisa do 
 CLAUDE_AGENTS_DIR=/tmp/maestro-dev wails dev
 ```
 
+Antes de cada push, um pentest pode rodar sozinho. Ligue uma vez no seu clone:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+Primeiro rodam os ataques já conhecidos, que são testes. Depois, se mudou algo além de textos, imagens, estilo e testes, o agente de `.claude/agents/pentest.md` lê o que vai ser enviado. Uma falha grave para o push. Sem internet ou sem limite de uso, o push segue com um aviso. O relatório fica em `.git/pentest.txt`, e `git push --no-verify` pula tudo uma vez.
+
 Só para mudar o editor é preciso o npm. O resultado vai para o git, e o CI confere se está em dia:
 
 ```sh

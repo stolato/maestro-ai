@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -80,6 +81,8 @@ func (a *App) SearchText(dir, text string, exact bool) (TextHits, error) {
 	return out, nil
 }
 
+var envName = regexp.MustCompile(`^(export )?[A-Za-z_][A-Za-z0-9_.-]{0,99}$`)
+
 func envHits(dir, name, text string, exact bool) (out []TextHit) {
 	root, st, err := openListed(dir, name)
 	if err != nil {
@@ -93,15 +96,23 @@ func envHits(dir, name, text string, exact bool) (out []TextHit) {
 	if err != nil {
 		return nil
 	}
+	quote := "" // the one that opened a value of many lines, as a key, whose lines may look like a name
 	for i, line := range strings.Split(string(b), "\n") {
+		key, value, ok := strings.Cut(line, "=")
+		key, value = strings.TrimSpace(key), strings.TrimSpace(value)
+		if quote != "" {
+			ok = false
+			if strings.Contains(line, quote) {
+				quote = ""
+			}
+		} else if ok = ok && envName.MatchString(key); ok && value != "" && strings.Contains("\"'`", value[:1]) && !strings.Contains(value[1:], value[:1]) {
+			quote = value[:1]
+		}
 		if index(line, text, exact) < 0 {
 			continue
 		}
-		key, _, ok := strings.Cut(line, "=")
-		if key = strings.TrimSpace(key); !ok || strings.HasPrefix(key, "#") || strings.ContainsAny(strings.TrimPrefix(key, "export "), " \t\"'") {
+		if key += "=••••"; !ok {
 			key = "(linha escondida)"
-		} else {
-			key += "=••••"
 		}
 		out = append(out, TextHit{name, i + 1, key})
 	}

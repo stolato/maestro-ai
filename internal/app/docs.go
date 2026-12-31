@@ -48,6 +48,10 @@ func openIn(dir, name string) (*os.File, error) {
 		return nil, err
 	}
 	defer root.Close()
+	// A link may stay inside and still give a file of passwords another name.
+	if real, err := filepath.EvalSymlinks(filepath.Join(dir, name)); err == nil && (secret(real) || strings.Contains(real, "/.git/")) {
+		return nil, errSecret
+	}
 	return root.Open(name)
 }
 
