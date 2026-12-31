@@ -67,9 +67,11 @@ func (t *tail) String() string {
 
 func checksFile() string { return filepath.Join(configDir(), "checks.json") }
 
-func checkCommands() (map[string]string, error) {
+func checkCommands() (map[string]string, error) { return readCommands(checksFile()) }
+
+func readCommands(file string) (map[string]string, error) {
 	m := map[string]string{}
-	b, err := os.ReadFile(checksFile())
+	b, err := os.ReadFile(file)
 	if errors.Is(err, os.ErrNotExist) {
 		return m, nil
 	}
@@ -80,8 +82,10 @@ func checkCommands() (map[string]string, error) {
 }
 
 // SetCheck chooses the command of a project; empty turns it off.
-func (a *App) SetCheck(dir, command string) error {
-	m, err := checkCommands()
+func (a *App) SetCheck(dir, command string) error { return saveCommand(checksFile(), dir, command) }
+
+func saveCommand(file, dir, command string) error {
+	m, err := readCommands(file)
 	if err != nil {
 		return err
 	}
@@ -95,7 +99,7 @@ func (a *App) SetCheck(dir, command string) error {
 	if err := os.MkdirAll(configDir(), 0o700); err != nil {
 		return err
 	}
-	return os.WriteFile(checksFile(), b, 0o600)
+	return os.WriteFile(file, b, 0o600)
 }
 
 // CheckState tells the command of a project and how its last run went.
@@ -152,19 +156,24 @@ func (a *App) RunCheck(dir, sid string) error {
 }
 
 func (a *App) runCheck(p *proc, command string) error {
+	return a.runCommand(p, p.project, command, "verificação passou", "verificação falhou")
+}
+
+// runCommand runs a command of the user in the project of p, as the only one with this key.
+func (a *App) runCommand(p *proc, key, command, passed, failed string) error {
 	dir := p.project
 	ctx, cancel := context.WithTimeout(context.Background(), checkLimit)
 	c := &checking{Check: Check{Command: command, Status: "running", At: time.Now().UnixMilli()}, cancel: cancel, output: &tail{}, ended: make(chan struct{})}
 	a.mu.Lock()
-	if old := a.checks[dir]; old != nil && old.Status == "running" {
+	if old := a.checks[key]; old != nil && old.Status == "running" {
 		a.mu.Unlock()
 		cancel()
-		return errors.New("a verificação já está rodando")
+		return errors.New("o comando já está rodando")
 	}
 	if a.checks == nil {
 		a.checks = map[string]*checking{}
 	}
-	a.checks[dir] = c
+	a.checks[key] = c
 	a.mu.Unlock()
 
 	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", command)
@@ -205,9 +214,9 @@ func (a *App) runCheck(p *proc, command string) error {
 		a.mu.Unlock()
 		switch status {
 		case "ok":
-			a.notify(p, "verificação passou", command)
+			a.notify(p, passed, command)
 		case "failed":
-			a.notify(p, "verificação falhou", command)
+			a.notify(p, failed, command)
 		}
 	}()
 	return nil

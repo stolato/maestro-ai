@@ -226,7 +226,8 @@ async function refreshTeam() {
 setInterval(() => refreshTeam().catch(() => {}), 5000)
 
 function renderInvite() {
-  $('invite').hidden = team || !sid || !!agent || !!doc || state.busy || state.pending.length > 0 || !$('away').hidden || !!localStorage.getItem(inviteKey())
+  renderPrepare()
+  $('invite').hidden = team || !prepareBox.hidden || !sid || !!agent || !!doc || state.busy || state.pending.length > 0 || !$('away').hidden || !!localStorage.getItem(inviteKey())
 }
 
 const TEAM_PROMPT = `Analise este projeto e proponha uma equipe de agentes para ele. Eu falo só com você, que fica no papel de PM e delega.
@@ -310,7 +311,8 @@ async function openSettings() {
   $('setwrap').checked = wraps()
   $('setblame').checked = blames.line()
   if ($('settingsbox').open) return
-  $('setcheckcommand').value = check.command || ''; $('setchecksaved').textContent = ''
+  $('setcheckcommand').value = check.command || ''; $('setchecksaved').textContent = $('setpreparesaved').textContent = ''
+  $('setpreparecommand').value = await api.PrepareCommand(home()) || ''
   $('setformat').checked = formats(); $('setformatname').textContent = 'Formatar ao salvar, em ' + base(projectDir)
   $('settingsproject').textContent = 'Só ' + base(projectDir)
   showPane(localStorage.getItem('settings') || 'general')
@@ -331,7 +333,16 @@ $('settingsclose').onclick = () => $('settingsbox').close()
 $('settingsbox').onclick = e => { if (e.target === $('settingsbox')) $('settingsbox').close() }
 $('setwrap').onchange = e => setWrap(e.target.checked)
 $('setblame').onchange = e => setBlames('blame', e.target.checked)
-$('setformat').onchange = e => localStorage.setItem('format:' + projectDir, e.target.checked ? '1' : '0')
+$('setformat').onchange = e => localStorage.setItem('format:' + home(), e.target.checked ? '1' : '0')
+$('setprepare').onsubmit = async e => {
+  e.preventDefault()
+  const command = $('setpreparecommand').value.trim()
+  $('settingserror').hidden = true; $('setpreparesaved').textContent = ''
+  try {
+    await api.SetPrepare(home(), command)
+    $('setpreparesaved').textContent = command ? '✓ Comando salvo.' : '✓ Preparo desligado.'
+  } catch (x) { $('settingserror').textContent = String(x); $('settingserror').hidden = false }
+}
 $('setcheck').onsubmit = async e => {
   e.preventDefault()
   const command = $('setcheckcommand').value.trim()
@@ -609,6 +620,7 @@ async function loadProject(dir, id = '', title = '') {
   $('project').textContent = dir ? dir.split('/').pop() : 'Escolher projeto…'
   projectDir = dir; docs = []; setFiles([], null); openDirs.clear()
   loadReview(); loadPrompts().catch(fail)
+  joining = {}; joinClash = []; joinFault.hidden = true; joinBox.hidden = true; preparing = {}; renderPrepare(); refreshPrepare().catch(() => {})
   remoteWork = {}; branchNames = []; pushFault.hidden = true; renderPush(); renderBranches()
   past = null; seen = null; asking = { path: '', text: '', limit: PAGE }; historyText.value = ''; clearTimeout(historyTimer); historyCall++
   check = {}; checkEditing = false; renderCheck(); refreshCheck().catch(fail)
@@ -644,14 +656,23 @@ async function visit(dir, id, title = '') {
   if (id && id !== sid) showSession(id, title)
 }
 
+// The projects with their tasks right after each one.
+let projects = []
+const home = () => projects.find(p => p.dir === projectDir)?.parent || projectDir // of a task, the project it came from
+const nameOf = p => (p.parent ? base(p.parent) + ' › ' : '') + base(p.dir)
+
 async function refreshProjects() {
-  const list = await api.Projects(sid)
+  const all = await api.Projects(sid)
+  const list = projects = all.filter(p => !p.parent).flatMap(p => [p, ...all.filter(t => t.parent === p.dir).sort((a, b) => a.dir.localeCompare(b.dir))])
+  const here = list.find(p => p.dir === projectDir)
+  if (here) $('project').textContent = nameOf(here)
+  renderTasks(list)
   const others = list.filter(p => p.dir !== projectDir)
   const call = others.find(p => p.status === 'waiting') || others.find(p => p.status === 'news')
   $('project').className = call?.status || ''
   $('menu').className = 'quiet icon ' + (call?.status || '')
-  $('menu').title = $('menu').ariaLabel = 'Abrir a lateral' + (call ? `. ${call.dir.split('/').pop()}: ${PROJECT[call.status]}` : '')
-  $('project').title = [projectDir, call ? `${call.dir.split('/').pop()}: ${PROJECT[call.status]}` : 'Trocar de projeto'].filter(Boolean).join('\n')
+  $('menu').title = $('menu').ariaLabel = 'Abrir a lateral' + (call ? `. ${nameOf(call)}: ${PROJECT[call.status]}` : '')
+  $('project').title = [projectDir, call ? `${nameOf(call)}: ${PROJECT[call.status]}` : 'Trocar de projeto'].filter(Boolean).join('\n')
   const count = list.reduce((n, p) => n + p.count, 0)
   $('inboxopen').hidden = !count
   $('inboxopen').lastElementChild.textContent = count
@@ -660,9 +681,9 @@ async function refreshProjects() {
   const focused = [...nav.children].find(b => b === document.activeElement)?.dataset.dir
   nav.dataset.key = key
   nav.replaceChildren(...list.map(p => {
-    const b = el('button', { type: 'button', title: p.dir, onclick: () => visit(p.dir, p.sid).catch(fail) },
+    const b = el('button', { type: 'button', className: p.parent ? 'task' : '', title: p.dir, onclick: () => visit(p.dir, p.sid).catch(fail) },
       el('b', {}, el('i', { className: 'dot ' + p.status }), el('span', { textContent: p.dir.split('/').pop() }), el('span', { className: p.status, textContent: PROJECT[p.status] || '' })),
-      el('small', { textContent: p.dir }))
+      el('small', { textContent: p.parent ? 'tarefa em paralelo' : p.dir }))
     b.dataset.dir = p.dir
     if (p.dir === projectDir) b.setAttribute('aria-current', 'true')
     return b
@@ -670,6 +691,136 @@ async function refreshProjects() {
   if (focused) [...nav.children].find(b => b.dataset.dir === focused)?.focus()
 }
 setInterval(() => refreshProjects().catch(() => {}), 3000)
+
+// --- Tasks at the same time, each in its own folder and branch
+function renderTasks(list) {
+  const from = home(), here = list.filter(p => p.dir === from || p.parent === from), nav = $('tasks'), key = JSON.stringify([projectDir, here])
+  nav.hidden = here.length < 2
+  if (nav.dataset.key === key) return
+  const focused = nav.contains(document.activeElement) ? document.activeElement.closest('[data-dir]').dataset.dir : ''
+  nav.dataset.key = key
+  nav.replaceChildren(...here.map(p => {
+    const go = el('button', { type: 'button', title: p.dir, onclick: () => visit(p.dir, p.sid).catch(fail) },
+      el('i', { className: 'dot ' + p.status }), el('span', { textContent: base(p.dir) }), el('small', { className: p.status, textContent: PROJECT[p.status] || (p.parent ? '' : 'principal') }))
+    if (p.dir === projectDir) go.setAttribute('aria-current', 'true')
+    const row = el('div', {}, go)
+    if (p.parent) row.append(el('button', { type: 'button', className: 'quiet', title: 'Encerrar esta tarefa', ariaLabel: 'Encerrar a tarefa ' + base(p.dir), textContent: '✕', onclick: () => askEndTask(p) }))
+    row.dataset.dir = p.dir
+    return row
+  }))
+  if (focused) [...nav.children].find(x => x.dataset.dir === focused)?.firstElementChild.focus()
+}
+function askEndTask(p) {
+  askSure('Encerrar a tarefa?', 'Encerrar', `A pasta de ${base(p.dir)} será apagada, com o que o git ignora nela, como .env e dependências, e as conversas da tarefa saem do app. Os commits ficam: se o projeto ainda não tiver todos, a branch continua nele.`, false, async () => {
+    if (p.dir === projectDir && tabs().some(t => t.file?.dirty)) throw 'Há arquivos com texto não salvo. Salve ou descarte antes de encerrar.'
+    const back = await api.EndTask(p.dir)
+    if (p.dir === projectDir) await loadProject(back)
+    else await refreshProjects()
+  })
+}
+// The command that makes the task ready. It only says something while it runs or if it fails.
+let preparing = {}, prepareSeen = 0
+const prepareBox = $('prepare')
+async function refreshPrepare() {
+  const dir = projectDir
+  if (home() === dir && !preparing.status) return
+  const c = await api.PrepareState(dir)
+  if (dir === projectDir) { preparing = c || {}; renderPrepare() }
+}
+function renderPrepare() {
+  const { status, command, output, at } = preparing, failed = status === 'failed' || status === 'stopped'
+  prepareBox.hidden = !!doc || !!agent || !(status === 'running' || (failed && at !== prepareSeen))
+  if (prepareBox.hidden) return
+  const text = status === 'running' ? `Preparando a tarefa: ${command}` : status === 'stopped' ? `O preparo foi parado: ${command}` : `O preparo falhou: ${command}`
+  const [summary, log] = prepareBox.firstElementChild.children
+  if (summary.textContent !== text) summary.textContent = text
+  if (log.textContent !== output) log.textContent = output
+  $('prepareask').hidden = $('prepareclose').hidden = !failed
+  $('prepareask').textContent = `Pedir ao ${boss()}`
+  $('preparego').textContent = failed ? 'Tentar de novo' : 'Parar'
+}
+$('preparego').onclick = () => (preparing.status === 'running' ? api.StopPrepare(projectDir) : api.Prepare(projectDir)).then(refreshPrepare).catch(fail)
+$('prepareclose').onclick = () => { prepareSeen = preparing.at; renderPrepare() }
+$('prepareask').onclick = () => {
+  prepareSeen = preparing.at; renderPrepare()
+  sendText(`O comando que prepara esta pasta de trabalho falhou. Descubra a causa e deixe o projeto pronto para rodar aqui.\n\nComando: ${preparing.command}\n\nFim da saída:\n${preparing.output.slice(-8000)}`)
+}
+setInterval(() => refreshPrepare().catch(() => {}), 2000)
+
+// The work of the task goes into the branch of the project.
+const joinBox = $('join'), [joinText, joinGo, joinAsk, joinEnd, joinFault] = ['jointext', 'joingo', 'joinask', 'joinend', 'joinfault'].map($)
+let joining = {}, joinClash = [], joinBusy = false // joinClash: the files in conflict
+async function refreshJoin() {
+  const dir = projectDir
+  const now = home() === dir ? {} : await api.JoinState(dir)
+  if (dir !== projectDir) return
+  if (JSON.stringify(now) !== JSON.stringify(joining) && !joinBusy) { joinClash = []; joinFault.hidden = true }
+  joining = now; renderJoin()
+}
+function renderJoin() {
+  const { into, commits, behind } = joining, name = base(home())
+  joinBox.hidden = !into
+  if (!into) return
+  const over = !commits && (behind > 0 || joinDone.has(projectDir)) // a new task has nothing to join, and is not over
+  const text = !commits && !over ? `Esta tarefa ainda não tem commits para juntar em ${into}` : commits ? `${commits} ${commits === 1 ? 'commit' : 'commits'} desta tarefa para juntar em ${into}` : `${into} já tem todos os commits desta tarefa`
+  if (joinText.textContent !== text) joinText.textContent = text
+  joinGo.hidden = !commits || joinClash.length > 0
+  joinGo.disabled = joinBusy
+  joinGo.textContent = joinBusy ? 'Juntando…' : `Juntar em ${into}`
+  joinGo.title = `Faz o merge na pasta de ${name}, só neste computador`
+  joinAsk.hidden = !joinClash.length
+  joinAsk.textContent = `Pedir ao ${boss()} para resolver`
+  joinAsk.disabled = !sid || state.owner === 'outside'
+  joinEnd.hidden = !over
+}
+const joinDone = new Set()
+joinGo.onclick = async () => {
+  if (joinBusy) return
+  const dir = projectDir, shown = joining
+  joinBusy = true; joinFault.hidden = true; renderJoin()
+  let why = ''
+  try {
+    const clash = await api.JoinTask(dir, shown) || []
+    if (dir === projectDir) joinClash = clash
+    if (clash.length) why = `A tarefa e ${shown.into} mudaram as mesmas partes de: ${clash.join(', ')}. Nada foi alterado. O conflito é resolvido aqui na tarefa, e depois você junta.`
+    else joinDone.add(dir)
+  } catch (e) { why = String(e) }
+  if (dir === projectDir) {
+    if (!why) await refreshJoin().catch(() => {})
+    joinFault.textContent = why; joinFault.hidden = !why
+  }
+  joinBusy = false; renderJoin()
+}
+joinAsk.onclick = () => {
+  const { into, branch } = joining
+  sendText(`Esta pasta é uma tarefa em paralelo, na branch ${branch}, e tem conflitos com a branch ${into} em: ${joinClash.join(', ')}. Traga a ${into} para cá (git merge ${into}, sem rebase), resolva os conflitos mantendo o que os dois lados quiseram fazer, rode os testes e faça o commit do merge. Trabalhe só nesta pasta, não mude a branch ${into} e não faça push. Se um conflito depender de uma decisão minha, pergunte.`)
+}
+joinEnd.onclick = () => askEndTask({ dir: projectDir })
+
+$('newtask').onclick = () => {
+  $('projects').hidePopover()
+  const env = files.filter(f => isEnv(f) && !/\.(example|sample|template|dist)$/i.test(f)).length
+  $('taskname').value = ''; $('taskfault').hidden = true
+  $('taskfrom').textContent = `Parte do último commit de ${remoteWork.name || remoteWork.head.slice(0, 7)}.` + (changes.length ? ` ${changes.length === 1 ? 'O arquivo não commitado fica' : `Os ${changes.length} arquivos não commitados ficam`} só aqui.` : '')
+  $('taskenv').checked = false; $('taskenvrow').hidden = !env
+  $('taskenvrow').lastElementChild.textContent = env === 1 ? 'Copiar o arquivo .env para lá' : `Copiar os ${env} arquivos .env para lá`
+  $('taskprepare').textContent = 'Dependências, como node_modules, não vão junto.'
+  api.PrepareCommand(home()).then(c => { $('taskprepare').textContent += c ? ` Depois de criar, roda: ${c}` : ' Um comando para instalar pode ser escolhido em Ajustes, Automação.' }).catch(() => {})
+  $('taskbox').showModal()
+}
+$('taskname').oninput = () => { spaceless($('taskname')); $('taskfault').hidden = true }
+$('taskno').onclick = () => $('taskbox').close()
+$('taskform').onsubmit = async e => {
+  e.preventDefault()
+  if ($('taskyes').disabled) return
+  $('taskyes').disabled = true; $('taskyes').textContent = 'Criando…'; $('taskfault').hidden = true
+  try {
+    const dir = await api.NewTask(projectDir, $('taskname').value, $('taskenv').checked)
+    $('taskbox').close()
+    await visit(dir)
+  } catch (x) { $('taskfault').textContent = String(x); $('taskfault').hidden = false; refreshProjects().catch(() => {}) }
+  $('taskyes').disabled = false; $('taskyes').textContent = 'Criar tarefa'
+}
 
 // --- Images open large over the window, with zoom by wheel, click, buttons or keys
 document.addEventListener('click', e => {
@@ -1209,7 +1360,7 @@ function dropDraftFile(file) {
 }
 const wraps = () => localStorage.getItem('wrap') === '1'
 function setWrap(on) { localStorage.setItem('wrap', on ? '1' : '0'); edited?.box.wrap(on) }
-const formats = () => localStorage.getItem('format:' + projectDir) === '1'
+const formats = () => localStorage.getItem('format:' + home()) === '1'
 async function saveFile() {
   const file = edited
   if (!file?.dirty || file.saving) return
@@ -1570,7 +1721,7 @@ function renderChanges() {
     d.ontoggle = () => { if (d.open && !pre.childNodes.length) load() }
     return d
   })])
-  sync($('doc'), [gitTabs, checkBox, pushBox, ...(nodes.length ? [pickAll, ...nodes] : [el('p', { textContent: 'Tudo commitado.' })])])
+  sync($('doc'), [gitTabs, joinBox, checkBox, pushBox, ...(nodes.length ? [pickAll, ...nodes] : [el('p', { textContent: 'Tudo commitado.' })])])
   renderCommit(); renderPush(); renderGitTabs()
   $('doc').scrollTop = top
 }
@@ -1990,6 +2141,7 @@ async function refreshBranch() {
   const dir = projectDir, [b, list] = dir ? await Promise.all([api.Branch(), branchMenu.matches(':popover-open') ? api.Branches() : null]) : [{}]
   if (dir !== projectDir) return
   remoteWork = b; if (list) branchNames = list
+  refreshJoin().catch(() => {})
   showChangesButton(); renderPush(); renderBranches(); markCommitted()
   if (doc === HISTORY) loadHistory().catch(() => {})
 }
@@ -2056,7 +2208,7 @@ let branchNames = [], switching = false
 function renderBranches() {
   const { name, head } = remoteWork
   const label = name || (head ? 'commit ' + head.slice(0, 7) : '')
-  $('branchhere').hidden = !head
+  $('branchhere').hidden = $('newtask').hidden = !head
   if ($('branchhere').lastElementChild.textContent !== label) $('branchhere').lastElementChild.textContent = label
   $('branchhere').title = $('branchhere').ariaLabel = `Branch: ${label}. Clique para trocar`
 }
@@ -2453,7 +2605,7 @@ $('grepopen').onclick = e => { e.preventDefault(); openGrep() }
 
 // --- Saved prompts and commands of Claude Code: typing / and part of the name puts one in the message box
 let prompts = [], slash = [], slashAt = 0
-const promptsHere = () => prompts.filter(p => !p.project || p.project === projectDir)
+const promptsHere = () => prompts.filter(p => !p.project || p.project === home())
 async function loadPrompts() { prompts = await api.Prompts() }
 
 const commands = new Map() // by project
@@ -2547,7 +2699,7 @@ async function storePrompts(list) {
 }
 $('promptform').onsubmit = async e => {
   e.preventDefault()
-  const p = { name: $('promptname').value.trim().replace(/^\/+/, '').replace(/\s+/g, '-'), text: $('prompttext').value.trim(), project: $('promptscope').value ? projectDir : '' }
+  const p = { name: $('promptname').value.trim().replace(/^\/+/, '').replace(/\s+/g, '-'), text: $('prompttext').value.trim(), project: $('promptscope').value ? home() : '' }
   if (await storePrompts(editing ? prompts.map(x => x === editing ? p : x) : [...prompts, p])) editPrompt(null)
 }
 $('promptcancel').onclick = () => editPrompt(null)

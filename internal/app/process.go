@@ -408,13 +408,5 @@ func (a *App) controlPM(sid string, request map[string]any) error {
 func (a *App) releaseIdle() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	for sid, p := range a.procs {
-		// Not live yet: its state is still being replayed, so it only looks idle.
-		if !p.live || p.busy || len(p.pending) > 0 || a.working(p) {
-			continue
-		}
-		p.stopped = true
-		syscall.Kill(p.pid, syscall.SIGTERM)
-		removeRunFiles(sid)
-	}
+	a.stopIdle("")
 }

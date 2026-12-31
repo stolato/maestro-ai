@@ -21,6 +21,7 @@ type Project struct {
 	Status string `json:"status"` // waiting | news | running | ""
 	SID    string `json:"sid"`    // the conversation behind the status, except running
 	Count  int    `json:"count"`  // conversations in the inbox
+	Parent string `json:"parent"` // the project of a task, empty when it is not one
 }
 
 func recentFile() string { return filepath.Join(configDir(), "projects") }
@@ -37,6 +38,9 @@ func (a *App) known() []string {
 		busy = append(busy, q[0].Project)
 	}
 	slices.Sort(busy)
+	for _, t := range readTasks() {
+		busy = append(busy, t.Project, t.Dir)
+	}
 	for _, dir := range slices.Concat([]string{a.project}, strings.Split(string(b), "\n"), busy) {
 		if st, err := os.Stat(dir); dir != "" && !slices.Contains(out, dir) && err == nil && st.IsDir() {
 			out = append(out, dir)
@@ -50,9 +54,12 @@ func (a *App) Projects(sid string) []Project {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	delete(a.news, sid)
-	out, inbox := []Project{}, a.waiting()
+	out, inbox, parent := []Project{}, a.waiting(), map[string]string{}
+	for _, t := range readTasks() {
+		parent[t.Dir] = t.Project
+	}
 	for _, dir := range a.known() {
-		g := Project{Dir: dir}
+		g := Project{Dir: dir, Parent: parent[dir]}
 		for id, p := range a.procs {
 			if p.project == dir && len(p.pending) > 0 {
 				g.Status, g.SID = "waiting", id
@@ -118,7 +125,8 @@ func (a *App) setProject(dir string) error {
 	defer a.mu.Unlock()
 	recent := a.known() // before the change, so the project being left is kept
 	a.project = dir
-	recent = slices.Insert(slices.DeleteFunc(recent, func(d string) bool { return d == dir }), 0, dir)
+	// The tasks have their own list, and must not push the projects out of this one.
+	recent = slices.Insert(slices.DeleteFunc(recent, func(d string) bool { _, task := taskAt(d); return d == dir || task }), 0, dir)
 	if err := os.MkdirAll(configDir(), 0o700); err != nil {
 		return err
 	}

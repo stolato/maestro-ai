@@ -82,5 +82,8 @@ func (a *App) switchTo(dir, name string, create bool, from string) error {
 	if err != nil && strings.Contains(err.Error(), "would be overwritten") {
 		return errors.New("a outra branch tem versões diferentes de arquivos que você ainda não commitou. Faça o commit ou descarte antes. Nada foi alterado.\n\n" + err.Error())
 	}
+	if err != nil && (strings.Contains(err.Error(), "already used by worktree") || strings.Contains(err.Error(), "already checked out")) {
+		return fmt.Errorf("a branch %s está aberta em outra tarefa ou pasta deste projeto, e o git só a deixa em uma de cada vez", name)
+	}
 	return err
 }

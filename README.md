@@ -45,6 +45,16 @@ Troque de projeto pelo menu no nome dele, e os agentes do anterior continuam. O 
 
 <img src="docs/pendencias.png" width="760" alt="Pendências de dois projetos: uma decisão de múltipla escolha em um e uma resposta do PM no outro, com campo para responder">
 
+### Trabalhar em paralelo no mesmo projeto
+
+No menu do projeto, **Nova tarefa em paralelo** cria uma pasta e uma branch só para ela (um *worktree* do git), com conversa e agentes próprios. Ninguém mexe nos arquivos do outro.
+
+- As tarefas aparecem na lateral, com o que cada uma está fazendo. Um clique troca de uma para outra.
+- A tarefa parte do último commit da branch atual. O `.env` só é copiado se você marcar.
+- Um comando seu, como `npm install`, pode preparar cada tarefa nova. Você escolhe em **Ajustes → Automação**.
+- Para juntar o trabalho, use **Juntar em main** na página do **Git** da tarefa, ou envie a branch e abra o pull request. Se houver conflito, nada é alterado, e um botão pede ao PM para resolver dentro da tarefa.
+- Encerrar apaga a pasta, mas só se não houver nada por commitar, salvar, responder ou na fila. A branch fica se tiver commits que o projeto ainda não tem.
+
 ### Decidir passo a passo
 
 As perguntas do PM viram múltipla escolha, com revisão antes de enviar. Pedidos de permissão aparecem no mesmo lugar.

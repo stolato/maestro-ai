@@ -44,6 +44,21 @@ aside { background: var(--side); border-right: 1px solid var(--line); padding: 5
 #projects, #sessionmenu { position: fixed; inset: auto; width: min(320px, 100vw - 24px); max-height: 70vh; overflow-y: auto; margin: 0; padding: 8px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px #0004; }
 #projects nav, #sessionmenu nav { margin: 0; padding: 0; }
 #pick, #sessionsearch { width: 100%; margin-top: 8px; }
+#newtask { width: 100%; margin-top: 6px; }
+#projectlist .task { padding-left: 26px; }
+#tasks { flex: none; max-height: 132px; overflow-y: auto; padding-block: 0; }
+#tasks[hidden] { display: none; }
+#tasks div { display: flex; align-items: center; border-radius: 6px; }
+#tasks div:has([aria-current]) { background: var(--mine); }
+#tasks button:first-child { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 5px 9px; background: none; font-size: 13px; }
+#tasks span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tasks small { display: inline; flex: none; padding: 0; color: var(--muted); }
+#tasks small.waiting { color: var(--warn); }
+#tasks small.running { color: var(--run); }
+#tasks button + button { padding: 3px 7px; margin-right: 3px; font-size: 11px; }
+#taskbox { width: min(440px, 100vw - 24px); }
+#taskform { display: grid; gap: 10px; }
+#taskform footer { justify-content: flex-end; gap: 8px; }
 #sessions { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; padding: 5px 10px; text-align: left; font-size: 13px; line-height: 1.35; }
 #sessions span { flex: 1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 #sessions::after { content: "▾" / ""; color: var(--muted); }
@@ -469,6 +484,16 @@ button.ln:hover, .ln:focus-visible { background: var(--accent); color: var(--on-
 
 /* What was checked and what is to be sent: one line each, which open. */
 #check, #push { padding: 4px 4px 4px 14px; border: 1px solid var(--line); font-size: 13px; }
+#join { margin-bottom: 10px; padding: 4px 4px 4px 14px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
+#join .row { align-items: center; min-height: 32px; flex-wrap: wrap; }
+#join .row span { flex: 1 1 200px; }
+#join button { padding: 4px 10px; font-size: 13px; }
+#prepare { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-bottom: 8px; padding: 7px 8px 7px 13px; border: 1px solid var(--line); border-radius: 8px; background: var(--side); font-size: 13px; }
+#prepare[hidden] { display: none; }
+#prepare details { flex: 1 1 220px; min-width: 0; padding: 5px 0; }
+#prepare summary { overflow-wrap: anywhere; }
+#prepare pre { max-height: 160px; overflow: auto; margin: 6px 0 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#setprepare { margin-top: 18px; }
 #check { border-radius: 8px 8px 0 0; }
 #check:has(+ #push[hidden]) { border-radius: 8px; }
 #push { border-top: 0; border-radius: 0 0 8px 8px; }
@@ -730,6 +755,7 @@ body:has(> #right:not([hidden])) { grid-template-columns: 272px minmax(0, 1fr) 2
 /* Low windows: the notices leave room for the conversation. */
 @media (max-height: 560px) {
   #big { display: none; }
+  #prepare pre { max-height: 40px; }
   #queue, #review { max-height: 18vh; }
   .request { max-height: 45vh; }
 }

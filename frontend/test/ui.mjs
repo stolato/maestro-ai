@@ -112,7 +112,10 @@ const BUSY = { busy: true }
 const SCREENS = {
   chat: [{}], busy: [BUSY], request: [{ request: 'question' }], permission: [{ request: 'tool' }], welcome: [{ welcome: true }],
   changes: [BUSY, 'openChanges()'], history: [{}, 'openHistory()'], commit: [{}, `openCommit('a').then(() => { $('commitview').querySelector('details').open = true })`], branch: [BUSY, `(openChanges(), $('branchhere').click())`], document: [{}, `openDoc('README.md')`], file: [{}, `openFile('main.go')`], tree: [{}, `openFile('main.go').then(() => { $('tree').open = true; openTreeMenu('main.go', 9999, 9999) })`], grep: [{}, `openGrep('x')`], sessions: [{}, `(document.body.classList.add('menu'), $('sessionmenu').showPopover())`], tabs: [{}, `openFile('main.go').then(() => openFile('src/um_nome_de_arquivo_bem_comprido_mesmo_para_caber.ts')).then(() => openFile('a.ts'))`], newfile: [{}, `askNew('src/', false)`], find: [{}, 'openFind()'],
-  settings: [BUSY, 'openSettings()'], setsedit: [{}, `openSettings().then(() => showPane('editor'))`], looks: [{}, `openSettings().then(() => showPane('looks'))`], team: [BUSY, `openSettings().then(() => showPane('team'))`], auto: [{}, `openSettings().then(() => showPane('auto'))`], inbox: [{}, 'openInbox()'], prompts: [{}, 'openPrompts()'], palette: [{}, 'openPalette()'],
+  settings: [BUSY, 'openSettings()'], tasks: [BUSY, `(() => { const p = projectDir; window.reply.Projects = () => [{ dir: p, status: '', sid: 's1', count: 0, parent: '' }, { dir: '/home/x/b', status: '', sid: '', count: 0, parent: '' }, { dir: p + '-tarefas/cupom', status: 'running', sid: '', count: 0, parent: p }, { dir: p + '-tarefas/uma-tarefa-com-nome-bem-comprido-mesmo', status: 'waiting', sid: 's9', count: 1, parent: p }]; return refreshProjects() })()`], joined: [{}, `(() => { const p = projectDir; window.reply.Projects = () => [{ dir: '/h/loja', status: '', sid: '', count: 0, parent: '' }, { dir: p, status: '', sid: '', count: 0, parent: '/h/loja' }]; window.reply.JoinState = () => ({ into: 'uma-branch-de-nome-comprido', branch: 'x', commits: 3, behind: 1 }); window.reply.JoinTask = () => ['pasta/um_arquivo_de_nome_bem_comprido.go', 'b.go']; return refreshProjects().then(refreshJoin).then(openChanges).then(() => joinGo.onclick()) })()`],
+  prepare: [{}, `(() => { const p = projectDir; window.reply.Projects = () => [{ dir: '/h/loja', status: '', sid: '', count: 0, parent: '' }, { dir: p, status: '', sid: '', count: 0, parent: '/h/loja' }]; window.reply.PrepareState = () => ({ status: 'failed', command: 'npm install --um-comando-bem-comprido', output: 'npm ERR! ' + 'x'.repeat(200), at: 5 }); return refreshProjects().then(refreshPrepare).then(() => { prepareBox.firstElementChild.open = true }) })()`],
+  newtask: [{}, `refreshBranch().then(() => { files.push('.env'); $('newtask').click() })`],
+  setsedit: [{}, `openSettings().then(() => showPane('editor'))`], looks: [{}, `openSettings().then(() => showPane('looks'))`], team: [BUSY, `openSettings().then(() => showPane('team'))`], auto: [{}, `openSettings().then(() => showPane('auto'))`], inbox: [{}, 'openInbox()'], prompts: [{}, 'openPrompts()'], palette: [{}, 'openPalette()'],
   mac: [{ ...BUSY, mac: true }], right: [{ storage: { fileside: 'right' } }],
 }
 const layout = async ([name, [options, go]]) => {
@@ -179,6 +182,53 @@ const ACTIONS = {
     await page.run('openSettings()'); await choose('acceptEdits')
     await page.until(`!$('settingserror').hidden`)
     same('still the old one', await page.run(`$('permission').value`), 'default')
+    await page.close()
+  },
+  async 'tasks run beside the project'() {
+    const page = await open()
+    await page.run(() => {
+      const p = projectDir, list = [{ dir: p, status: '', sid: '', count: 0, parent: '' }, { dir: '/home/x/b', status: '', sid: '', count: 0, parent: '' }]
+      window.reply.Projects = () => list
+      window.reply.NewTask = (dir, name) => { if (name === 'ruim') throw 'a branch já existe'; list.push({ dir: '/t/' + name, status: 'running', sid: '', count: 0, parent: p }); return '/t/' + name }
+      window.reply.EndTask = () => { if (window.busy) throw 'há alguém trabalhando'; list.pop(); return p }
+      window.reply.Prompts = () => [{ name: 'daqui', text: 'x', project: p }]
+      window.p = p; localStorage.setItem('format:' + p, '1')
+      return Promise.all([refreshProjects(), refreshBranch(), refreshChanges()]).then(() => { files.push('.env', '.env.example') })
+    })
+    same('none yet', await page.run(`$('tasks').hidden && !$('newtask').hidden`), true)
+    await page.click('#project'); await page.shot('projects'); await page.click('#newtask'); same('what stays', await page.run(`[$('taskfrom').textContent.includes('2 arquivos não commitados'), $('taskenv').checked, $('taskenvrow').textContent.trim()]`), [true, false, 'Copiar o arquivo .env para lá'])
+    await page.run(`$('taskname').focus()`); await page.type('ruim'); await page.key('Enter'); await page.until(`!$('taskfault').hidden`)
+    await page.run(`$('taskname').select()`); await page.type('meu cupom'); await page.click('#taskenv'); await page.run(`$('taskname').focus()`); await page.key('Enter')
+    await page.until(`projectDir === '/t/meu-cupom' && !$('tasks').hidden && $('project').textContent.includes('›')`)
+    same('asked', (await page.calls('NewTask')).at(-1).slice(1), ['meu-cupom', true])
+    same('listed', await page.run(`[...$('tasks').children].map(x => x.querySelector('span').textContent + (x.querySelector('[aria-current]') ? '*' : ''))`), [await page.run(`base(p)`), 'meu-cupom*'])
+    await page.until(`promptsHere().length === 1`); same('of the project too', await page.run(`formats()`), true)
+    await page.run(`window.busy = true`); await page.click('#tasks [title^=Encerrar]'); await page.click('#discardyes'); await page.until(`!$('discardfault').hidden && !$('discardyes').disabled`)
+    await page.run(`window.busy = false`); await page.click('#discardyes'); await page.until(`projectDir === p && $('tasks').hidden && !$('discard').open`)
+    await page.close()
+  },
+  async 'a task is made ready and joined'() {
+    const page = await open()
+    await page.run(() => {
+      const p = projectDir; window.p = p
+      window.join = { into: 'main', branch: 'x', commits: 2, behind: 0 }; window.ready = { status: 'running', command: 'npm install', output: '', at: 1 }
+      window.reply.Projects = () => [{ dir: '/h/loja', status: '', sid: '', count: 0, parent: '' }, { dir: p, status: '', sid: '', count: 0, parent: '/h/loja' }]
+      window.reply.JoinState = () => window.join; window.reply.PrepareState = () => window.ready; window.reply.PrepareCommand = () => 'npm install'
+      window.reply.JoinTask = () => { if (window.clash) return ['a.go']; window.join = { ...window.join, commits: 0, behind: 1 }; return null }
+      return refreshProjects().then(refreshJoin).then(refreshPrepare)
+    })
+    same('at work', await page.run(`[prepareBox.hidden, $('preparego').textContent, $('prepareask').hidden]`), [false, 'Parar', true])
+    await page.run(`window.ready = { ...window.ready, status: 'failed', output: 'sem rede' }`); await page.until(`!$('prepareask').hidden`)
+    await page.click('#preparego'); same('again', (await page.calls('Prepare')).length, 1)
+    await page.click('#prepareask'); await page.until(`prepareBox.hidden`); same('asked', (await page.calls('Send')).at(-1)[1].includes('sem rede'), true)
+    await page.run(`window.clash = true; openChanges()`); await page.click('#joingo'); await page.until(`!joinAsk.hidden && !joinBusy`)
+    same('conflict', await page.run(`[joinFault.textContent.includes('a.go'), joinGo.hidden, joinEnd.hidden]`), [true, true, true])
+    await page.run(`refreshJoin()`); same('stays', await page.run(`joinAsk.hidden`), false)
+    await page.click('#joinask'); await page.until(`window.calls.filter(c => c[0] === 'Send').length === 2`); same('to the PM', (await page.calls('Send')).at(-1)[1].includes('git merge main'), true)
+    await page.run(`window.clash = false; window.join = { ...window.join, commits: 3 }; refreshJoin()`); await page.run(`openChanges()`); await page.click('#joingo'); await page.until(`!joinEnd.hidden && !joinBusy`)
+    same('joined', [(await page.calls('JoinTask')).at(-1)[1].commits, await page.run(`joinFault.hidden`)], [3, true])
+    await page.run(`openSettings().then(() => showPane('auto'))`); await page.run(`$('setpreparecommand').select()`); await page.type('make deps'); await page.key('Enter')
+    await page.until(`$('setpreparesaved').textContent.includes('salvo')`); same('of the project', (await page.calls('SetPrepare')).at(-1), ['/h/loja', 'make deps'])
     await page.close()
   },
   async 'the settings are in sections'() {
