@@ -62,7 +62,7 @@ async function open(options = {}, width = 1100, height = 760) {
     },
     click: async selector => { await page.until(`(e => e && !e.disabled && e.checkVisibility({ visibilityProperty: true }))(document.querySelector(${JSON.stringify(selector)}))`); await page.run(s => document.querySelector(s).click(), selector) },
     async key(key) {
-      const text = key === 'Enter' ? '\r' : undefined, windowsVirtualKeyCode = { Enter: 13, Escape: 27 }[key]
+      const text = key === 'Enter' ? '\r' : undefined, windowsVirtualKeyCode = { Tab: 9, Enter: 13, Escape: 27, End: 35 }[key]
       await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key, code: key, text, windowsVirtualKeyCode })
       await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode })
     },
@@ -242,35 +242,41 @@ const ACTIONS = {
     const page = await open()
     await page.run(() => { window.reply.ReadFile = () => ({ updated: 0, hidden: true, lines: null }); return openFile('.env') })
     same('hidden', await page.run(`$('editopen').textContent`), 'Mostrar e editar')
-    await page.click('#editopen'); await page.until(`$('editor').open`)
+    await page.click('#editopen'); await page.until(`document.activeElement.matches('.cm-content')`)
     await page.type('X'); await page.key('Escape'); await page.key('Escape'); await page.key('Escape')
-    same('asks first', await page.run(`[$('editor').open, $('editorno').textContent, $('editortext').value]`), [true, 'Descartar', 'XURL=a\n'])
+    same('asks first', await page.run(`[$('editor').open, $('editorno').textContent, edited.box.text()]`), [true, 'Descartar', 'XURL=a\n'])
     await page.run(() => { window.reply.SaveFile = () => { throw 'mudou no disco' } })
     await page.click('#editoryes'); await page.until(`$('editorfault').textContent === 'mudou no disco'`)
-    same('kept', await page.run(`$('editortext').value`), 'XURL=a\n')
-    await page.run(() => { window.reply.SaveFile = () => null })
+    same('kept', await page.run(`edited.box.text()`), 'XURL=a\n')
+    await page.run(() => { document.querySelector('.cm-content').focus(); window.reply.SaveFile = () => null })
+    await page.type('Y')
     await page.click('#editoryes'); await page.until(`!$('editor').open && !edited`)
-    same('saved', (await page.calls('SaveFile')).at(-1).slice(1), ['.env', 'URL=a\r\n', 'XURL=a\n'])
+    same('saved', (await page.calls('SaveFile')).at(-1).slice(1), ['.env', 'URL=a\r\n', 'XYURL=a\n'])
     same('free to quit', await page.calls('SetEditing'), [[true], [false]])
-    same('forgotten', await page.run(`$('editortext').value`), '')
+    same('forgotten', await page.run(`$('editorbox').childElementCount`), 0)
     await page.close()
   },
-  async 'the editor has colors and line numbers in the right place'() {
+  async 'the editor knows the language and keeps the indentation'() {
     const page = await open()
-    await page.run(() => {
-      window.reply.EditFile = () => Array.from({ length: 5000 }, (_, i) => `\tK${i}='é'` + ' '.repeat(200) + '# fim').join('\n')
-      window.reply.Colors = (_, text) => text.split('\n').map(l => [{ class: 't-attr', text: l.slice(0, 3) }, { class: '', text: l.slice(3) }])
-      return openFile('main.go')
-    })
-    await page.click('#editopen'); await page.until(`$('editorcolors').querySelector('.t-attr')`)
-    await page.type('X')
-    same('typed', await page.run(`$('editorcolors').textContent.split('\\n')[0].slice(0, 7)`), "X\tK0='é")
-    same('the others keep their colors', await page.run(`$('editorcolors').querySelectorAll('.t-attr').length > 10`), true)
-    same('same width', await page.run(`Math.abs($('editorcolors').getBoundingClientRect().width - editorText.scrollWidth) <= 12`), true)
-    await page.run(`editorText.scrollTo(300, 1e9)`); await page.until(`/\\n5000$/.test($('editorlines').textContent)`)
-    same('few lines drawn', await page.run(`$('editorlines').textContent.split('\\n').length < 60`), true)
-    same('scrolled', await page.run(`(() => { const box = editorText.getBoundingClientRect(), text = $('editorcolors').getBoundingClientRect(), n = $('editorlines').textContent.split('\\n').length
-      return [Math.round(text.left - box.left), Math.round(text.top + 8 + n * LINE - box.top - (editorText.clientHeight - 8))] })()`), [-300, 0])
+    await page.run(() => { window.reply.EditFile = () => 'export const env = {\n    url: "a",\n}\n'; return openFile('src/environment.ts') })
+    await page.click('#editopen'); await page.until(`$('editorbox').querySelector('.t-key')?.textContent === 'export'`)
+    same('string', await page.run(`$('editorbox').querySelector('.t-str').textContent`), '"a"')
+    await page.key('Tab'); same('Tab', await page.run(`edited.box.text().slice(0, 10)`), '    export')
+    await page.key('End'); await page.key('Enter'); await page.type('b')
+    same('Enter', await page.run(`edited.box.text().split('\n')[1]`.replace('\n', '\\n')), '        b')
+    await page.key('Escape'); await page.key('Tab')
+    same('Esc and Tab leave the text', await page.run(`document.activeElement.id`), 'editorno')
+    await page.shot('editor-code')
+    await page.close()
+  },
+  async 'the list of files is refreshed'() {
+    const page = await open()
+    await page.run(() => { $('tree').open = true })
+    await page.until(`$('treelist').querySelector('[data-path="main.go"]')`)
+    await page.run(() => { window.reply.Files = () => ['.env', 'main.go'] })
+    await page.click('#treerefresh'); await page.until(`$('treelist').querySelector('[data-path=".env"]')`)
+    same('still open', await page.run(`$('tree').open`), true)
+    await page.until(`$('treerefresh').ariaBusy === 'false'`)
     await page.close()
   },
   async 'an update that fails says why'() {

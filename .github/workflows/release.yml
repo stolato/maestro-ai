@@ -51,6 +51,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
       - name: Test
         run: go vet -tags webkit2_41 ./... && go test -race -tags webkit2_41 ./...
+      - name: Check that the editor in git is the one of its source
+        run: cd frontend && npm ci --ignore-scripts && npm run check && npm run build && git diff --exit-code dist/editor.js
       - name: Test the page
         run: node frontend/test/ui.mjs
       - name: Build

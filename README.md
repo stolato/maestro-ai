@@ -69,7 +69,7 @@ Veja as mudanças não commitadas por pasta, com o código colorido como em um e
 Leia qualquer arquivo e faça mudanças rápidas sem abrir uma IDE. O que o git ignora e arquivos de senhas e chaves não aparecem, menos os `.env`, que ficam com o conteúdo escondido até você pedir.
 
 - Clicar no caminho que o agente citou: `run.go:42` abre na linha.
-- Editar arquivos de texto, como um `.env` ou `environment.ts`, com cores e número das linhas. Se um agente mudou o arquivo enquanto isso, o app avisa em vez de salvar por cima.
+- Editar arquivos de texto, como um `.env` ou `environment.ts`, com cores, recuo automático, busca e troca (⌘F) e vários cursores. Se um agente mudou o arquivo enquanto isso, o app avisa em vez de salvar por cima.
 - Abrir a árvore **Arquivos**, com um ícone por tipo e uma marca nos alterados.
 - Ler os documentos `.md` já formatados. Cada item aberto do `BACKLOG.md` tem um botão para pedir ao PM.
 - Perguntar ao PM sobre o arquivo ou documento aberto.
@@ -199,6 +199,12 @@ node frontend/test/ui.mjs        # a interface, com dados simulados; precisa do 
 CLAUDE_AGENTS_DIR=/tmp/maestro-dev wails dev
 ```
 
+Só para mudar o editor é preciso o npm. O resultado vai para o git, e o CI confere se está em dia:
+
+```sh
+cd frontend && npm ci --ignore-scripts && npm run check && npm run build
+```
+
 `CLAUDE_AGENTS_DIR` separa os dados de teste dos do app de verdade. O `wails dev` grava por cima de `build/bin/Maestro.app`, então rode `./build.sh` ao terminar.
 
 | Pasta | O que tem |
@@ -206,7 +212,8 @@ CLAUDE_AGENTS_DIR=/tmp/maestro-dev wails dev
 | `main.go` | Entrada do app |
 | `internal/app` | A janela, os processos do PM, permissões, anexos, mudanças e ajustes |
 | `internal/claude` | Leitura das conversas do Claude Code e cálculo do gasto |
-| `frontend/dist` | Interface em HTML, CSS e JavaScript puros, sem npm |
+| `frontend/dist` | Interface em HTML, CSS e JavaScript puros. O `editor.js` é gerado |
+| `frontend/src` | O editor de arquivos, em TypeScript, com o CodeMirror |
 | `frontend/test` | Testes da interface: layout em vários tamanhos e as ações principais |
 | `build` | Ícone; pacote e DMG do macOS em `darwin`, atalho, instalador e tar.gz do Linux em `linux` |
 | `docs` | Imagens deste README |

@@ -33,7 +33,7 @@
     <nav id="doclist" aria-label="Documentos"></nav>
   </details>
   <details id="tree" hidden>
-    <summary>Arquivos</summary>
+    <summary>Arquivos<button id="treerefresh" type="button" class="quiet" title="Atualizar a lista" aria-label="Atualizar a lista de arquivos"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg></button></summary>
     <nav id="treelist" aria-label="Arquivos do projeto"></nav>
   </details>
   <p id="update" hidden><span></span> <button id="updateyes">Atualizar</button></p>
@@ -155,10 +155,7 @@
 </dialog>
 <dialog id="editor" aria-labelledby="editortitle">
   <h2 id="editortitle"></h2>
-  <div id="editorbox" class="file">
-    <pre id="editorlines" aria-hidden="true"></pre>
-    <div><pre id="editorcolors" aria-hidden="true"></pre><textarea id="editortext" aria-labelledby="editortitle" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" wrap="off"></textarea></div>
-  </div>
+  <div id="editorbox"></div>
   <p id="editorfault" class="fault" role="alert" hidden></p>
   <footer><button id="editorno" type="button">Cancelar</button><button id="editoryes" type="button" class="primary">Salvar</button></footer>
 </dialog>

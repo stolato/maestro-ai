@@ -131,24 +131,18 @@ func (a *App) ReadFile(name string, since int64) (*FileView, error) {
 		}
 	}
 	src = bytes.ToValidUTF8(src, []byte("\uFFFD"))
-	view.Lines = coloredLines(name, string(src))
-	return view, nil
-}
-
-// coloredLines splits a text into lines, with colors when its language is known.
-func coloredLines(name, text string) [][]DiffPart {
-	out := [][]DiffPart{}
-	if text == "" {
-		return out
+	view.Lines = [][]DiffPart{}
+	if len(src) == 0 {
+		return view, nil
 	}
-	colored := colors(name, []byte(text))
-	for i, line := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
+	colored := colors(name, src)
+	for i, line := range strings.Split(strings.TrimSuffix(string(src), "\n"), "\n") {
 		line = strings.TrimSuffix(line, "\r")
 		parts := at(colored, i+1)
 		if parts == nil || joined(parts) != line {
 			parts = []DiffPart{{"", line}}
 		}
-		out = append(out, parts)
+		view.Lines = append(view.Lines, parts)
 	}
-	return out
+	return view, nil
 }

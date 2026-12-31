@@ -62,9 +62,6 @@ func TestEditFile(t *testing.T) {
 			t.Errorf("%s: a refused save wrote %q", c.name, b)
 		}
 	}
-	if got := a.Colors(".env", "# x\nURL='a'\n\n"); len(got) != 3 || got[0][0].Class != "t-com" || joined(got[1]) != "URL='a'" || got[1][len(got[1])-1].Class != "t-str" {
-		t.Errorf("colors: %+v", got)
-	}
 	for _, name := range []string{"mixed", "latin", "ignored", "server.key", "link", "../x", "src", ".git/config"} {
 		if _, err := a.EditFile(dir, name); err == nil {
 			t.Errorf("%s must not be editable", name)

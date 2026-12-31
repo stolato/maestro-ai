@@ -43,14 +43,11 @@ func editable(root *os.Root, name string) (string, error) {
 	case bytes.IndexByte(src, 0) >= 0 || !utf8.Valid(src):
 		return "", errors.New("só arquivos de texto em UTF-8 podem ser editados aqui")
 	case bytes.Count(src, []byte("\r")) != crlf || (crlf > 0 && crlf != bytes.Count(src, []byte("\n"))):
-		// The text box of the page only knows \n: which line had which ending would be lost.
+		// The editor only gives back \n: which line had which ending would be lost.
 		return "", errors.New("este arquivo mistura tipos de quebra de linha e não pode ser editado aqui")
 	}
 	return string(src), nil
 }
-
-// Colors gives the colors of a text being edited.
-func (a *App) Colors(name, text string) [][]DiffPart { return coloredLines(name, text) }
 
 // SaveFile replaces the text of a file. before is what EditFile returned: if an agent changed the file since, nothing is written.
 func (a *App) SaveFile(dir, name, before, text string) error {

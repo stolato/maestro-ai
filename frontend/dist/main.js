@@ -916,60 +916,29 @@ function fileLines({ lines, cut, hidden }) {
 // An agent may edit what is on screen.
 setInterval(() => { if (isFile() && shown.updated) openFile(doc, 0, shown.updated) }, 5000)
 
-// --- Quick edits, in a dialog: nothing behind it can replace what is being typed
-const editor = $('editor'), editorText = $('editortext')
-let edited = null // { dir, path, before, start, dirty }; start is before as the text box gives it back
+// --- The editor, in a dialog: nothing behind it can replace what is being typed. It comes from src/editor.ts.
+const editor = $('editor')
+let edited = null // { dir, path, before, dirty, box }
 $('editopen').onclick = async () => {
   const dir = projectDir, path = doc
   try {
-    const before = await api.EditFile(dir, path)
+    const [{ openEditor }, before] = await Promise.all([import('./editor.js'), api.EditFile(dir, path)])
     if (dir !== projectDir || path !== doc || document.querySelector('dialog[open]')) return
-    editorText.value = before
-    edited = { dir, path, before, start: editorText.value, dirty: false }
     $('editortitle').textContent = path
     editorFault('')
     editor.showModal()
-    editorText.focus(); editorText.setSelectionRange(0, 0); editorText.scrollTo(0, 0)
-    readLines()
+    edited = { dir, path, before, dirty: false }
+    edited.box = openEditor($('editorbox'), path, before, () => {
+      const dirty = edited.box.changed()
+      if (dirty !== edited.dirty) api.SetEditing(edited.dirty = dirty)
+      if ($('editorno').textContent === 'Descartar') editorFault('')
+    })
   } catch (e) { fail(e) }
 }
-// Only the lines on screen are drawn, so a big file does not slow the typing.
-const LINE = 19
-let typedLines = [], exact = [], lineColors = new Map(), colorsTimer = 0 // exact: colors by line number, until the next key; lineColors: by the text of the line, so the others keep theirs while one is typed
-function readLines() {
-  typedLines = editorText.value.split('\n'); exact = []
-  $('editorlines').style.width = String(typedLines.length).length + 'ch'
-  drawLines()
-  clearTimeout(colorsTimer)
-  colorsTimer = setTimeout(async () => {
-    const text = editorText.value, file = edited
-    const lines = file && await api.Colors(file.path, text).catch(() => null)
-    if (!lines || file !== edited || text !== editorText.value) return
-    lineColors = new Map(lines.map(parts => [parts.map(p => p.text).join(''), parts]))
-    exact = lines
-    drawLines()
-  }, 60)
-}
-function drawLines() {
-  const first = Math.floor(editorText.scrollTop / LINE), shown = typedLines.slice(first, first + Math.ceil(editorText.clientHeight / LINE) + 1)
-  const y = first * LINE - editorText.scrollTop
-  $('editorcolors').replaceChildren(...shown.flatMap((line, i) => [...(exact[first + i] || lineColors.get(line) || [{ text: line }]).map(p => p.class ? el('i', { className: p.class, textContent: p.text }) : p.text), '\n']))
-  $('editorcolors').style.transform = `translate(${-editorText.scrollLeft}px, ${y}px)`
-  $('editorlines').textContent = shown.map((_, i) => first + i + 1).join('\n')
-  $('editorlines').style.transform = `translateY(${y}px)`
-}
-editorText.onscroll = drawLines
-new ResizeObserver(drawLines).observe(editorText)
 function editorFault(text, losing = false) {
   $('editorfault').textContent = text
   $('editorfault').hidden = !text
   $('editorno').textContent = losing ? 'Descartar' : 'Cancelar'
-}
-editorText.oninput = () => {
-  const dirty = editorText.value !== edited.start
-  if (dirty !== edited.dirty) api.SetEditing(edited.dirty = dirty)
-  if ($('editorno').textContent === 'Descartar') editorFault('')
-  readLines()
 }
 $('editorno').onclick = () => {
   if (edited.dirty && $('editorno').textContent !== 'Descartar') return editorFault('Você mudou este arquivo e não salvou.', true)
@@ -977,22 +946,24 @@ $('editorno').onclick = () => {
 }
 $('editoryes').onclick = async () => {
   if ($('editoryes').disabled) return
-  const { dir, path, before, dirty } = edited
+  const { dir, path, before, dirty, box } = edited
   if (!dirty) return editor.close()
-  $('editoryes').disabled = $('editorno').disabled = editorText.readOnly = true
+  const lock = on => { $('editoryes').disabled = $('editorno').disabled = on; box.lock(on) }
+  lock(true)
   try {
-    await api.SaveFile(dir, path, before, editorText.value)
+    await api.SaveFile(dir, path, before, box.text())
+    lock(false)
     editor.close()
     if (dir === projectDir && doc === path) openPath(path)
     refreshChanges().catch(() => {})
-  } catch (e) { editorFault(String(e)) }
-  $('editoryes').disabled = $('editorno').disabled = editorText.readOnly = false
+  } catch (e) { lock(false); editorFault(String(e)) }
 }
 editor.onkeydown = e => {
-  if (e.key === 'Escape') { e.preventDefault(); if (!$('editorno').disabled && $('editorno').textContent !== 'Descartar') $('editorno').click() }
+  // Handled already: Esc closed the search or left only one cursor.
+  if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); if (!$('editorno').disabled && $('editorno').textContent !== 'Descartar') $('editorno').click() }
   if (mod(e) && e.key === 's') { e.preventDefault(); $('editoryes').click() }
 }
-editor.onclose = () => { edited = null; editorText.value = ''; lineColors.clear(); readLines(); api.SetEditing(false) } // the text may have passwords
+editor.onclose = () => { edited.box.close(); edited = null; api.SetEditing(false) } // the text, which may have passwords, goes away too
 
 // Languages show their letters, the other files a drawing. The colors are the ones of the code, in style.css.
 const LETTERS = Object.fromEntries(Object.entries({
@@ -1060,6 +1031,14 @@ function markTree() {
     x.classList.toggle('changed', changed.has(x.dataset.path))
     x.dataset.path === doc ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current')
   }
+}
+$('treerefresh').onclick = async e => {
+  e.preventDefault() // it sits in the summary, which would open or close
+  const button = $('treerefresh')
+  if (button.ariaBusy === 'true') return
+  button.ariaBusy = 'true'
+  try { await Promise.all([refreshFiles(), refreshDocs(), refreshChanges(), new Promise(r => setTimeout(r, 400))]) } catch (e) { fail(e) } // long enough to be seen
+  button.ariaBusy = 'false'
 }
 $('tree').ontoggle = () => { renderTree(); if ($('tree').open) refreshFiles().catch(() => {}) }
 
