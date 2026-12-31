@@ -82,7 +82,7 @@ Leia qualquer arquivo e faça mudanças rápidas sem abrir uma IDE. O que o git 
 - Comparar as duas versões lado a lado quando um agente muda o arquivo que você está editando, e escolher o que fica.
 - Ver, ao lado do número da linha, o que mudou desde o último commit.
 - Buscar um texto em todos os arquivos (`⌥⌘F`). Dos `.env`, só aparece o nome da variável.
-- Formatar ao salvar, com o Prettier do projeto ou o `gofmt`. Você liga em cada projeto, no **⋯**, porque o Prettier pode rodar código dele.
+- Formatar ao salvar, com o Prettier do projeto ou o `gofmt`. Você liga em cada projeto, em **Ajustes → Editor**, porque o Prettier pode rodar código dele.
 - Abrir o arquivo na sua IDE, na mesma linha, pelo **⋯** no topo.
 - Criar, renomear, mover e apagar arquivos e pastas, pelo **⋯** ou pelo botão direito. O que é apagado vai para a pasta `discarded`.
 - Abrir a árvore **Arquivos**, com um ícone por tipo e uma marca nos alterados.

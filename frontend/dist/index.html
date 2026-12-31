@@ -238,6 +238,7 @@
       <small>Todos os projetos</small>
       <button type="button" data-pane="general"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>Geral</button>
       <button type="button" data-pane="looks"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg>Aparência</button>
+      <button type="button" data-pane="editor"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>Editor</button>
       <small id="settingsproject"></small>
       <button type="button" data-pane="team"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.6c1.9.9 3 2.8 3 5.4"/></svg>Equipe e modelos</button>
       <button type="button" data-pane="auto"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12z"/></svg>Automação</button>
@@ -258,8 +259,12 @@
         <label class="choice"><span>Texto da conversa</span><select id="textsize"><option value="0.9">Pequeno</option><option value="">Normal</option><option value="1.15">Grande</option></select></label>
         <label class="choice"><span>Documentos e arquivos</span><select id="fileside"><option value="">À esquerda</option><option value="right">À direita</option></select></label>
         <p class="hint">Em janelas estreitas, ficam sempre à esquerda.</p>
-        <label class="check"><input type="checkbox" id="setwrap"> Quebrar linhas compridas no editor</label>
-        <label class="check"><input type="checkbox" id="setblame"> Mostrar no editor quem mudou a linha do cursor</label>
+      </section>
+      <section id="pane-editor" aria-label="Editor">
+        <label class="check"><input type="checkbox" id="setwrap"> Quebrar linhas compridas</label>
+        <label class="check"><input type="checkbox" id="setblame"> Mostrar quem mudou a linha do cursor</label>
+        <label class="check"><input type="checkbox" id="setformat"> <span id="setformatname"></span></label>
+        <p class="hint">Vale só para este projeto. Usa o Prettier do projeto ou o <code>gofmt</code>, nos arquivos que eles conhecem. O Prettier pode rodar código do projeto.</p>
       </section>
       <section id="pane-team" aria-label="Equipe e modelos">
         <div id="models"></div>
@@ -273,8 +278,6 @@
           <p class="hint">Roda na pasta do projeto quando uma resposta termina e algo mudou. Deixe vazio para desligar.</p>
           <p id="setchecksaved" class="hint" role="status"></p>
         </form>
-        <label class="check"><input type="checkbox" id="setformat"> Formatar ao salvar um arquivo</label>
-        <p class="hint">Usa o Prettier do projeto ou o <code>gofmt</code>, nos arquivos que eles conhecem. O Prettier pode rodar código do projeto.</p>
       </section>
     </div>
   </div>

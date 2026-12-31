@@ -112,7 +112,7 @@ const BUSY = { busy: true }
 const SCREENS = {
   chat: [{}], busy: [BUSY], request: [{ request: 'question' }], permission: [{ request: 'tool' }], welcome: [{ welcome: true }],
   changes: [BUSY, 'openChanges()'], history: [{}, 'openHistory()'], commit: [{}, `openCommit('a').then(() => { $('commitview').querySelector('details').open = true })`], branch: [BUSY, `(openChanges(), $('branchhere').click())`], document: [{}, `openDoc('README.md')`], file: [{}, `openFile('main.go')`], tree: [{}, `openFile('main.go').then(() => { $('tree').open = true; openTreeMenu('main.go', 9999, 9999) })`], grep: [{}, `openGrep('x')`], sessions: [{}, `(document.body.classList.add('menu'), $('sessionmenu').showPopover())`], tabs: [{}, `openFile('main.go').then(() => openFile('src/um_nome_de_arquivo_bem_comprido_mesmo_para_caber.ts')).then(() => openFile('a.ts'))`], newfile: [{}, `askNew('src/', false)`], find: [{}, 'openFind()'],
-  settings: [BUSY, 'openSettings()'], looks: [{}, `openSettings().then(() => showPane('looks'))`], team: [BUSY, `openSettings().then(() => showPane('team'))`], auto: [{}, `openSettings().then(() => showPane('auto'))`], inbox: [{}, 'openInbox()'], prompts: [{}, 'openPrompts()'], palette: [{}, 'openPalette()'],
+  settings: [BUSY, 'openSettings()'], setsedit: [{}, `openSettings().then(() => showPane('editor'))`], looks: [{}, `openSettings().then(() => showPane('looks'))`], team: [BUSY, `openSettings().then(() => showPane('team'))`], auto: [{}, `openSettings().then(() => showPane('auto'))`], inbox: [{}, 'openInbox()'], prompts: [{}, 'openPrompts()'], palette: [{}, 'openPalette()'],
   mac: [{ ...BUSY, mac: true }], right: [{ storage: { fileside: 'right' } }],
 }
 const layout = async ([name, [options, go]]) => {
@@ -192,8 +192,8 @@ const ACTIONS = {
     await page.run(`$('setcheckcommand').select()`); await page.type('make test'); await page.key('Enter')
     await page.until(`$('setchecksaved').textContent.includes('salvo')`)
     same('saved', [(await page.calls('SetCheck'))[0][1], await page.run(`$('settingsbox').open`)], ['make test', true])
-    await page.click('#setformat'); same('format', await page.run('formats()'), true)
-    await page.click('#settingsnav [data-pane=looks]'); await page.click('#setwrap'); same('wrap', await page.run('wraps()'), true)
+    await page.click('#settingsnav [data-pane=editor]'); await page.click('#setformat'); same('format', await page.run('formats()'), true)
+    await page.click('#setwrap'); same('wrap', await page.run('wraps()'), true)
     await page.click('#settingsnav [data-pane=team]'); same('no team', await page.run(`$('propose').offsetHeight > 0`), true)
     await page.click('#settingsclose'); await page.click('#settings'); await page.until(`$('settingsbox').open`); same('the last one', await seen(), ['pane-team'])
     await page.close()
@@ -450,8 +450,8 @@ const ACTIONS = {
     await page.until(`edited?.formatter && !$('editmore').hidden`); await page.type('x'); await page.click('#editsave'); await page.until(`!edited.dirty && !edited.saving`)
     same('off', (await page.calls('SaveFile')).at(-1)[3], 'xabc\n')
     await page.click('#editmore'); await page.shot('editmore')
-    same('off or on', await page.run(`[...$('treemenu').children].map(b => b.ariaPressed)`), [null, 'false', 'false'])
-    await page.click('#treemenu button:last-child'); await page.run(`edited.box.focus()`); await page.type('y'); await page.click('#editsave'); await page.until(`!edited.dirty && !edited.saving`)
+    same('off or on', await page.run(`[...$('treemenu').children].map(b => b.ariaPressed)`), [null])
+    await page.run(() => { $('treemenu').hidePopover(); $('setformat').click() }); await page.run(`edited.box.focus()`); await page.type('y'); await page.click('#editsave'); await page.until(`!edited.dirty && !edited.saving`)
     same('on', (await page.calls('SaveFile')).at(-1)[3], 'XYABC\n')
     await page.run(() => { window.reply.Format = () => { throw 'Prettier: erro' }; edited.box.focus() }); await page.type('z'); await page.click('#editsave'); await page.until(`!edited.dirty && !edited.saving`)
     same('saved anyway', [(await page.calls('SaveFile')).at(-1)[3], await page.run(`$('edithint').textContent.includes('Prettier: erro')`)], ['zXYABC\n', true])

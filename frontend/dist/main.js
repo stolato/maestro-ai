@@ -311,7 +311,7 @@ async function openSettings() {
   $('setblame').checked = blames.line()
   if ($('settingsbox').open) return
   $('setcheckcommand').value = check.command || ''; $('setchecksaved').textContent = ''
-  $('setformat').checked = formats()
+  $('setformat').checked = formats(); $('setformatname').textContent = 'Formatar ao salvar, em ' + base(projectDir)
   $('settingsproject').textContent = 'Só ' + base(projectDir)
   showPane(localStorage.getItem('settings') || 'general')
   $('settingsbox').showModal()
@@ -1298,10 +1298,7 @@ function fileActions() {
   const author = file?.box.author()
   if (author) list.push(['Abrir o commit desta linha', () => openCommit(author, path), 'git'])
   if (tabOf(path)) list.push(...closeActions(path))
-  const wrap = wraps(), format = formats()
-  if (file) list.push(['Quebrar linhas compridas', () => setWrap(!wrap), wrap])
   if (file?.inCommit) list.push(['Mostrar quem mudou cada linha', () => setBlames('blamecolumn', !blames.column()), blames.column()])
-  if (file?.formatter) list.push([`Formatar ao salvar, neste projeto (${file.formatter})`, () => localStorage.setItem('format:' + dir, format ? '0' : '1'), format])
   return list
 }
 $('editmore').onclick = e => {
