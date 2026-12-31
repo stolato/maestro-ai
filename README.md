@@ -91,7 +91,7 @@ Leia qualquer arquivo e faça mudanças rápidas sem abrir uma IDE. O que o git 
 
 <img src="docs/ajustes.png" width="380" align="right" alt="Ajustes com o modelo e a parte do gasto do PM e de cada agente, o tema, o tamanho do texto e o lado das listas">
 
-- Escolher o modelo do PM e de cada agente.
+- Escolher o modelo do PM e de cada agente, nos **Ajustes**, que separam o que vale para todos os projetos do que vale só para o aberto.
 - Ver quanto cada um pesa no gasto da conversa. É uma estimativa pelos preços de tabela.
 - Acompanhar o limite da sessão e da semana, com a hora em que resetam.
 - Continuar sozinho quando o limite resetar, se você ligar a opção.
@@ -197,7 +197,7 @@ No Linux, use `Ctrl` no lugar de `⌘`.
 
 ## Antes de usar
 
-- **O PM age sem perguntar em boa parte dos casos.** Ele roda no modo de permissão `auto` do Claude Code. Para ele perguntar mais, mude em **Ajustes → Permissões**.
+- **O PM age sem perguntar em boa parte dos casos.** Ele roda no modo de permissão `auto` do Claude Code. Para ele perguntar mais, mude em **Ajustes → Geral**.
 - **Uma atualização do Claude Code pode quebrar algo.** O app lê as conversas em `~/.claude/projects`, que é um formato interno.
 - **O app em si só altera o projeto quando você pede:** a linha `model:` dos agentes, ao escolher um modelo, e o que você commitar ou descartar nas mudanças. O resto quem altera são o PM e os agentes.
 - **Uma conversa aberta no terminal ou na IDE fica só para leitura** no Maestro até você fechá-la lá.

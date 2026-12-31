@@ -297,16 +297,46 @@ async function openSettings() {
     return el('label', {}, el('span', { textContent: name }), el('small', { textContent: cost ? percent(cost) + ' do gasto' : '' }), select)
   }
   const saveSettings = change => api.SaveSettings(Object.assign(s, change))
-  $('models').replaceChildren(row(boss(), s.model, 'Padrão', state.cost, model => saveSettings({ model })),
-    ...agents.map(a => row(a.name, a.model, 'Igual ao do PM', total(a.name), model => api.SetAgentModel(a.name, model))))
-  $('propose').hidden = agents.length > 0
+  $('pmmodel').replaceChildren(row('Modelo do ' + boss(), s.model, 'Padrão', state.cost, model => saveSettings({ model })))
+  $('models').replaceChildren(...agents.map(a => row(a.name, a.model, 'Igual ao do PM', total(a.name), model => api.SetAgentModel(a.name, model))))
+  $('noteam').hidden = agents.length > 0
   $('modelshint').hidden = !agents.length
   const before = s.permission || ''
   $('permission').value = before
   $('permission').onchange = e => { fault(''); saveSettings({ permission: e.target.value }).then(openSettings, x => { fault(x); $('permission').value = s.permission = before }) }
   $('autoresume').checked = s.autoResume
   $('autoresume').onchange = e => saveSettings({ autoResume: e.target.checked }).then(() => { autoResume = s.autoResume; render() }, fault)
-  if (!$('settingsbox').open) $('settingsbox').showModal()
+  $('setwrap').checked = wraps()
+  if ($('settingsbox').open) return
+  $('setcheckcommand').value = check.command || ''; $('setchecksaved').textContent = ''
+  $('setformat').checked = formats()
+  $('settingsproject').textContent = 'Só ' + base(projectDir)
+  showPane(localStorage.getItem('settings') || 'general')
+  $('settingsbox').showModal()
+  $('settingsnav').querySelector('[aria-current]').focus()
+}
+function showPane(name) {
+  for (const b of $('settingsnav').querySelectorAll('button')) {
+    const on = b.dataset.pane === name
+    on ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')
+    $('pane-' + b.dataset.pane).hidden = !on
+  }
+  $('settingspanes').scrollTop = 0
+  localStorage.setItem('settings', name)
+}
+$('settingsnav').onclick = e => { const b = e.target.closest('button'); if (b) { $('settingserror').hidden = true; showPane(b.dataset.pane) } }
+$('settingsclose').onclick = () => $('settingsbox').close()
+$('settingsbox').onclick = e => { if (e.target === $('settingsbox')) $('settingsbox').close() }
+$('setwrap').onchange = e => setWrap(e.target.checked)
+$('setformat').onchange = e => localStorage.setItem('format:' + projectDir, e.target.checked ? '1' : '0')
+$('setcheck').onsubmit = async e => {
+  e.preventDefault()
+  const command = $('setcheckcommand').value.trim()
+  $('settingserror').hidden = true; $('setchecksaved').textContent = ''
+  try {
+    await api.SetCheck(projectDir, command); await refreshCheck()
+    $('setchecksaved').textContent = command ? '✓ Comando salvo.' : '✓ Verificação desligada.'
+  } catch (x) { $('settingserror').textContent = String(x); $('settingserror').hidden = false }
 }
 
 function render() {
@@ -1078,7 +1108,7 @@ function showEditor(file, line) {
     if (file.text !== undefined) file.box.put(file.text, true)
     api.Formatter(file.dir, file.path).then(name => { file.formatter = name; render() }, () => {})
   }
-  file.box.wrap(localStorage.getItem('wrap') === '1')
+  file.box.wrap(wraps())
   markCommitted(); closeMenu(); render(); renderDocs()
   line ? file.box.goTo(line) : file.box.focus()
 }
@@ -1133,6 +1163,8 @@ function dropDraftFile(file) {
   clearTimeout(file.waiting); file.waiting = 0
   if (!isEnv(file.path)) inTurn(file, () => api.DropDraft(file.dir, file.path))
 }
+const wraps = () => localStorage.getItem('wrap') === '1'
+function setWrap(on) { localStorage.setItem('wrap', on ? '1' : '0'); edited?.box.wrap(on) }
 const formats = () => localStorage.getItem('format:' + projectDir) === '1'
 async function saveFile() {
   const file = edited
@@ -1218,8 +1250,8 @@ $('editopen').onclick = () => {
 function fileActions() {
   const file = edited, dir = projectDir, path = doc, list = []
   if ((isFile() || isMarkdown()) && !IMAGE.test(doc)) for (const name of ides || []) list.push(['Abrir no ' + name, () => api.OpenInIDE(dir, path, file?.box.line() || 1, name).catch(fail)])
-  const wrap = localStorage.getItem('wrap') === '1', format = formats()
-  if (file) list.push(['Quebrar linhas compridas', () => { localStorage.setItem('wrap', wrap ? '0' : '1'); edited?.box.wrap(!wrap) }, wrap])
+  const wrap = wraps(), format = formats()
+  if (file) list.push(['Quebrar linhas compridas', () => setWrap(!wrap), wrap])
   if (file?.formatter) list.push([`Formatar ao salvar, neste projeto (${file.formatter})`, () => localStorage.setItem('format:' + dir, format ? '0' : '1'), format])
   return list
 }

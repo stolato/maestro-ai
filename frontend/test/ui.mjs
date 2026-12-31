@@ -94,7 +94,7 @@ function measure() {
   const bad = [], W = innerWidth, H = innerHeight, page = document.documentElement
   if (Math.max(page.scrollWidth, document.body.scrollWidth) > W) bad.push(`the page scrolls to ${Math.max(page.scrollWidth, document.body.scrollWidth)}`)
   const top = document.querySelector('dialog[open]') || document.body
-  const scrolls = e => { for (let p = e.parentElement; p; p = p.parentElement) if (p.matches('pre, table, #tabs') && p.scrollWidth > p.clientWidth + 1) return true }
+  const scrolls = e => { for (let p = e.parentElement; p; p = p.parentElement) if (p.matches('pre, table, #tabs, #settingsnav') && p.scrollWidth > p.clientWidth + 1) return true }
   for (const e of top.querySelectorAll('button, input, select, textarea, h1, h2, label, form, #hint, .box')) {
     const r = e.getBoundingClientRect()
     if (r.width && r.height && getComputedStyle(e).visibility !== 'hidden' && !scrolls(e) && (r.left < -1 || r.right > W + 1)) bad.push(`${e.tagName.toLowerCase()}#${e.id || e.textContent.slice(0, 20)} goes from ${Math.round(r.left)} to ${Math.round(r.right)}`)
@@ -112,7 +112,7 @@ const BUSY = { busy: true }
 const SCREENS = {
   chat: [{}], busy: [BUSY], request: [{ request: 'question' }], permission: [{ request: 'tool' }], welcome: [{ welcome: true }],
   changes: [BUSY, 'openChanges()'], branch: [BUSY, `(openChanges(), $('branchhere').click())`], document: [{}, `openDoc('README.md')`], file: [{}, `openFile('main.go')`], tree: [{}, `openFile('main.go').then(() => { $('tree').open = true; openTreeMenu('main.go', 9999, 9999) })`], grep: [{}, `openGrep('x')`], sessions: [{}, `(document.body.classList.add('menu'), $('sessionmenu').showPopover())`], tabs: [{}, `openFile('main.go').then(() => openFile('src/um_nome_de_arquivo_bem_comprido_mesmo_para_caber.ts')).then(() => openFile('a.ts'))`], newfile: [{}, `askNew('src/', false)`], find: [{}, 'openFind()'],
-  settings: [BUSY, 'openSettings()'], inbox: [{}, 'openInbox()'], prompts: [{}, 'openPrompts()'], palette: [{}, 'openPalette()'],
+  settings: [BUSY, 'openSettings()'], looks: [{}, `openSettings().then(() => showPane('looks'))`], team: [BUSY, `openSettings().then(() => showPane('team'))`], auto: [{}, `openSettings().then(() => showPane('auto'))`], inbox: [{}, 'openInbox()'], prompts: [{}, 'openPrompts()'], palette: [{}, 'openPalette()'],
   mac: [{ ...BUSY, mac: true }], right: [{ storage: { fileside: 'right' } }],
 }
 const layout = async ([name, [options, go]]) => {
@@ -179,6 +179,23 @@ const ACTIONS = {
     await page.run('openSettings()'); await choose('acceptEdits')
     await page.until(`!$('settingserror').hidden`)
     same('still the old one', await page.run(`$('permission').value`), 'default')
+    await page.close()
+  },
+  async 'the settings are in sections'() {
+    const page = await open()
+    const seen = () => page.run(`[...document.querySelectorAll('#settingspanes section')].filter(s => s.offsetHeight).map(s => s.id)`)
+    await page.click('#settings'); await page.until(`$('settingsbox').open`); same('first', await seen(), ['pane-general'])
+    const size = await page.run(`$('settingsbox').offsetHeight`)
+    await page.click('#settingsnav [data-pane=auto]'); same('one at a time', await seen(), ['pane-auto'])
+    same('same size', await page.run(`$('settingsbox').offsetHeight`), size)
+    same('the command of now', await page.run(`$('setcheckcommand').value`), 'go test ./...')
+    await page.run(`$('setcheckcommand').select()`); await page.type('make test'); await page.key('Enter')
+    await page.until(`$('setchecksaved').textContent.includes('salvo')`)
+    same('saved', [(await page.calls('SetCheck'))[0][1], await page.run(`$('settingsbox').open`)], ['make test', true])
+    await page.click('#setformat'); same('format', await page.run('formats()'), true)
+    await page.click('#settingsnav [data-pane=looks]'); await page.click('#setwrap'); same('wrap', await page.run('wraps()'), true)
+    await page.click('#settingsnav [data-pane=team]'); same('no team', await page.run(`$('propose').offsetHeight > 0`), true)
+    await page.click('#settingsclose'); await page.click('#settings'); await page.until(`$('settingsbox').open`); same('the last one', await seen(), ['pane-team'])
     await page.close()
   },
   async 'commits are sent, then a pull request'() {

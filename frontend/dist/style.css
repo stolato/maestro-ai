@@ -159,14 +159,33 @@ dialog::backdrop { background: #0005; }
 dialog h2 { font-size: 16px; margin: 0; }
 dialog h3 { font-size: 13px; margin: 18px 0 6px; }
 dialog footer { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; }
+/* A fixed size: it does not jump from one section to the next. */
+#settingsbox { width: min(700px, 94vw); padding: 0; overflow: hidden; }
+#settingsbox > header { display: flex; align-items: center; justify-content: space-between; height: auto; padding: 14px 14px 14px 22px; border-bottom: 1px solid var(--line); }
+.panes { display: grid; grid-template-columns: 190px minmax(0, 1fr); height: min(440px, 76vh); }
+#settingsnav { margin: 0; padding: 12px 10px; overflow-y: auto; border-right: 1px solid var(--line); background: var(--side); }
+#settingsnav button { flex: none; border-radius: 6px; font-size: 13px; }
+#settingsnav button:hover { background: var(--hover); }
+#settingsnav button[aria-current] { background: var(--mine); font-weight: 600; }
+#settingsnav small { flex: none; padding: 4px 9px; font-weight: 600; }
+#settingsproject { margin-top: 12px; }
+#settingsnav #version { margin-top: auto; font-weight: 400; }
+#settingspanes { padding: 16px 22px 20px; overflow-y: auto; }
+#settingspanes .hint { margin: 2px 0 16px; }
+#settingspanes .check { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; }
+#settingspanes .check input { margin: 0; translate: 0 1px; accent-color: var(--accent); }
+.choice, #settingspanes :is(#models, #pmmodel) label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 4px 0; }
+.choice span, #settingspanes :is(#models, #pmmodel) label span { flex: 1 1 130px; min-width: 0; overflow-wrap: anywhere; }
+#settingspanes select { flex: 0 1 190px; min-width: 0; }
+#settingspanes label small { color: var(--muted); }
+#setcheck .row { margin-top: 6px; }
+#setcheckcommand { flex: 1; min-width: 0; font-family: ui-monospace, monospace; font-size: 13px; }
+#setchecksaved:empty { display: none; }
+#settingserror { margin-bottom: 12px; color: var(--bad); overflow-wrap: anywhere; }
+#noteam button { margin-top: 10px; }
 #version { color: var(--muted); user-select: text; -webkit-user-select: text; }
 .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
-.choices label { display: grid; grid-template-columns: 1fr 190px; align-items: center; gap: 12px; padding: 4px 0; }
 #log, #doc { zoom: var(--text-zoom, 1); }
-#models label { display: grid; grid-template-columns: 1fr auto 170px; align-items: center; gap: 12px; padding: 4px 0; }
-#propose { margin-top: 10px; }
-#models small { color: var(--muted); }
-#settingserror { color: var(--bad); margin-top: 8px; }
 #usage b { color: var(--text); }
 #usage .high b { color: var(--bad); }
 .bar-track { height: 4px; margin: 4px 0 9px; background: var(--line); border-radius: 2px; overflow: hidden; }
@@ -607,11 +626,13 @@ body:has(> #right:not([hidden])) { grid-template-columns: 272px minmax(0, 1fr) 2
   .menu #side { transition: translate .16s ease-out; } /* visible at once, or it could not take the focus */
 }
 @media (max-width: 520px) {
+  /* The sections go in a row at the top. */
+  .panes { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); height: min(520px, 80vh); }
+  #settingsnav { flex-direction: row; padding: 8px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+  #settingsnav small { display: none; }
+  #settingsnav button { white-space: nowrap; }
+  #settingsbox#settingsbox { padding: 0; }
   dialog { padding: 16px; }
-  .choices label { grid-template-columns: minmax(0, 1fr) 140px; }
-  #models label { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
-  #models label span { overflow-wrap: anywhere; }
-  #models select { grid-column: 1 / -1; }
   #inboxlist { padding: 0 14px; }
   #inboxlist article > header, #welcome li { flex-wrap: wrap; }
   #inboxlist article > header span { flex-basis: 140px; }
