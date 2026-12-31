@@ -798,7 +798,6 @@ joinAsk.onclick = () => {
 joinEnd.onclick = () => askEndTask({ dir: projectDir })
 
 $('newtask').onclick = () => {
-  $('projects').hidePopover()
   const env = files.filter(f => isEnv(f) && !/\.(example|sample|template|dist)$/i.test(f)).length
   $('tasktext').value = $('taskname').value = ''; $('taskmore').open = false; $('taskfault').hidden = true; nameTaskButton()
   $('taskfrom').textContent = `Parte do último commit de ${remoteWork.name || remoteWork.head.slice(0, 7)}.` + (changes.length ? ` ${changes.length === 1 ? 'O arquivo não commitado fica' : `Os ${changes.length} arquivos não commitados ficam`} só aqui.` : '')
