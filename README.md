@@ -52,7 +52,7 @@ As perguntas do PM viram múltipla escolha, com revisão antes de enviar. Pedido
 
 ### Revisar o que mudou
 
-Veja as mudanças não commitadas por pasta, com o código colorido como em um editor.
+Veja as mudanças não commitadas por pasta, com o código colorido como em um editor. O commit fica sempre à mão, embaixo dos arquivos.
 
 - Comentar as linhas do diff clicando no número, e enviar todos os comentários de uma vez ao PM.
 - Rodar um comando seu, como os testes, quando uma resposta termina e algo mudou. O resultado aparece nas mudanças e na notificação, e um botão manda o erro ao PM.

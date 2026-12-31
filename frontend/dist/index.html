@@ -79,6 +79,14 @@
     <form id="request" class="request" aria-label="Pedido do agente" hidden></form>
     <section id="queue" aria-label="Fila de mensagens" hidden><header><span role="status"></span><button id="queueauto" type="button" hidden>Continuar sozinho</button><button id="queuego" type="button">Continuar</button></header><ol></ol></section>
     <section id="review" aria-label="Comentários da revisão" hidden><header><span role="status"></span><button id="reviewqueue" type="button" title="Envia quando o trabalho atual terminar">Pôr na fila</button><button id="reviewsend" type="button" class="primary">Enviar ao PM</button></header><ol></ol></section>
+    <div id="commitarea" hidden>
+      <p id="commitdone" role="status" hidden></p>
+      <form id="commit">
+        <p id="commitfault" class="fault" role="alert" hidden></p>
+        <div class="row"><textarea id="commitmsg" rows="1" aria-label="Mensagem do commit" aria-describedby="commithint" placeholder="Mensagem do commit"></textarea><button id="commitsuggest" type="button" title="O Haiku lê o diff dos arquivos marcados. Gasta um pouco do seu limite.">Sugerir mensagem</button><button id="commitgo" class="primary" title="Guarda os arquivos marcados no histórico do git. Fica só neste computador até você enviar (push).">Commitar</button></div>
+        <p id="commithint" class="hint" role="status"></p>
+      </form>
+    </div>
     <p id="editfault" class="fault" role="alert" hidden></p>
     <p id="edithint" class="hint" hidden></p>
     <button id="editsave" type="button" class="primary" title="Salvar (⌘S)" hidden>Salvar</button>
@@ -133,26 +141,10 @@
     <details id="checkoutput" hidden><summary>Saída</summary><pre tabindex="0"></pre></details>
     <p id="checkfault" class="fault" role="alert" hidden></p>
   </section>
-  <p id="commitdone" role="status" hidden></p>
-  <form id="commit">
-    <b>Fazer um commit</b>
-    <p class="hint">Guarda no histórico do git os arquivos marcados. Fica só neste computador até você enviar (push).</p>
-    <textarea id="commitmsg" rows="2" aria-label="Mensagem do commit" placeholder="Mensagem do commit"></textarea>
-    <div class="row"><button id="commitgo" class="primary">Commitar</button><button id="commitsuggest" type="button" title="O Haiku lê o diff dos arquivos marcados. Gasta um pouco do seu limite.">Sugerir mensagem</button><span id="commithint" class="hint" role="status"></span></div>
-    <p id="commitfault" class="fault" role="alert" hidden></p>
-    <label><input type="checkbox" id="commitall"> arquivos</label>
-  </form>
-  <section id="branches" aria-label="Branch" hidden>
-    <div class="row"><label for="branchlist">Branch</label><select id="branchlist"></select><button id="branchnew" type="button">Nova branch</button></div>
-    <form id="branchform" hidden>
-      <div class="row"><input id="branchname" type="text" aria-label="Nome da nova branch" placeholder="feat/minha-ideia" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="primary">Criar</button><button id="branchcancel" type="button" class="quiet">Cancelar</button></div>
-      <p class="hint">Começa de onde você está. O que ainda não foi commitado vai junto.</p>
-    </form>
-    <p id="branchfault" class="fault" role="alert" hidden></p>
-  </section>
+  <label id="pickall"><input type="checkbox" id="commitall"> arquivos</label>
   <section id="push" aria-label="Receber e enviar commits" hidden>
     <div class="row"><span id="pushtext" role="status"></span><button id="pullgo" type="button" class="primary"></button><button id="pullask" type="button" class="primary"></button><button id="pushgo" type="button" class="primary"></button><button id="pushrequest" type="button" title="Abre a página no navegador, para você revisar e criar">Abrir pull request</button><button id="fetchgo" type="button" class="quiet" title="Consulta o que há de novo no remoto">Verificar</button></div>
-    <ul id="pushlist"></ul>
+    <details id="pushmore" hidden><summary>Commits</summary><ul id="pushlist"></ul></details>
     <p id="pushfault" class="fault" role="alert" hidden></p>
   </section>
 </div>

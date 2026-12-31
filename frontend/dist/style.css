@@ -372,11 +372,12 @@ button.quiet { border-color: transparent; background: none; color: var(--muted);
 #review header span { flex: 1; }
 #review li button:first-child { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #review li b { color: var(--text); font-weight: 600; }
-#commit { padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--side); }
-#commit textarea { display: block; width: 100%; margin: 8px 0; resize: none; field-sizing: content; min-height: 56px; max-height: 30vh; }
-#commit label { margin-top: 12px; display: flex; align-items: center; gap: 8px; }
-#commit input { margin: 0; accent-color: var(--accent); }
-#commitfault { margin-top: 8px; }
+#commitarea { padding-top: 12px; }
+#commitarea[hidden] { display: none; }
+#commit textarea { flex: 1 1 220px; min-width: 0; padding: 6px 10px; resize: none; field-sizing: content; max-height: 30vh; }
+#pickall { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding-left: 14px; }
+#pickall input { margin: 0; accent-color: var(--accent); }
+#commitfault { margin-bottom: 8px; }
 #discard p { margin-top: 10px; overflow-wrap: anywhere; }
 #discard footer { justify-content: flex-end; gap: 8px; }
 #discardyes { border-color: var(--bad); color: var(--bad); font-weight: 600; }
@@ -398,7 +399,13 @@ button.quiet { border-color: transparent; background: none; color: var(--muted);
 #promptform textarea { display: block; width: 100%; margin: 8px 0; resize: vertical; max-height: 30vh; }
 #promptfault { margin-bottom: 8px; }
 
-#check { margin-bottom: 10px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 8px; }
+/* What was checked and what is to be sent: one line each, which open. */
+#check, #push { padding: 4px 4px 4px 14px; border: 1px solid var(--line); font-size: 13px; }
+#check { border-radius: 8px 8px 0 0; }
+#check:has(+ #push[hidden]) { border-radius: 8px; }
+#push { border-top: 0; border-radius: 0 0 8px 8px; }
+:is(#check, #push) .row { min-height: 32px; }
+:is(#check, #push) button { padding: 4px 10px; font-size: 13px; }
 #check .row { align-items: center; }
 #checktext { flex: 1; }
 #checktext.ok { color: var(--run); }
@@ -406,7 +413,7 @@ button.quiet { border-color: transparent; background: none; color: var(--muted);
 #checktext.stale { color: var(--warn); }
 #checkform { margin-top: 8px; }
 #checkcommand { flex: 1; min-width: 0; font-family: ui-monospace, monospace; font-size: 13px; }
-#checkoutput summary { color: var(--muted); font-size: 12.5px; }
+:is(#checkoutput, #pushmore) summary { color: var(--muted); font-size: 12.5px; }
 #checkoutput pre { max-height: 40vh; margin: 6px 0 0; overflow: auto; font: 12.5px/1.5 ui-monospace, monospace; white-space: pre-wrap; }
 #changes b.ok::after { content: " ✓" / ""; color: var(--run); }
 #changes b.failed::after { content: " ✗" / ""; color: var(--bad); }
@@ -425,18 +432,12 @@ button.quiet { border-color: transparent; background: none; color: var(--muted);
 #searchlist [role=option] span { display: block; font-size: 13px; overflow-wrap: anywhere; }
 #searchlist mark { background: light-dark(#fde68a, #5c4700); color: inherit; border-radius: 2px; }
 .sought { outline: 2px solid var(--accent); outline-offset: 3px; }
-#commit .row { align-items: center; }
-#commit .hint { margin-top: 2px; }
+#commit .row { align-items: end; }
+#commit .hint { margin-top: 6px; }
+#commit .hint:empty { display: none; }
 #commitdone { margin-bottom: 10px; padding: 9px 14px; border: 1px solid var(--run); border-radius: 8px; color: var(--run); overflow-wrap: anywhere; }
-#push { margin-top: 10px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 8px; }
 #push .row { align-items: center; }
 #pushtext { flex: 1; }
-#branches { margin-bottom: 10px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 8px; }
-#branches .row { align-items: center; }
-#branchform { margin-top: 8px; }
-#branchlist { text-overflow: ellipsis; }
-#branchname { flex: 1 1 180px; min-width: 0; }
-#branchfault { margin-top: 8px; }
 #pushlist { margin: 6px 0 0; padding-left: 20px; color: var(--muted); font-size: 13px; }
 #pushfault { margin-top: 8px; }
 #askdoc, #editopen, #editsave, #editdrop, #editcompare { margin-top: 12px; }
@@ -548,7 +549,7 @@ body:has(> #right:not([hidden])) { grid-template-columns: 272px minmax(0, 1fr) 2
 
 /* Narrow windows. What is inside the conversation follows its own width (@container), which depends on the sidebar. */
 #menu, #shade { display: none; }
-.request .row, #check .row, #commit .row, #push .row, #branchform .row, #promptform .row, #review header { flex-wrap: wrap; }
+.request .row, #check .row, #commit .row, #push .row, #promptform .row, #review header { flex-wrap: wrap; }
 #checktext, #pushtext, #checkcommand, #promptname { flex-basis: 180px; }
 @container main (max-width: 700px) {
   #hint { display: none; } /* still read by screen readers, as the description of the message box */

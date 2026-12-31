@@ -343,6 +343,7 @@ function render() {
   $('blocked').hidden = state.owner !== 'outside'
   $('send').disabled = !sid || state.owner === 'outside' || uploading > 0 || (!$('text').value.trim() && !attached.length)
   $('composer').hidden = !!doc
+  $('commitarea').hidden = doc !== CHANGES
   $('foot').classList.toggle('slim', !!doc)
   $('askdoc').hidden = !doc || doc === CHANGES
   renderEdit()
@@ -530,7 +531,7 @@ async function loadProject(dir, id = '', title = '') {
   $('project').textContent = dir ? dir.split('/').pop() : 'Escolher projeto…'
   projectDir = dir; docs = []; setFiles([], null); openDirs.clear()
   loadReview(); loadPrompts().catch(fail)
-  remoteWork = {}; branchNames = []; pushFault.hidden = true; closeBranchForm(); renderPush(); renderBranches()
+  remoteWork = {}; branchNames = []; pushFault.hidden = true; renderPush(); renderBranches()
   check = {}; checkEditing = false; renderCheck(); refreshCheck().catch(fail)
   if (!dir) return
   render()
@@ -1427,7 +1428,7 @@ function renderChanges() {
     d.ontoggle = () => { if (d.open && !pre.childNodes.length) load() }
     return d
   })])
-  sync($('doc'), nodes.length ? [branchBox, checkBox, commitDone, commitBox, pushBox, ...nodes] : [branchBox, checkBox, commitDone, el('p', { textContent: 'Tudo commitado.' }), pushBox])
+  sync($('doc'), [checkBox, pushBox, ...(nodes.length ? [pickAll, ...nodes] : [el('p', { textContent: 'Tudo commitado.' })])])
   renderCommit(); renderPush()
   $('doc').scrollTop = top
 }
@@ -1616,10 +1617,11 @@ setInterval(() => refreshCheck().catch(() => {}), 3000)
 
 // --- Commit the chosen files, or throw away what changed in one
 // Held here: the box is out of the page while something else is on screen.
-const commitBox = $('commit'), [commitAll, commitMsg, commitGo, commitSuggest, commitFault, commitHint, commitDone] = ['commitall', 'commitmsg', 'commitgo', 'commitsuggest', 'commitfault', 'commithint', 'commitdone'].map($)
+const pickAll = $('pickall'), commitBox = $('commit'), [commitAll, commitMsg, commitGo, commitSuggest, commitFault, commitHint, commitDone] = ['commitall', 'commitmsg', 'commitgo', 'commitsuggest', 'commitfault', 'commithint', 'commitdone'].map($)
 let committing = '' // what is going on: commit or suggest
 const chosenFiles = () => changes.filter(c => !left.has(c.path))
 function renderCommit() {
+  commitBox.hidden = !changes.length
   const n = chosenFiles().length
   for (const x of $('doc').querySelectorAll('.pick')) x.checked = !left.has(x.closest('.file').dataset.path)
   commitAll.checked = n > 0 && n === changes.length; commitAll.indeterminate = n > 0 && n < changes.length
@@ -1629,7 +1631,7 @@ function renderCommit() {
   commitSuggest.disabled = !!committing || !n
   commitMsg.readOnly = !!committing
   commitAll.nextSibling.textContent = ` ${n} de ${changes.length} ${changes.length === 1 ? 'arquivo marcado' : 'arquivos marcados'}`
-  const hint = committing === 'suggest' ? 'Lendo as mudanças…' : committing ? '' : !n ? 'Marque ao menos um arquivo na lista abaixo.' : !commitMsg.value.trim() ? 'Falta a mensagem: escreva ou peça uma sugestão.' : ''
+  const hint = committing === 'suggest' ? 'Lendo as mudanças…' : committing ? '' : !n ? 'Marque ao menos um arquivo na lista.' : !commitMsg.value.trim() ? 'Falta a mensagem: escreva ou peça uma sugestão.' : ''
   if (commitHint.textContent !== hint) commitHint.textContent = hint
 }
 commitAll.onchange = e => { left.clear(); if (!e.target.checked) changes.forEach(c => left.add(c.path)); renderCommit() }
@@ -1674,7 +1676,7 @@ const pushBox = $('push'), [pushText, pullGo, pullAsk, pushGo, pushRequest, fetc
 let remoteWork = {}, remoteStep = '' // what is going on: fetch, pull or push
 const asked = new Map() // when the remote of each project was last asked, and if it failed
 async function refreshBranch() {
-  const dir = projectDir, [b, list] = dir ? await Promise.all([api.Branch(), doc === CHANGES || branchMenu.matches(':popover-open') ? api.Branches() : null]) : [{}]
+  const dir = projectDir, [b, list] = dir ? await Promise.all([api.Branch(), branchMenu.matches(':popover-open') ? api.Branches() : null]) : [{}]
   if (dir !== projectDir) return
   remoteWork = b; if (list) branchNames = list
   showChangesButton(); renderPush(); renderBranches(); markCommitted()
@@ -1701,7 +1703,7 @@ function renderPush() {
   fetchGo.textContent = remoteStep === 'fetch' ? 'Verificando…' : 'Verificar'
   const some = (list, n, what) => [...(list || []).map(x => `${what}: ${x}`), ...(n > list?.length ? [`e mais ${n - list.length} para ${what.toLowerCase()}`] : [])]
   const lines = [...some(incoming, behind, 'Receber'), ...some(commits, ahead, 'Enviar')]
-  pushList.hidden = !lines.length
+  $('pushmore').hidden = !lines.length
   if (pushList.dataset.key !== JSON.stringify(lines)) { pushList.dataset.key = JSON.stringify(lines); pushList.replaceChildren(...lines.map(textContent => el('li', { textContent }))) }
 }
 async function remoteDo(step, call) {
@@ -1737,24 +1739,14 @@ setInterval(() => refreshBranch().catch(() => {}), 5000)
 setInterval(() => askRemoteIfOld(5 * 60000), 30000)
 
 // --- Go to another branch, or start one
-const branchMenu = $('branchmenu'), branchBox = $('branches'), [branchList, branchNew, branchForm, branchName, branchFault] = ['branchlist', 'branchnew', 'branchform', 'branchname', 'branchfault'].map($)
+const branchMenu = $('branchmenu'), branchFault = $('branchmenufault')
 let branchNames = [], switching = false
 function renderBranches() {
   const { name, head } = remoteWork
-  branchBox.hidden = !head
-  branchList.disabled = branchNew.disabled = switching
   const label = name || (head ? 'commit ' + head.slice(0, 7) : '')
   $('branchhere').hidden = !head
   if ($('branchhere').lastElementChild.textContent !== label) $('branchhere').lastElementChild.textContent = label
   $('branchhere').title = $('branchhere').ariaLabel = `Branch: ${label}. Clique para trocar`
-  const key = JSON.stringify([name, head && !name && head, branchNames])
-  if (!head || branchList.dataset.key === key) return // rebuilding would close the list
-  branchList.dataset.key = key
-  const here = branchNames.filter(b => !b.remote), there = branchNames.filter(b => b.remote)
-  if (name && !here.some(b => b.name === name)) here.unshift({ name })
-  const group = there.length ? el('optgroup', { label: 'Só em ' + there[0].remote }, ...there.map(b => new Option(b.name, b.name))) : ''
-  branchList.replaceChildren(...(name ? [] : [new Option(`nenhuma (commit ${head.slice(0, 7)})`, '')]), ...here.map(b => new Option(b.name, b.name)), group)
-  branchList.value = name || ''
 }
 // The menu at the top of every screen. One field finds a branch or names a new one.
 function renderBranchMenu() {
@@ -1775,7 +1767,7 @@ branchMenu.onbeforetoggle = e => {
   const r = $('branchhere').getBoundingClientRect(), width = Math.min(320, innerWidth - 24)
   branchMenu.style.left = Math.max(12, Math.min(r.left, innerWidth - width - 12)) + 'px'
   branchMenu.style.top = r.bottom + 4 + 'px'
-  $('branchfind').value = ''; $('branchmenufault').hidden = true
+  $('branchfind').value = ''; branchFault.hidden = true
   renderBranchMenu()
 }
 branchMenu.ontoggle = e => {
@@ -1783,22 +1775,19 @@ branchMenu.ontoggle = e => {
   $('branchfind').focus()
   refreshBranch().then(renderBranchMenu).catch(fail)
 }
-$('branchfind').oninput = () => { spaceless($('branchfind')); $('branchmenufault').hidden = true; renderBranchMenu() }
+$('branchfind').oninput = () => { spaceless($('branchfind')); branchFault.hidden = true; renderBranchMenu() }
 $('branchfind').onkeydown = e => { if (e.key === 'Enter' && $('branchfind').value) { e.preventDefault(); $('branchoptions').querySelector($('branchfind').value === remoteWork.name ? 'button' : 'button:not([aria-current])')?.click() } }
-function closeBranchForm() { branchForm.hidden = true; branchNew.hidden = false; branchName.value = ''; branchFault.hidden = true }
 async function switchBranch(name, create) {
   if (switching) return
   const dir = projectDir
   let done = false
-  switching = true; branchFault.hidden = $('branchmenufault').hidden = true; renderBranches(); renderBranchMenu()
+  switching = true; branchFault.hidden = true; renderBranchMenu()
   try {
     await api.SwitchBranch(dir, name, create)
     done = true
-    if (dir === projectDir) { closeBranchForm(); commitDone.hidden = pushFault.hidden = true }
-  } catch (e) { if (dir === projectDir) for (const x of [branchFault, $('branchmenufault')]) { x.textContent = String(e); x.hidden = false } }
+    if (dir === projectDir) commitDone.hidden = pushFault.hidden = true
+  } catch (e) { if (dir === projectDir) { branchFault.textContent = String(e); branchFault.hidden = false } }
   switching = false
-  if (dir === projectDir) branchList.value = remoteWork.name || ''
-  renderBranches()
   await refreshBranch().catch(() => {})
   renderBranchMenu()
   refreshChanges().catch(() => {}); refreshDocs().catch(() => {})
@@ -1809,13 +1798,7 @@ async function switchBranch(name, create) {
   }).catch(() => {})
   return done
 }
-branchList.onchange = () => { if (branchList.value) switchBranch(branchList.value, false) }
-branchNew.onclick = () => { branchForm.hidden = false; branchNew.hidden = true; branchName.focus() }
 const spaceless = input => { const at = input.selectionStart; input.value = input.value.replace(/\s/g, '-'); input.setSelectionRange(at, at) } // git takes no spaces
-branchName.oninput = () => spaceless(branchName)
-branchName.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); $('branchcancel').click() } }
-branchForm.onsubmit = e => { e.preventDefault(); if (branchName.value) switchBranch(branchName.value, true) }
-$('branchcancel').onclick = () => { closeBranchForm(); branchNew.focus() }
 
 function askDiscard(c) {
   const dir = projectDir
