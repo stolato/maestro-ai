@@ -50,13 +50,15 @@ Troque de projeto pelo menu no nome dele, e os agentes do anterior continuam. O 
 
 Ao lado do botão de nova conversa, **Nova tarefa em paralelo** pede só o que deve ser feito. O app dá o nome, cria uma pasta e uma branch só para ela (um *worktree* do git) e o PM começa, em uma conversa própria. Ninguém mexe nos arquivos do outro.
 
-<img src="docs/tarefas.png" width="760" alt="Projeto com duas tarefas em paralelo na lateral, uma trabalhando e outra esperando uma decisão, e a barra que diz onde está o trabalho da tarefa aberta">
+<img src="docs/tarefas.png" width="760" alt="Projeto com três tarefas em paralelo na lateral: uma terminou, outra trabalha e outra espera uma decisão. Acima da caixa de mensagem, a barra diz que o trabalho está só na tarefa, com o botão Concluir">
 
 - As tarefas aparecem na lateral, com o que cada uma está fazendo. Um clique troca de uma para outra.
 - A tarefa parte do último commit da branch atual. O `.env` só é copiado se você marcar.
 - Um comando seu, como `npm install`, pode preparar cada tarefa nova. Você escolhe em **Ajustes → Automação**.
 - Uma barra na conversa diz onde está o trabalho: só na tarefa, ou já no projeto. **Concluir…** faz o commit, com a mensagem sugerida, e junta na branch do projeto, só no seu computador. Se houver conflito, nada muda no projeto, e um botão pede ao PM para resolver dentro da tarefa. Se preferir, envie a branch e abra o pull request.
 - Encerrar apaga a pasta, mas só se não houver nada por commitar, salvar, responder ou na fila. A branch fica se tiver commits que o projeto ainda não tem.
+
+<img src="docs/concluir.png" width="460" alt="Janela para concluir a tarefa: os arquivos que mudaram, a mensagem do commit já sugerida e o botão para commitar e juntar em main">
 
 ### Decidir passo a passo
 
@@ -205,6 +207,7 @@ No Linux, use `Ctrl` no lugar de `⌘`.
 | `⌥⌘F` | Buscar nos arquivos do projeto |
 | `⌃Tab` | Ir para a próxima aba |
 | `⌘P` | Abrir um arquivo pelo nome |
+| `⌥⌘B` | Ver quem mudou a linha do cursor |
 | `⌘K` | Ir para um projeto, conversa, agente, documento ou arquivo |
 | `⌘I` | Pendências de todos os projetos |
 | `⌘F` | Buscar na conversa |
