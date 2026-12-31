@@ -44,7 +44,6 @@ aside { background: var(--side); border-right: 1px solid var(--line); padding: 5
 #projects, #sessionmenu { position: fixed; inset: auto; width: min(320px, 100vw - 24px); max-height: 70vh; overflow-y: auto; margin: 0; padding: 8px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px #0004; }
 #projects nav, #sessionmenu nav { margin: 0; padding: 0; }
 #pick, #sessionsearch { width: 100%; margin-top: 8px; }
-#newtask { width: 100%; margin-top: 6px; }
 #projectlist .task { padding-left: 26px; }
 #tasks { flex: none; max-height: 132px; overflow-y: auto; padding-block: 0; }
 #tasks[hidden] { display: none; }

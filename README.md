@@ -48,7 +48,7 @@ Troque de projeto pelo menu no nome dele, e os agentes do anterior continuam. O 
 
 ### Trabalhar em paralelo no mesmo projeto
 
-No menu do projeto, **Nova tarefa em paralelo** pede só o que deve ser feito. O app dá o nome, cria uma pasta e uma branch só para ela (um *worktree* do git) e o PM começa, em uma conversa própria. Ninguém mexe nos arquivos do outro.
+Ao lado do botão de nova conversa, **Nova tarefa em paralelo** pede só o que deve ser feito. O app dá o nome, cria uma pasta e uma branch só para ela (um *worktree* do git) e o PM começa, em uma conversa própria. Ninguém mexe nos arquivos do outro.
 
 <img src="docs/tarefas.png" width="760" alt="Projeto com duas tarefas em paralelo na lateral, uma trabalhando e outra esperando uma decisão, e o botão para juntar a tarefa aberta na branch main">
 

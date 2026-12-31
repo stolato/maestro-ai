@@ -196,7 +196,7 @@ const ACTIONS = {
       return Promise.all([refreshProjects(), refreshBranch(), refreshChanges()]).then(() => { files.push('.env', '.env.example') })
     })
     same('none yet', await page.run(`$('tasks').hidden && !$('newtask').hidden`), true)
-    await page.click('#project'); await page.shot('projects'); await page.click('#newtask'); same('what stays', await page.run(`[$('taskfrom').textContent.includes('2 arquivos não commitados'), $('taskenv').checked, $('taskenvrow').textContent.trim()]`), [true, false, 'Copiar o arquivo .env para lá'])
+    await page.click('#project'); await page.shot('projects'); await page.click('#project'); await page.click('#newtask'); same('what stays', await page.run(`[$('taskfrom').textContent.includes('2 arquivos não commitados'), $('taskenv').checked, $('taskenvrow').textContent.trim()]`), [true, false, 'Copiar o arquivo .env para lá'])
     await page.click('#taskyes'); same('needs a request', (await page.calls('NewTask')).length, 0)
     await page.run(`$('taskmore').open = true; $('taskname').focus()`); await page.type('ruim'); await page.key('Enter'); await page.until(`!$('taskfault').hidden`)
     await page.run(`$('taskname').select()`); await page.type('meu cupom'); await page.click('#taskenv'); await page.run(`$('taskname').focus()`); await page.key('Enter')
