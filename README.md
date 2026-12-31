@@ -49,6 +49,8 @@ Troque de projeto pelo menu no nome dele, e os agentes do anterior continuam. O 
 
 No menu do projeto, **Nova tarefa em paralelo** cria uma pasta e uma branch só para ela (um *worktree* do git), com conversa e agentes próprios. Ninguém mexe nos arquivos do outro.
 
+<img src="docs/tarefas.png" width="760" alt="Projeto com duas tarefas em paralelo na lateral, uma trabalhando e outra esperando uma decisão, e o botão para juntar a tarefa aberta na branch main">
+
 - As tarefas aparecem na lateral, com o que cada uma está fazendo. Um clique troca de uma para outra.
 - A tarefa parte do último commit da branch atual. O `.env` só é copiado se você marcar.
 - Um comando seu, como `npm install`, pode preparar cada tarefa nova. Você escolhe em **Ajustes → Automação**.
