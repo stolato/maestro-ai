@@ -13,13 +13,14 @@ import (
 	"time"
 )
 
-// Folders lists the project's empty folders, each with a / at the end: git, and so Files, only knows about files.
+// Folders lists the project's empty folders, each with a / at the end: git, and so Files, only knows about files. It is
+// null when the project is not in a git repository, where the list of files does not work.
 func (a *App) Folders() []string {
 	project := a.Project()
 	out := []string{}
 	fresh, err := gitIn(project, "ls-files", "-o", "--exclude-standard", "--directory", "-z")
 	if err != nil {
-		return out
+		return nil
 	}
 	list, _ := gitIn(project, "ls-files", "-oi", "--exclude-standard", "--directory", "-z")
 	ignored := strings.Split(string(list), "\x00")

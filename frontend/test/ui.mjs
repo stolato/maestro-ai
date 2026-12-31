@@ -94,7 +94,7 @@ function measure() {
   const bad = [], W = innerWidth, H = innerHeight, page = document.documentElement
   if (Math.max(page.scrollWidth, document.body.scrollWidth) > W) bad.push(`the page scrolls to ${Math.max(page.scrollWidth, document.body.scrollWidth)}`)
   const top = document.querySelector('dialog[open]') || document.body
-  const scrolls = e => { for (let p = e.parentElement; p; p = p.parentElement) if (p.matches('pre, table') && p.scrollWidth > p.clientWidth + 1) return true }
+  const scrolls = e => { for (let p = e.parentElement; p; p = p.parentElement) if (p.matches('pre, table, #tabs') && p.scrollWidth > p.clientWidth + 1) return true }
   for (const e of top.querySelectorAll('button, input, select, textarea, h1, h2, label, form, #hint, .box')) {
     const r = e.getBoundingClientRect()
     if (r.width && r.height && getComputedStyle(e).visibility !== 'hidden' && !scrolls(e) && (r.left < -1 || r.right > W + 1)) bad.push(`${e.tagName.toLowerCase()}#${e.id || e.textContent.slice(0, 20)} goes from ${Math.round(r.left)} to ${Math.round(r.right)}`)
@@ -111,7 +111,7 @@ const SIZES = [[320, 640], [390, 800], [480, 700], [598, 1392], [719, 700], [720
 const BUSY = { busy: true }
 const SCREENS = {
   chat: [{}], busy: [BUSY], request: [{ request: 'question' }], permission: [{ request: 'tool' }], welcome: [{ welcome: true }],
-  changes: [BUSY, 'openChanges()'], branch: [BUSY, `(openChanges(), $('branchnew').click())`], document: [{}, `openDoc('README.md')`], file: [{}, `openFile('main.go')`], tree: [{}, `openFile('main.go').then(() => { $('tree').open = true; openTreeMenu('main.go', 9999, 9999) })`], newfile: [{}, `askNew('src/', false)`], find: [{}, 'openFind()'],
+  changes: [BUSY, 'openChanges()'], branch: [BUSY, `(openChanges(), $('branchnew').click())`], document: [{}, `openDoc('README.md')`], file: [{}, `openFile('main.go')`], tree: [{}, `openFile('main.go').then(() => { $('tree').open = true; openTreeMenu('main.go', 9999, 9999) })`], grep: [{}, `openGrep('x')`], tabs: [{}, `openFile('main.go').then(() => openFile('src/um_nome_de_arquivo_bem_comprido_mesmo_para_caber.ts')).then(() => openFile('a.ts'))`], newfile: [{}, `askNew('src/', false)`], find: [{}, 'openFind()'],
   settings: [BUSY, 'openSettings()'], inbox: [{}, 'openInbox()'], prompts: [{}, 'openPrompts()'], palette: [{}, 'openPalette()'],
   mac: [{ ...BUSY, mac: true }], right: [{ storage: { fileside: 'right' } }],
 }
@@ -244,7 +244,7 @@ const ACTIONS = {
     same('hidden', await page.run(`[$('editopen').textContent, !!edited, $('editsave').hidden]`), ['Mostrar e editar', false, true])
     await page.click('#editopen'); await page.until(`document.activeElement.matches('.cm-content')`)
     await page.type('X')
-    await page.run(`open('')`); same('elsewhere', await page.run(`[!!edited, unsavedFiles.size]`), [false, 1])
+    await page.run(`open('')`); same('elsewhere', await page.run(`[!!edited, everyFile().filter(f => f.dirty).length]`), [false, 1])
     await page.run(`openPath('.env')`); await page.until(`edited`)
     same('kept', await page.run(`edited.box.text()`), 'XURL=a\n')
     await page.click('#editsave'); await page.until(`$('editfault').textContent === 'mudou no disco'`)
@@ -374,6 +374,102 @@ const ACTIONS = {
       })), [[300, 0, true], [300, 0, true]])
       await page.shot('tree-title-' + side)
     }
+    await page.close()
+  },
+  async 'each file opens in its own tab'() {
+    const page = await open()
+    const names = () => page.run(`[...$('tabs').children].map(t => t.title + (t.querySelector('.unsaved') ? '*' : '') + (t.querySelector('[aria-current]') ? '<' : ''))`)
+    await page.run(() => { window.reply.EditFile = (d, p) => Array.from({ length: 300 }, (_, i) => p + i).join('\n'); return openPath('a/x.ts') }); await page.until(`edited`)
+    await page.run(() => { document.querySelector('.cm-scroller').scrollTop = 2000 })
+    await page.run(`openPath('b/x.ts')`); await page.until(`edited?.path === 'b/x.ts'`); await page.type('Z')
+    await page.run(`openPath('README.md')`); await page.until(`doc === 'README.md'`)
+    await page.run(`openPath('a/x.ts')`); await page.until(`edited?.path === 'a/x.ts'`)
+    same('one for each', await names(), ['a/x.ts<', 'b/x.ts*', 'README.md'])
+    await page.until(`Math.abs(document.querySelector('.cm-scroller').scrollTop - 2000) < 30`)
+    await page.shot('tabs')
+    await page.run(`open('')`); same('over the conversation', await names(), ['a/x.ts', 'b/x.ts*', 'README.md'])
+    const key = (key, more) => page.run((key, more) => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more })) }, key, more)
+    await key('Tab', { ctrlKey: true }); await page.until(`doc === 'a/x.ts'`)
+    await key('Tab', { ctrlKey: true, shiftKey: true }); await page.until(`doc === 'README.md'`)
+    await page.run(`closeTab('README.md')`); await page.until(`edited?.path === 'b/x.ts'`)
+    await page.run(`closeTab('b/x.ts')`); same('asks', await page.run(`$('discard').open`), true)
+    await page.click('#discardyes'); await page.until(`edited?.path === 'a/x.ts'`)
+    same('left', await names(), ['a/x.ts<'])
+    same('remembered', await page.run(`localStorage.getItem('tabs:' + projectDir)`), '["a/x.ts"]')
+    await page.run(`closeTab('a/x.ts')`); same('none', await page.run(`[$('tabs').hidden, doc, document.querySelectorAll('.cm-editor').length]`), [true, '', 0])
+    await page.close()
+  },
+  async 'what is not saved comes back when the app opens again'() {
+    const page = await open()
+    await page.run(() => openPath('main.go')); await page.until(`edited`); await page.type('X')
+    await page.until(`window.calls.some(c => c[0] === 'KeepDraft') && !edited.waiting`)
+    same('kept', (await page.calls('KeepDraft')).at(-1)[0], { dir: await page.run('projectDir'), path: 'main.go', before: 'URL=a\r\n', text: 'XURL=a\n' })
+    same('quitting does not ask', (await page.calls('SetEditing')).at(-1), [false])
+    await page.run(() => { openTabs.clear(); open(''); window.reply.Drafts = dir => [{ dir, path: 'main.go', before: 'URL=a\r\n', text: 'VOLTOU' }]; return restoreTabs(projectDir) })
+    same('marked', await page.run(`[...$('tabs').querySelectorAll('.unsaved')].length`), 1)
+    await page.run(`openPath('main.go')`); await page.until(`edited?.box`)
+    same('back', await page.run(`[edited.box.text(), edited.dirty]`), ['VOLTOU', true])
+    await page.run(`edited.box.focus()`); await page.click('#editdrop'); await page.until(`window.calls.some(c => c[0] === 'DropDraft') && !edited.dirty`)
+    await page.close()
+  },
+  async 'two versions of a file are compared and joined'() {
+    const page = await open()
+    await page.run(() => { window.disk = 'a\nb\nc\n'; window.reply.EditFile = () => window.disk; window.reply.SaveFile = (d, p, before, text) => { if (before !== window.disk) throw 'mudou'; return window.disk = text }; return openPath('main.go') })
+    await page.until(`edited`); await page.type('meu ')
+    await page.run(() => { window.disk = 'a\nb\nc do agente\n' })
+    await page.click('#editsave'); await page.until(`!$('editcompare').hidden`)
+    await page.click('#editcompare'); await page.until(`comparing`)
+    await page.shot('compare')
+    await page.run(`$('comparebox').querySelectorAll('.cm-merge-revert button')[1].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))`)
+    await page.click('#compareyes'); await page.until(`window.disk === 'meu a\\nb\\nc do agente\\n'`)
+    await page.until(`!edited.dirty && $('editcompare').hidden && $('editfault').hidden`)
+    await page.close()
+  },
+  async 'undoing everything in a file that changed shows the new version'() {
+    const page = await open()
+    await page.run(() => { window.disk = 'a\n'; window.reply.ReadFile = () => ({ updated: 5, lines: [] }); window.reply.EditFile = () => window.disk; return openPath('main.go') }); await page.until(`edited`); await page.type('x')
+    await page.run(() => { window.disk = 'novo\n'; edited.stale = true; edited.box.put('a\n', true); return openFile(doc, 0, shown.updated) })
+    await page.until(`edited.box.text() === 'novo\\n' && !edited.dirty`)
+    await page.close()
+  },
+  async 'a file is formatted when saved, if asked'() {
+    const page = await open()
+    await page.run(() => { window.reply.Formatter = () => 'Prettier'; window.reply.Format = (d, p, text) => text.toUpperCase(); window.reply.SaveFile = (d, p, b, text) => text; window.reply.EditFile = () => 'abc\n'; return openPath('main.go') })
+    await page.until(`edited && !$('editformat').hidden`); await page.type('x'); await page.click('#editsave'); await page.until(`!edited.dirty && !edited.saving`)
+    same('off', (await page.calls('SaveFile')).at(-1)[3], 'xabc\n')
+    await page.click('#editformat'); await page.run(`edited.box.focus()`); await page.type('y'); await page.click('#editsave'); await page.until(`!edited.dirty && !edited.saving`)
+    same('on', (await page.calls('SaveFile')).at(-1)[3], 'XYABC\n')
+    await page.run(() => { window.reply.Format = () => { throw 'Prettier: erro' }; edited.box.focus() }); await page.type('z'); await page.click('#editsave'); await page.until(`!edited.dirty && !edited.saving`)
+    same('saved anyway', [(await page.calls('SaveFile')).at(-1)[3], await page.run(`$('edithint').textContent.includes('Prettier: erro')`)], ['zXYABC\n', true])
+    await page.close()
+  },
+  async 'changes since the commit are marked'() {
+    const page = await open()
+    await page.run(() => { const lines = ['primeira linha', 'segunda linha', 'terceira linha', 'quarta linha', 'quinta linha', 'sexta linha']; window.reply.Committed = () => lines.join('\n'); window.reply.EditFile = () => lines.map((l, i) => i === 2 ? 'outra coisa' : l).filter((_, i) => i !== 4).join('\n'); return openPath('notas.txt') })
+    await page.until(`document.querySelector('.cm-marks .cm-changed')`)
+    const marks = () => page.run(`['added', 'changed', 'removed'].map(c => document.querySelectorAll('.cm-marks .cm-' + c).length)`)
+    same('marks', await marks(), [0, 1, 1])
+    await page.type('novo'); await page.key('Enter'); await page.until(`document.querySelector('.cm-marks .cm-added')`)
+    same('while typing', await marks(), [1, 1, 1])
+    await page.close()
+  },
+  async 'a text is found in the files'() {
+    const page = await open()
+    await page.run(() => { window.reply.EditFile = () => 'a\nb\nconst url\n'; window.reply.SearchText = (d, text) => text === 'url' ? { cut: false, hits: [{ path: '.env', line: 2, text: 'API_URL=••••' }, { path: 'src/a.ts', line: 1, text: 'x' }, { path: 'src/a.ts', line: 3, text: 'const URL = 1' }] } : { hits: [], cut: false } })
+    await page.run(`$('tree').open = true`); await page.click('#grepopen'); await page.type('url')
+    await page.until(`$('grepstatus').textContent === '3 linhas em 2 arquivos'`)
+    same('marked', await page.run(`[...$('greplist').querySelectorAll('mark')].map(m => m.textContent)`), ['URL'])
+    await page.shot('grep')
+    await page.run(() => { for (let i = 0; i < 2; i++) $('greptext').onkeydown(new KeyboardEvent('keydown', { key: 'ArrowDown' })) }); await page.key('Enter')
+    await page.until(`edited?.path === 'src/a.ts' && edited.box.line() === 3`)
+    await page.close()
+  },
+  async 'an empty repository can have its first file'() {
+    const page = await open()
+    await page.run(() => { window.reply.Files = () => []; window.reply.Folders = () => []; return refreshFiles() })
+    same('shown', await page.run(`$('tree').hidden`), false)
+    await page.run(() => { window.reply.Folders = () => null; return refreshFiles() })
+    same('not without git', await page.run(`$('tree').hidden`), true)
     await page.close()
   },
   async 'the list of files is refreshed'() {

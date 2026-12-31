@@ -30,7 +30,7 @@ export function stub(o) {
     CheckState: o.clean ? {} : { command: 'go test ./...', status: 'failed', at: now, output: 'FAIL x' }, Prompts: [], Commands: [],
     Usage: { updated: now, session: { percent: 57, resetsAt: now + 9e6 }, week: { percent: 87, resetsAt: now + 4e8 } },
     ReadDoc: '<h1>Título</h1>' + html, DiffLines: [{ kind: 'add', line: 1, parts: [{ text: 'x := 1 // ' + 'abc '.repeat(40) }] }],
-    EditFile: 'URL=a\r\n', Folders: [], ReadFile: { updated: 1, cut: false, lines: [[{ text: 'package main ' + 'x'.repeat(150) }]] },
+    EditFile: 'URL=a\r\n', Folders: [], Drafts: [], Formatter: '', IDEs: [], SearchText: { hits: [], cut: false }, ReadFile: { updated: 1, cut: false, lines: [[{ text: 'package main ' + 'x'.repeat(150) }]] },
     Inbox: [{ sid: 's9', project: '/home/x/projeto-b', title: 'Uma conversa de título comprido', at: now, news: true, boss: 'PM', html, held: 'parada', queued: 2 }],
   }
   const thread = [{ role: 'user', text: 'pode reiniciar o app', time }, { role: 'assistant', text: 'x', html, time }, { role: 'tool', text: 'Bash: Check the running app and its window with a long line' }, { role: 'assistant', text: 'y', html, time }]

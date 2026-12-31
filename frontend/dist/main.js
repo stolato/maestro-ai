@@ -522,12 +522,13 @@ async function loadProject(dir, id = '', title = '') {
   $('log').replaceChildren(); $('sessions').replaceChildren(); $('away').hidden = true
   closeFind()
   $('project').textContent = dir ? dir.split('/').pop() : 'Escolher projeto…'
-  projectDir = dir; docs = []; setFiles([], []); openDirs.clear()
+  projectDir = dir; docs = []; setFiles([], null); openDirs.clear()
   loadReview(); loadPrompts().catch(fail)
   remoteWork = {}; branchNames = []; pushFault.hidden = true; closeBranchForm(); renderPush(); renderBranches()
   check = {}; checkEditing = false; renderCheck(); refreshCheck().catch(fail)
   if (!dir) return
   render()
+  restoreTabs(dir).catch(fail)
   refreshProjects().catch(() => {})
   await refreshTeam()
   refreshDocs(); refreshChanges(); refreshBranch().catch(() => {}); askRemoteIfOld(60000)
@@ -824,7 +825,7 @@ async function openDoc(path) {
     shown.path = ''; stow()
     const top = path === doc ? $('doc').scrollTop : 0
     doc = path; $('bottom').hidden = true
-    $('doc').replaceChildren(richText(html, path))
+    $('doc').replaceChildren(richText(html, path)); addTab(path)
     if (/(^|\/)backlog\.md$/i.test(path)) addAskButtons()
     render(); renderDocs()
     $('doc').scrollTop = top
@@ -856,15 +857,15 @@ const openDirs = new Set()
 const isFile = () => !!doc && doc === shown.path
 const IMAGE = /\.(png|jpe?g|gif|webp|svg)$/i
 
-let folders = [] // the empty ones, which no file shows
+let folders = null // the empty ones, which no file shows. null: not a git repository, there is no list
 function setFiles(list, empty) {
   files = list; folders = empty
   byName = Map.groupBy(list, p => p.split('/').pop())
   renderTree()
 }
 async function refreshFiles() {
-  const dir = projectDir, [list, empty] = dir ? await Promise.all([api.Files(), api.Folders()]) : [[], []]
-  const same = (a, b) => a.length === b.length && a.every((p, i) => p === b[i])
+  const dir = projectDir, [list, empty] = dir ? await Promise.all([api.Files(), api.Folders()]) : [[], null]
+  const same = (a, b) => a === b || (a && b && a.length === b.length && a.every((p, i) => p === b[i]))
   if (dir !== projectDir || (same(list, files) && same(empty, folders))) return
   setFiles(list, empty)
   linkFiles($('log')) // what was said before the list arrived, or before the file existed
@@ -889,15 +890,20 @@ function linkFiles(root) {
   }
 }
 
-// A document opens as it is read; the other files, and what was left without saving, open in the editor.
-const openPath = (path, line = 0) => docs.some(d => d.path === path) && !unsavedFiles.has(draftKey(projectDir, path)) ? openDoc(path) : openFile(path, line)
+// A document opens as it is read, unless a line is asked for or it is being edited. The other files open in the editor.
+const openPath = (path, line = 0) => docs.some(d => d.path === path) && !line && !tabOf(path)?.file ? openDoc(path) : openFile(path, line)
 // since: the time of the version on screen, to only look for a newer one. reveal: show an .env.
 async function openFile(path, line = 0, since = 0, reveal = false) {
   const call = since ? fileCall : leaveFile(), dir = projectDir
-  const open = unsavedFiles.get(draftKey(dir, path)) || (isFile() && edited?.path === path ? edited : null)
-  if (open && !since) return showEditor(open, line)
   const late = () => call !== fileCall || dir !== projectDir || (since && doc !== path)
   try {
+    const open = !since && tabOf(path)?.file
+    if (open) {
+      open.openEditor ||= (await import('./editor.js')).openEditor
+      if (late()) return
+      showEditor(open, line)
+      return openFile(path, 0, open.updated) // it may have changed meanwhile
+    }
     const image = IMAGE.test(path), file = image ? { updated: 0 } : await api.ReadFile(path, since)
     if (late() || (since && file.updated === since)) return
     let why = '', before = null, openEditor
@@ -915,9 +921,9 @@ async function openFile(path, line = 0, since = 0, reveal = false) {
     if (before !== null) return showEditor({ dir, path, before, updated: file.updated, dirty: false, openEditor }, line)
     const top = since ? $('doc').scrollTop : 0
     stow()
-    doc = path; shown = { path, updated: file.updated, hidden: file.hidden }; $('bottom').hidden = true
+    doc = path; shown = { path, updated: file.updated, hidden: file.hidden, line }; $('bottom').hidden = true
     $('doc').replaceChildren(...(image ? [el('img', { src: '/project/' + path.split('/').map(encodeURIComponent).join('/'), alt: path, tabIndex: 0, role: 'button', title: 'Ampliar' })] : fileLines(file, why)))
-    render(); renderDocs()
+    addTab(path); render(); renderDocs()
     $('doc').scrollTop = top
     const at = line && $('doc').querySelector(`[data-n="${line}"]`)
     if (at) { at.classList.add('now'); at.scrollIntoView({ block: 'center' }) }
@@ -943,48 +949,161 @@ function fileLines({ lines, cut, hidden }, why) {
 // An agent may edit what is on screen.
 setInterval(() => { if (isFile() && shown.updated) openFile(doc, 0, shown.updated) }, 5000)
 
-// --- The editor, from src/editor.ts. What was typed and not saved stays in memory while the user is elsewhere.
-let edited = null // the file in the editor: { dir, path, before, updated, dirty, stale, saving, fault, host, box }
-const unsavedFiles = new Map() // the ones not saved, of every project
-const draftKey = (dir, path) => dir + '\n' + path
+// --- Tabs: one for each open file or document of the project, on every screen
+const openTabs = new Map() // of each project: [{ path, file }]; file is what is in the editor, if it was opened there
+const tabs = () => openTabs.get(projectDir) || []
+const tabOf = path => tabs().find(t => t.path === path)
+const everyFile = () => [...openTabs.values()].flat().map(t => t.file).filter(Boolean)
+function addTab(path) {
+  if (tabOf(path)) return
+  if (!openTabs.has(projectDir)) openTabs.set(projectDir, [])
+  tabs().push({ path })
+  keepTabs()
+}
+function keepTabs() { localStorage.setItem('tabs:' + projectDir, JSON.stringify(tabs().map(t => t.path).slice(-30))); renderTabs() }
+// restoreTabs brings back the tabs of the last time, and what was typed and not saved.
+async function restoreTabs(dir) {
+  if (!openTabs.has(dir)) {
+    let paths = []
+    try { paths = JSON.parse(localStorage.getItem('tabs:' + dir)) || [] } catch {}
+    const list = paths.map(path => ({ path })), left = await api.Drafts(dir)
+    if (openTabs.has(dir)) return
+    for (const { path, before, text } of left) {
+      let tab = list.find(t => t.path === path)
+      if (!tab) list.push(tab = { path })
+      tab.file = { dir, path, before, text, updated: 1, dirty: true } // 1: older than any, so it is compared with the disk
+    }
+    openTabs.set(dir, list)
+  }
+  if (dir === projectDir) { renderTabs(); markTree() }
+}
+function renderTabs() {
+  const bar = $('tabs'), list = tabs(), names = Map.groupBy(list, t => base(t.path))
+  bar.hidden = !list.length
+  const key = JSON.stringify([projectDir, doc, list.map(t => [t.path, !!t.file?.dirty])])
+  if (bar.dataset.key === key) return
+  bar.dataset.key = key
+  const focused = bar.contains(document.activeElement) ? document.activeElement.closest('.tab').title : ''
+  bar.replaceChildren(...list.map(t => {
+    const name = base(t.path), dirty = !!t.file?.dirty
+    const go = el('button', { type: 'button', onclick: () => t.path === doc || openPath(t.path), onauxclick: e => { if (e.button === 1) closeTab(t.path) } },
+      ...(dirty ? [el('span', { className: 'unsaved', textContent: '●', ariaLabel: 'não salvo:', role: 'img' })] : []), name,
+      ...(names.get(name).length > 1 ? [el('small', { textContent: base(bare(folderOf(t.path))) || 'raiz' })] : []))
+    if (t.path === doc) go.setAttribute('aria-current', 'true')
+    return el('div', { className: 'tab', title: t.path }, go, el('button', { type: 'button', className: 'quiet', textContent: '✕', ariaLabel: 'Fechar ' + t.path, onclick: () => closeTab(t.path) }))
+  }))
+  if (focused) [...bar.children].find(x => x.title === focused)?.firstChild.focus()
+  bar.querySelector('[aria-current]')?.parentElement.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+function closeTab(path) {
+  const tab = tabOf(path)
+  if (!tab || tab.file?.saving) return
+  if (!tab.file?.dirty) return removeTab(tab)
+  askSure('Fechar sem salvar?', 'Fechar sem salvar', `O que você mudou em ${path} será perdido.`, false, () => { setDirty(tab.file, false); removeTab(tab) })
+}
+function removeTab(tab) {
+  const list = tabs(), at = list.indexOf(tab)
+  if (at < 0) return
+  list.splice(at, 1)
+  const next = list[at] || list[at - 1]
+  if (doc === tab.path) next ? openPath(next.path) : open('')
+  if (tab.file === edited) stow()
+  tab.file?.box?.close()
+  keepTabs()
+}
+
+// --- The editor, from src/editor.ts. What was typed and not saved stays while the user is elsewhere.
+let edited = null // the file in the editor: { dir, path, before, text, updated, dirty, stale, saving, fault, note, formatter, head, host, box }
+const isEnv = path => /(^|\/)\.env[^/]*$|\.env$/i.test(path)
 
 function showEditor(file, line) {
   stow(file)
   edited = file
   doc = file.path; shown = { path: file.path, updated: file.updated }; $('bottom').hidden = true
+  addTab(file.path); tabOf(file.path).file = file
   file.host ||= el('div', { className: 'editorbox' })
   $('doc').classList.add('editing')
   $('doc').replaceChildren(file.host)
-  file.box ||= file.openEditor(file.host, file.path, file.before, () => setDirty(file, file.box.changed()))
-  closeMenu(); render(); renderDocs()
+  if (!file.box) {
+    file.box = file.openEditor(file.host, file.path, file.before, () => { if (file.box) { setDirty(file, file.box.changed()); if (file.dirty) keepDraft(file) } })
+    if (file.text !== undefined) file.box.put(file.text, true)
+    api.Formatter(file.dir, file.path).then(name => { file.formatter = name; render() }, () => {})
+  }
+  file.box.wrap(localStorage.getItem('wrap') === '1')
+  markCommitted(); closeMenu(); render(); renderDocs()
   line ? file.box.goTo(line) : file.box.focus()
 }
-// stow comes before showing anything else: the editor goes away, unless there is something to save. An .env may have passwords.
+// stow comes before showing anything else. An .env goes back to being hidden: it may have passwords.
 function stow(next = null) {
-  if (edited && edited !== next && !edited.dirty && !edited.saving) edited.box.close()
-  if (edited !== next) edited = null
+  if (edited && edited !== next) {
+    edited.box.leave()
+    if (isEnv(edited.path) && !edited.dirty && !edited.saving) {
+      edited.box.close()
+      const tab = openTabs.get(edited.dir)?.find(t => t.file === edited)
+      if (tab) tab.file = null
+    }
+    edited = null
+  }
   $('doc').classList.remove('editing')
+}
+async function markCommitted() {
+  const file = edited, head = remoteWork.head || ''
+  if (!file || file.head === head) return
+  file.head = head
+  const text = await api.Committed(file.dir, file.path).catch(() => null)
+  if (file.head === head && everyFile().includes(file)) file.box.committed(text)
 }
 function setDirty(file, dirty) {
   if (dirty === file.dirty) return
   file.dirty = dirty
-  if (!dirty) file.stale = false
-  if (!dirty) file.fault = ''
-  dirty ? unsavedFiles.set(draftKey(file.dir, file.path), file) : unsavedFiles.delete(draftKey(file.dir, file.path))
-  api.SetEditing(unsavedFiles.size > 0)
-  render(); markTree()
+  if (!dirty) {
+    if (file.stale) { file.updated = 1; if (file === edited) shown.updated = 1 } // the next look brings the version of the disk
+    file.stale = false; file.fault = ''; dropDraftFile(file)
+  }
+  noteRisk(); render(); markTree()
 }
+// Drafts go to the disk, so they are there if the app closes. Not the ones of an .env, for which quitting asks first.
+let risk = false
+function noteRisk() {
+  const now = everyFile().some(f => f.dirty && (isEnv(f.path) || f.waiting || f.unkept))
+  if (now !== risk) api.SetEditing(risk = now)
+}
+const inTurn = (file, go) => file.disk = (file.disk || Promise.resolve()).then(go).catch(() => {}) // one write at a time
+function keepDraft(file) {
+  if (isEnv(file.path)) return
+  clearTimeout(file.waiting)
+  file.waiting = setTimeout(() => inTurn(file, async () => {
+    file.waiting = 0
+    if (!file.dirty) return
+    try { await api.KeepDraft({ dir: file.dir, path: file.path, before: file.before, text: file.box.text() }); file.unkept = false } catch { file.unkept = true }
+    noteRisk()
+  }), 300)
+  noteRisk()
+}
+function dropDraftFile(file) {
+  clearTimeout(file.waiting); file.waiting = 0
+  if (!isEnv(file.path)) inTurn(file, () => api.DropDraft(file.dir, file.path))
+}
+const formats = () => localStorage.getItem('format:' + projectDir) === '1'
 async function saveFile() {
   const file = edited
   if (!file?.dirty || file.saving) return
-  file.saving = true; file.fault = ''; file.box.lock(true); render()
+  if (file.stale) return compareFile()
+  file.saving = true; file.fault = file.note = ''; file.box.lock(true); render()
+  if (file.formatter && formats()) {
+    try { file.box.put(await api.Format(file.dir, file.path, file.box.text()), true) } catch (e) { file.note = 'Salvo sem formatar. ' + e }
+  }
   try {
-    file.before = await api.SaveFile(file.dir, file.path, file.before, file.box.text())
+    if (file.dirty) file.before = await api.SaveFile(file.dir, file.path, file.before, file.box.text())
     file.box.saved()
     setDirty(file, false)
-  } catch (e) { file.fault = String(e) }
+  } catch (e) {
+    file.note = ''
+    const now = await api.EditFile(file.dir, file.path).catch(() => file.before)
+    if (now !== file.before) file.stale = true
+    else file.fault = String(e)
+  }
   file.saving = false; file.box.lock(false); render()
-  if (file !== edited && !file.dirty) file.box.close()
   refreshChanges().catch(() => {})
 }
 // Not asked first: ⌘Z brings it back.
@@ -993,23 +1112,73 @@ async function dropDraft() {
   try { file.before = await api.EditFile(file.dir, file.path) } catch {} // it may have changed, or be gone
   if (file === edited) file.box.reset(file.before, true)
 }
+// --- Two versions of the same file: the one on the disk and the one being typed
+let comparing = null
+async function compareFile() {
+  const file = edited
+  try {
+    const [{ openCompare }, disk] = await Promise.all([import('./editor.js'), api.EditFile(file.dir, file.path)])
+    if (file !== edited || document.querySelector('dialog[open]')) return
+    $('comparetitle').textContent = file.path
+    $('compare').showModal()
+    comparing = { file, disk, view: openCompare($('comparebox'), file.path, disk, file.box.text()) }
+  } catch (e) { file.fault = String(e); render() }
+}
+$('compare').onclose = () => { comparing?.view.close(); comparing = null }
+$('compareno').onclick = () => $('compare').close()
+$('compareyes').onclick = () => {
+  const { file, disk, view } = comparing, text = view.text()
+  $('compare').close()
+  if (file !== edited) return
+  file.before = disk; file.stale = false; file.fault = ''
+  file.box.put(text, true)
+  file.box.reset(disk, false, true)
+  render(); saveFile()
+}
+
 const isMarkdown = () => docs.some(d => d.path === doc)
+let ides = null
 function renderEdit() {
-  const file = edited, env = isFile() && /(^|\/)\.env[^/]*$|\.env$/i.test(doc)
+  const file = edited
   $('editsave').hidden = $('editdrop').hidden = !file?.dirty
-  $('editsave').disabled = $('editdrop').disabled = !!file?.saving
+  $('editcompare').hidden = !file?.stale
+  $('editsave').disabled = $('editdrop').disabled = $('editcompare').disabled = !!file?.saving
   $('editopen').hidden = !(isFile() ? shown.hidden || (file && isMarkdown()) : isMarkdown())
   $('editopen').textContent = !isFile() ? 'Editar' : shown.hidden ? 'Mostrar e editar' : 'Ver formatado'
-  const fault = file?.fault || (file?.stale ? 'Este arquivo mudou no disco enquanto você editava. Para não apagar a mudança do outro, salvar será recusado: copie o que você escreveu, descarte e refaça.' : '')
+  $('editwrap').hidden = !file
+  $('editwrap').ariaPressed = String(localStorage.getItem('wrap') === '1')
+  $('editformat').hidden = !file?.formatter
+  $('editformat').ariaPressed = String(formats())
+  $('editformat').title = `Usa o ${file?.formatter} em todos os arquivos deste projeto que ele conhece`
+  if (isFile() && !ides) { ides = []; api.IDEs().then(list => { ides = list; render() }, () => {}) }
+  $('editide').hidden = !(isFile() || isMarkdown()) || !ides?.length || IMAGE.test(doc)
+  $('editide').textContent = ides?.length === 1 ? 'Abrir no ' + ides[0] : 'Abrir na IDE…'
+  const fault = file?.fault || (file?.stale ? 'Este arquivo mudou no disco enquanto você editava. Compare as duas versões antes de salvar.' : '')
   if ($('editfault').textContent !== fault) $('editfault').textContent = fault
   $('editfault').hidden = !fault
-  const hint = [file?.dirty && `Não salvo: o ${boss()} ainda vê a versão antiga.`, env && `Para responder sobre este arquivo, o ${boss()} pode ler os valores dele.`].filter(Boolean).join(' ')
+  const hint = [file?.note, file?.dirty && `Não salvo: o ${boss()} ainda vê a versão antiga.`, isFile() && isEnv(doc) && `Para responder sobre este arquivo, o ${boss()} pode ler os valores dele.`].filter(Boolean).join(' ')
   if ($('edithint').textContent !== hint) $('edithint').textContent = hint
   $('edithint').hidden = !hint
+  renderTabs()
 }
 $('editsave').onclick = saveFile
 $('editdrop').onclick = dropDraft
-$('editopen').onclick = () => isFile() && !shown.hidden ? openDoc(doc) : openFile(doc, 0, 0, true)
+$('editcompare').onclick = compareFile
+$('editopen').onclick = () => {
+  if (!isFile() || shown.hidden) return openFile(doc, shown.path === doc ? shown.line : 0, 0, true)
+  const tab = tabOf(doc)
+  if (!edited.dirty) { const { box } = edited; stow(); box.close(); tab.file = null }
+  openDoc(doc)
+}
+$('editwrap').onclick = () => { localStorage.setItem('wrap', localStorage.getItem('wrap') === '1' ? '0' : '1'); edited?.box.wrap(localStorage.getItem('wrap') === '1'); render() }
+$('editformat').onclick = () => { localStorage.setItem('format:' + projectDir, formats() ? '0' : '1'); render() }
+$('editide').onclick = e => {
+  const dir = projectDir, path = doc, line = edited?.box.line() || 1
+  const go = name => api.OpenInIDE(dir, path, line, name).catch(fail)
+  if (ides.length === 1) return go(ides[0])
+  const r = e.currentTarget.getBoundingClientRect()
+  popMenu(ides.map(name => [name, () => go(name)]), r.left, r.top - 8 - 32 * ides.length)
+}
 
 // Languages show their letters, the other files a drawing. The colors are the ones of the code, in style.css.
 const LETTERS = Object.fromEntries(Object.entries({
@@ -1033,13 +1202,13 @@ function fileIcon(name) {
 
 // Each folder is filled only when opened: a project may have thousands of files.
 function renderTree() {
-  $('tree').hidden = !files.length && !folders.length
+  $('tree').hidden = !folders
   placeFiles()
   const list = $('treelist')
   if (!$('tree').open) return list.replaceChildren()
   const top = $('tree').scrollTop, focused = list.contains(document.activeElement) ? document.activeElement.closest('[data-path]')?.dataset.path : ''
   const root = new Map()
-  for (const p of [...files, ...folders]) {
+  for (const p of [...files, ...(folders || [])]) {
     let at = root
     const parts = p.split('/'), name = parts.pop() // no name: an empty folder
     for (const d of parts) { if (!at.has(d + '/')) at.set(d + '/', new Map()); at = at.get(d + '/') }
@@ -1075,7 +1244,7 @@ function markTree() {
   const changed = new Set(changes.flatMap(c => [c.path, ...c.path.split('/').slice(0, -1).map((_, i, dirs) => dirs.slice(0, i + 1).join('/') + '/')]))
   for (const x of $('treelist').querySelectorAll('[data-path]')) {
     x.classList.toggle('changed', changed.has(x.dataset.path))
-    x.classList.toggle('draft', unsavedFiles.has(draftKey(projectDir, x.dataset.path)))
+    x.classList.toggle('draft', !!tabOf(x.dataset.path)?.file?.dirty)
     x.dataset.path === doc ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current')
   }
 }
@@ -1100,9 +1269,12 @@ function moreButton(path) {
   } })
 }
 function openTreeMenu(path, x, y) {
-  const menu = $('treemenu'), dir = path.endsWith('/') ? path : folderOf(path)
-  const item = (textContent, go) => el('button', { type: 'button', textContent, onclick: () => { menu.hidePopover(); go() } })
-  menu.replaceChildren(item('Novo arquivo…', () => askNew(dir, false)), item('Nova pasta…', () => askNew(dir, true)), item('Renomear ou mover…', () => askRename(path)), item('Apagar…', () => askRemove(path)))
+  const dir = path.endsWith('/') ? path : folderOf(path)
+  popMenu([['Novo arquivo…', () => askNew(dir, false)], ['Nova pasta…', () => askNew(dir, true)], ['Renomear ou mover…', () => askRename(path)], ['Apagar…', () => askRemove(path)]], x, y)
+}
+function popMenu(items, x, y) {
+  const menu = $('treemenu')
+  menu.replaceChildren(...items.map(([textContent, go]) => el('button', { type: 'button', textContent, onclick: () => { menu.hidePopover(); go() } })))
   menu.showPopover()
   menu.style.left = Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8)) + 'px'
   menu.style.top = Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8)) + 'px'
@@ -1110,9 +1282,8 @@ function openTreeMenu(path, x, y) {
 }
 addEventListener('resize', () => { for (const x of document.querySelectorAll('#treemenu:popover-open, #branchmenu:popover-open')) x.hidePopover() })
 // What is not saved would be left with a path that no longer exists.
-function draftIn(path) {
-  return [...unsavedFiles.values()].find(d => d.dir === projectDir && (d.path === path || (path.endsWith('/') && d.path.startsWith(path))))
-}
+const under = path => tabs().filter(t => t.path === path || (path.endsWith('/') && t.path.startsWith(path)))
+const draftIn = path => under(path).find(t => t.file?.dirty)
 function askPath(title, button, value, go) {
   const box = $('pathbox'), input = $('pathtext')
   $('pathtitle').textContent = title; $('pathyes').textContent = button
@@ -1154,6 +1325,9 @@ function askRename(path) {
     await api.Rename(project, from, to)
     if (project !== projectDir) return
     const here = doc === from ? to : folder && doc.startsWith(path) ? to + doc.slice(from.length) : '', revealed = !!edited
+    if (here) stow()
+    for (const t of under(path)) { t.file?.box?.close(); t.file = null; t.path = to + t.path.slice(from.length) }
+    keepTabs()
     if (folder) for (const d of [...openDirs]) if (d.startsWith(path)) { openDirs.delete(d); openDirs.add(to + '/' + d.slice(path.length)) }
     await showInTree(folder ? to + '/' : to)
     if (here) docs.some(d => d.path === here) ? openDoc(here) : openFile(here, 0, 0, revealed)
@@ -1165,6 +1339,7 @@ function askRemove(path) {
   askSure(folder ? 'Apagar a pasta?' : 'Apagar o arquivo?', 'Apagar', folder ? `${name} sai do projeto com tudo o que tem dentro, até o que o git ignora.` : `${name} sai do projeto.`, true, async () => {
     await api.Remove(project, name)
     if (project !== projectDir) return
+    for (const t of under(path)) removeTab(t)
     if (doc === name || (folder && doc.startsWith(path))) open('')
     refreshTree().catch(() => {})
   })
@@ -1497,7 +1672,7 @@ async function refreshBranch() {
   const dir = projectDir, [b, list] = dir ? await Promise.all([api.Branch(), doc === CHANGES || branchMenu.matches(':popover-open') ? api.Branches() : null]) : [{}]
   if (dir !== projectDir) return
   remoteWork = b; if (list) branchNames = list
-  showChangesButton(); renderPush(); renderBranches()
+  showChangesButton(); renderPush(); renderBranches(); markCommitted()
 }
 function renderPush() {
   const { name, remote, ahead, behind, commits, incoming, request } = remoteWork, both = ahead > 0 && behind > 0
@@ -1623,9 +1798,9 @@ async function switchBranch(name, create) {
   renderBranchMenu()
   refreshChanges().catch(() => {}); refreshDocs().catch(() => {})
   refreshFiles().then(() => {
-    if (!done || dir !== projectDir || !isFile()) return
-    if (files.includes(doc)) { if (shown.updated) openFile(doc, 0, shown.updated) } // the version of the other branch
-    else if (!edited?.dirty) open('') // it does not exist there
+    if (!done || dir !== projectDir) return
+    for (const t of [...tabs()]) if (!files.includes(t.path) && !t.file?.dirty) removeTab(t) // it does not exist there
+    if (isFile() && shown.updated) openFile(doc, 0, shown.updated)
   }).catch(() => {})
   return done
 }
@@ -1757,7 +1932,14 @@ document.onkeydown = e => {
   if (e.key === 'Escape' && $('main').inert) return closeMenu()
   if (e.key === 'Escape' && !$('find').hidden) return closeFind()
   // No Close item in the Window menu: ⌘W does what the red button does.
-  if (mac && e.metaKey && e.key === 'w') { e.preventDefault(); return window.runtime.Hide() }
+  if (mac && e.metaKey && e.key === 'w') { e.preventDefault(); return tabOf(doc) ? closeTab(doc) : window.runtime.Hide() }
+  if (!mac && e.ctrlKey && e.key === 'w' && tabOf(doc)) { e.preventDefault(); return closeTab(doc) }
+  if (e.ctrlKey && e.key === 'Tab' && tabs().length) {
+    e.preventDefault()
+    const list = tabs(), at = list.indexOf(tabOf(doc))
+    return openPath(list[(at < 0 ? 0 : at + (e.shiftKey ? -1 : 1) + list.length) % list.length].path)
+  }
+  if (mod(e) && e.altKey && e.code === 'KeyF' && projectDir) { e.preventDefault(); return openGrep(edited?.box.selected()) }
   if (mod(e) && e.shiftKey && e.key.toLowerCase() === 'f' && projectDir) { e.preventDefault(); return openSearch() }
   if (mod(e) && e.key === 'f' && sid) { e.preventDefault(); return openFind() }
   if (mod(e) && e.key === 'k' && projectDir) { e.preventDefault(); return openPalette() }
@@ -1789,6 +1971,7 @@ function openPalette() {
       ...promptsHere().map(p => ({ kind: 'Prompt', name: '/' + p.name, go: () => usePrompt(p) })),
       { kind: 'Tela', name: 'Mudanças: commit, branch, pull, push e verificação', go: openChanges },
       { kind: 'Tela', name: 'Buscar nas conversas', go: () => openSearch() },
+      { kind: 'Tela', name: 'Buscar nos arquivos', go: () => openGrep() },
       ...docs.map(d => ({ kind: 'Documento', name: d.path, go: () => openPath(d.path) })),
       ...Object.entries(others).flatMap(([dir, sessions]) => sessions.map(s => ({ kind: 'Conversa', name: s.title, note: base(dir), go: () => visit(dir, s.id) }))),
     ]
@@ -1807,7 +1990,7 @@ function filterPalette() {
   found = places.filter(p => { const text = plain([p.kind, p.name, p.note].join(' ')); return words.every(w => text.includes(w)) }).slice(0, 60)
   if (words.length) found.push(...findFiles(words))
   const typed = $('palettetext').value.trim()
-  if (typed.length > 2) found.push({ kind: 'Busca', name: `Buscar “${typed}” nas conversas`, go: () => openSearch(typed) })
+  if (typed.length > 2) found.push({ kind: 'Busca', name: `Buscar “${typed}” nas conversas`, go: () => openSearch(typed) }, { kind: 'Busca', name: `Buscar “${typed}” nos arquivos`, go: () => openGrep(typed) })
   picked = Math.max(0, Math.min(picked, found.length - 1))
   $('palettelist').replaceChildren(...found.map((p, i) => el('div', { id: 'place' + i, role: 'option', onclick: () => goPlace(i) },
     el('b', { textContent: p.name, title: p.name }), el('small', { textContent: [p.note, p.kind].filter(Boolean).join(' · ') }))),
@@ -1909,6 +2092,62 @@ $('searchtext').onkeydown = e => {
 }
 $('search').onclick = e => { if (e.target === $('search')) $('search').close() }
 $('findall').onclick = () => { const text = $('findtext').value.trim(); closeFind(); openSearch(text) }
+
+// --- ⌥⌘F: search a text in the files of this project
+let textHits = [], textHit = 0, grepCall = 0, grepTimer = 0
+function openGrep(text = '') {
+  closeMenu()
+  if (text && !text.includes('\n')) $('greptext').value = text
+  $('grep').showModal()
+  $('greptext').select()
+  runGrep()
+}
+async function runGrep() {
+  clearTimeout(grepTimer)
+  const text = $('greptext').value, exact = $('grepcase').checked, call = ++grepCall, status = $('grepstatus')
+  const show = (hits, said) => { textHits = hits; textHit = 0; status.textContent = said; drawHits(text, exact) }
+  if (text.trim().length < 2) return show([], 'Procura nos arquivos deste projeto, sem os que o git ignora. Dos .env, mostra só o nome da variável.')
+  status.textContent = 'Buscando…'
+  try {
+    const { hits, cut } = await api.SearchText(projectDir, text, exact)
+    if (call !== grepCall) return // a later one knows better
+    const count = new Set(hits.map(h => h.path)).size
+    show(hits, !hits.length ? 'Nada encontrado.' : cut ? `Só os primeiros ${hits.length} resultados. Escreva mais para chegar ao que procura.` : `${hits.length} ${hits.length === 1 ? 'linha' : 'linhas'} em ${count} ${count === 1 ? 'arquivo' : 'arquivos'}`)
+  } catch (e) { if (call === grepCall) show([], String(e)) }
+}
+function drawHits(text, exact) {
+  let i = 0
+  const find = line => exact ? line.indexOf(text) : line.toLowerCase().indexOf(text.toLowerCase())
+  $('greplist').replaceChildren(...[...Map.groupBy(textHits, h => h.path)].map(([path, hits]) => el('div', { role: 'group', ariaLabel: path }, el('p', {}, el('b', { textContent: path, title: path })), ...hits.map(h => {
+    const n = i++, at = isEnv(path) ? -1 : find(h.text)
+    return el('div', { id: 'hit' + n, role: 'option', onclick: () => goHit(n) }, el('small', { textContent: h.line }),
+      el('span', {}, ...(at < 0 ? [h.text] : [h.text.slice(0, at), el('mark', { textContent: h.text.slice(at, at + text.length) }), h.text.slice(at + text.length)])))
+  }))))
+  $('greplist').scrollTop = 0
+  markHit()
+}
+function markHit(before) {
+  if (before !== undefined) $('hit' + before).ariaSelected = 'false'
+  if (!textHits.length) return $('greptext').removeAttribute('aria-activedescendant')
+  const now = $('hit' + textHit)
+  now.ariaSelected = 'true'; now.scrollIntoView({ block: 'nearest' })
+  $('greptext').setAttribute('aria-activedescendant', now.id)
+}
+function goHit(i) {
+  const hit = textHits[i]
+  if (!hit) return
+  $('grep').close()
+  openPath(hit.path, hit.line)
+}
+$('greptext').oninput = () => { clearTimeout(grepTimer); grepTimer = setTimeout(runGrep, 250) }
+$('grepcase').onchange = runGrep
+$('greptext').onkeydown = e => {
+  const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]
+  if (step && textHits.length) { e.preventDefault(); const before = textHit; textHit = (textHit + step + textHits.length) % textHits.length; markHit(before) }
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); goHit(textHit) }
+}
+$('grep').onclick = e => { if (e.target === $('grep')) $('grep').close() }
+$('grepopen').onclick = e => { e.preventDefault(); openGrep() }
 
 // --- Saved prompts and commands of Claude Code: typing / and part of the name puts one in the message box
 let prompts = [], slash = [], slashAt = 0

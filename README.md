@@ -69,7 +69,14 @@ Veja as mudanças não commitadas por pasta, com o código colorido como em um e
 Leia qualquer arquivo e faça mudanças rápidas sem abrir uma IDE. O que o git ignora e arquivos de senhas e chaves não aparecem, menos os `.env`, que ficam com o conteúdo escondido até você pedir.
 
 - Clicar no caminho que o agente citou: `run.go:42` abre na linha.
-- Editar ao abrir, com cores, recuo automático, busca e troca (⌘F) e vários cursores. ⌘S salva. O que não foi salvo fica guardado enquanto você vai a outra tela, e se um agente mudou o arquivo, o app avisa em vez de salvar por cima.
+- Editar ao abrir, com cores, recuo automático, busca e troca (⌘F) e vários cursores. ⌘S salva. As palavras do próprio arquivo aparecem como sugestão, e **Tab** aceita.
+- Abrir vários arquivos, cada um em sua aba. As abas voltam quando você abre o app de novo.
+- Não perder o que não foi salvo, mesmo se o app fechar. O texto fica junto dos ajustes do app, menos o de um `.env`, que nunca é copiado: antes de sair com um deles por salvar, o app pergunta.
+- Comparar as duas versões lado a lado quando um agente muda o arquivo que você está editando, e escolher o que fica.
+- Ver, ao lado do número da linha, o que mudou desde o último commit.
+- Buscar um texto em todos os arquivos (`⌥⌘F`). Dos `.env`, só aparece o nome da variável.
+- Formatar ao salvar, com o Prettier do projeto ou o `gofmt`. Você liga em cada projeto, porque o Prettier pode rodar código dele.
+- Abrir o arquivo na sua IDE, na mesma linha.
 - Criar, renomear, mover e apagar arquivos e pastas, pelo **⋯** ou pelo botão direito. O que é apagado vai para a pasta `discarded`.
 - Abrir a árvore **Arquivos**, com um ícone por tipo e uma marca nos alterados.
 - Ler os documentos `.md` já formatados. Cada item aberto do `BACKLOG.md` tem um botão para pedir ao PM.
@@ -174,12 +181,14 @@ No Linux, use `Ctrl` no lugar de `⌘`.
 | `⌘1` | Ir para o PM |
 | `⌘2` a `⌘9` | Ir para um agente |
 | `⌘N` | Nova conversa |
+| `⌥⌘F` | Buscar nos arquivos do projeto |
+| `⌃Tab` | Ir para a próxima aba |
 | `⌘K` | Ir para um projeto, conversa, agente, documento ou arquivo |
 | `⌘I` | Pendências de todos os projetos |
 | `⌘F` | Buscar na conversa |
 | `⇧⌘F` | Buscar nas conversas de todos os projetos |
 | `⌘,` | Ajustes |
-| `⌘W` | Esconder a janela: os agentes continuam, e o ícone do Dock a traz de volta (só no macOS) |
+| `⌘W` | Fechar a aba do arquivo na tela. Sem arquivo na tela, esconder a janela: os agentes continuam, e o ícone do Dock a traz de volta (só no macOS) |
 | `⌘Q` | Fechar o app |
 | `Esc` | Voltar ao PM |
 | `⌘Enter` | Pôr a mensagem na fila, enquanto há trabalho |

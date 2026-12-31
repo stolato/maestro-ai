@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -50,6 +51,19 @@ func editable(root *os.Root, st os.FileInfo, name string) (string, error) {
 		return "", errors.New("este arquivo mistura tipos de quebra de linha e não pode ser editado aqui")
 	}
 	return string(src), nil
+}
+
+// Committed returns a file as it is in the last commit, to mark what changed since. Null when it is not there.
+func (a *App) Committed(dir, name string) *string {
+	if dir != a.Project() || secret(name) || !filepath.IsLocal(name) {
+		return nil
+	}
+	b, err := gitIn(dir, "show", "HEAD:./"+name)
+	if err != nil || len(b) > maxColored || bytes.IndexByte(b, 0) >= 0 || !utf8.Valid(b) {
+		return nil
+	}
+	text := string(b)
+	return &text
 }
 
 // SaveFile replaces the text of a file and returns what is now in it. before is what EditFile returned: if an agent changed the file since, nothing is written.
