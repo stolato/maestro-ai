@@ -236,6 +236,19 @@ const ACTIONS = {
     await page.until(`$('setpreparesaved').textContent.includes('salvo')`); same('of the project', (await page.calls('SetPrepare')).at(-1), ['/h/loja', 'make deps'])
     await page.close()
   },
+  async 'a file is opened by its name'() {
+    const page = await open()
+    await page.run(() => { window.reply.Files = () => ['auth/run/main.go', 'cmd/prerun.go', 'internal/run.go', 'internal/run_test.go', 'web/Ação.ts']; window.reply.EditFile = () => 'x\n'; window.reply.ReadFile = () => ({ updated: 5, lines: [] }); return refreshFiles() })
+    await page.run(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', ctrlKey: true, metaKey: false, bubbles: true }))`)
+    await page.until(`$('palette').open`)
+    const names = () => page.run(`[...$('palettelist').children].map(x => x.querySelector('small').textContent + '/' + x.querySelector('b').textContent)`)
+    await page.type('run'); same('only the name', await names(), ['internal/run.go', 'internal/run_test.go', 'cmd/prerun.go'])
+    await page.shot('byname')
+    await page.run(`$('palettetext').select()`); await page.type('auth/ main'); same('with the folder', await names(), ['auth/run/main.go'])
+    await page.run(`$('palettetext').select()`); await page.type('acao'); await page.key('Enter'); await page.until(`doc === 'web/Ação.ts' && !$('palette').open`)
+    await page.run(`openPalette()`); same('the other one is as before', await page.run(`$('palettelist').textContent.includes('Prompts salvos')`), true)
+    await page.close()
+  },
   async 'the settings are in sections'() {
     const page = await open()
     const seen = () => page.run(`[...document.querySelectorAll('#settingspanes section')].filter(s => s.offsetHeight).map(s => s.id)`)

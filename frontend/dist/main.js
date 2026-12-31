@@ -2402,6 +2402,7 @@ document.onkeydown = e => {
   if (mod(e) && e.altKey && e.code === 'KeyF' && projectDir) { e.preventDefault(); return openGrep(edited?.box.selected()) }
   if (mod(e) && e.shiftKey && e.key.toLowerCase() === 'f' && projectDir) { e.preventDefault(); return openSearch() }
   if (mod(e) && e.key === 'f' && sid) { e.preventDefault(); return openFind() }
+  if (mod(e) && e.key === 'p' && !e.shiftKey && !e.altKey && projectDir) { e.preventDefault(); return openPalette(true) }
   if (mod(e) && e.key === 'k' && projectDir) { e.preventDefault(); return openPalette() }
   if (mod(e) && e.key === 'i' && projectDir) { e.preventDefault(); return openInbox() }
   if (mod(e) && e.key === ',') { e.preventDefault(); return openSettings().catch(fail) }
@@ -2420,8 +2421,11 @@ const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 const base = dir => dir.split('/').pop()
 
 const KINDS = { Agente: 'agent', Projeto: 'folder', Conversa: 'chat', Prompt: 'prompt', Tela: 'search', Busca: 'search', Documento: 'doc', Arquivo: 'file' }
-function openPalette() {
+let onlyFiles = false // ⌘P: by the name of the file, and nothing else
+function openPalette(justFiles = false) {
   closeMenu()
+  onlyFiles = justFiles
+  $('palettetext').placeholder = $('palettetext').ariaLabel = onlyFiles ? 'Nome do arquivo' : 'Projeto, conversa, agente, documento ou arquivo'
   const here = projectDir
   const set = (list, others) => {
     places = [
@@ -2435,6 +2439,7 @@ function openPalette() {
       { kind: 'Tela', name: 'Git: histórico de commits', icon: 'clock', go: () => openHistory() },
       { kind: 'Tela', name: 'Buscar nas conversas', go: () => openSearch() },
       { kind: 'Tela', name: 'Buscar nos arquivos', go: () => openGrep() },
+      { kind: 'Tela', name: 'Abrir arquivo pelo nome', note: mac ? '⌘P' : 'Ctrl P', go: () => openPalette(true) },
       ...docs.map(d => ({ kind: 'Documento', name: d.path, go: () => openPath(d.path) })),
       ...Object.entries(others).flatMap(([dir, sessions]) => sessions.map(s => ({ kind: 'Conversa', name: s.title, note: base(dir), go: () => visit(dir, s.id) }))),
     ]
@@ -2444,21 +2449,29 @@ function openPalette() {
   $('palette').showModal()
   set([], {})
   refreshFiles().then(() => { if ($('palette').open && here === projectDir) filterPalette() }).catch(() => {})
+  if (onlyFiles) return
   // The other projects take a moment to read: what is at hand shows first.
   Promise.all([api.Projects(sid), api.OtherSessions()]).then(([list, others]) => { if ($('palette').open && here === projectDir) set(list, others) }).catch(fail)
 }
 
 function filterPalette() {
   const words = plain($('palettetext').value).split(/\s+/).filter(Boolean)
-  found = places.filter(p => { const text = plain([p.kind, p.name, p.note].join(' ')); return words.every(w => text.includes(w)) }).slice(0, 60)
-  if (words.length) found.push(...findFiles(words))
+  found = onlyFiles ? filesNamed(words) : places.filter(p => { const text = plain([p.kind, p.name, p.note].join(' ')); return words.every(w => text.includes(w)) }).slice(0, 60)
+  if (words.length && !onlyFiles) found.push(...findFiles(words))
   const typed = $('palettetext').value.trim()
-  if (typed.length > 2) found.push({ kind: 'Busca', name: `Buscar “${typed}” nas conversas`, go: () => openSearch(typed) }, { kind: 'Busca', name: `Buscar “${typed}” nos arquivos`, go: () => openGrep(typed) })
+  if (typed.length > 2 && !onlyFiles) found.push({ kind: 'Busca', name: `Buscar “${typed}” nas conversas`, go: () => openSearch(typed) }, { kind: 'Busca', name: `Buscar “${typed}” nos arquivos`, go: () => openGrep(typed) })
   picked = Math.max(0, Math.min(picked, found.length - 1))
   $('palettelist').replaceChildren(...found.map((p, i) => withIcon(p.icon || KINDS[p.kind], el('div', { id: 'place' + i, role: 'option', onclick: () => goPlace(i) },
     el('b', { textContent: p.name, title: p.name }), el('small', { textContent: [p.note, p.kind].filter(Boolean).join(' · ') })))),
     ...(found.length ? [] : [el('p', { textContent: 'Nada encontrado' })]))
   markPlace()
+}
+// By the name alone, unless a folder is typed too. The ones open now come first, then the names that start as typed.
+function filesNamed(words) {
+  const open = new Set(tabs().map(t => t.path)), rank = path => (open.has(path) ? 0 : 2) + (words.length && plain(base(path)).startsWith(words[0]) ? 0 : 1)
+  return [...new Set([...files, ...docs.map(d => d.path)])].filter(path => words.every(w => plain(w.includes('/') ? path : base(path)).includes(w)))
+    .map(path => [rank(path), path]).sort(([a, x], [b, y]) => a - b || base(x).length - base(y).length || x.localeCompare(y)).slice(0, 60)
+    .map(([, path]) => ({ kind: '', icon: 'file', name: base(path), note: path.slice(0, -base(path).length - 1), go: () => openPath(path) }))
 }
 // Files only show after typing: there are too many. Those with the text in their own name come first.
 function findFiles(words) {

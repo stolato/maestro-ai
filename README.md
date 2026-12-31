@@ -41,6 +41,7 @@ Troque de projeto pelo menu no nome dele, e os agentes do anterior continuam. O 
 - **Pendências** (`⌘I`) junta as decisões e respostas que esperam por você em todos os projetos, para responder num lugar só.
 - **Trocar de conversa** pelo nome dela, na lateral: a lista tem busca, data e o que está trabalhando ou esperando você.
 - **Ir para** (`⌘K`) abre um projeto, conversa, agente, documento ou arquivo.
+- **Abrir arquivo pelo nome** (`⌘P`) procura só no nome do arquivo. Com uma `/`, também na pasta.
 - **Buscar** (`⇧⌘F`) procura o que foi dito nas conversas de todos os projetos e abre na mensagem.
 
 <img src="docs/pendencias.png" width="760" alt="Pendências de dois projetos: uma decisão de múltipla escolha em um e uma resposta do PM no outro, com campo para responder">
@@ -203,6 +204,7 @@ No Linux, use `Ctrl` no lugar de `⌘`.
 | `⌘N` | Nova conversa |
 | `⌥⌘F` | Buscar nos arquivos do projeto |
 | `⌃Tab` | Ir para a próxima aba |
+| `⌘P` | Abrir um arquivo pelo nome |
 | `⌘K` | Ir para um projeto, conversa, agente, documento ou arquivo |
 | `⌘I` | Pendências de todos os projetos |
 | `⌘F` | Buscar na conversa |
