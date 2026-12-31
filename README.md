@@ -67,7 +67,9 @@ Veja as mudanças não commitadas por pasta, com o código colorido como em um e
 - Arquivos que costumam ter senhas e chaves (`.env`, `.pem`, `id_rsa`…) aparecem na lista, mas sem o conteúdo, que também não vai para a sugestão de mensagem.
 - Descartar as mudanças de um arquivo. Uma cópia fica na pasta `discarded`, junto dos ajustes do app.
 
-<img src="docs/mudancas.png" width="760" alt="Mudanças não commitadas: a verificação que passou, a mensagem do commit e o diff de um arquivo com um comentário em uma linha">
+<img src="docs/mudancas.png" width="760" alt="Página do Git: a verificação que passou, os commits para enviar, o diff de um arquivo com um comentário em uma linha e, embaixo, a mensagem do commit">
+
+<img src="docs/historico.png" width="760" alt="Histórico do projeto: a árvore de commits com as branches, uma tag, os autores, as datas e os commits ainda não enviados">
 
 ### Ler e editar os arquivos do projeto
 
@@ -90,11 +92,11 @@ Leia qualquer arquivo e faça mudanças rápidas sem abrir uma IDE. O que o git 
 - Ampliar imagens com um clique, a roda do mouse ou o trackpad.
 - Deixar as listas de documentos e arquivos à esquerda ou à direita.
 
-<img src="docs/arquivos.png" width="760" alt="Arquivo de código aberto na linha citada pelo agente, com os documentos e a árvore de arquivos à direita">
+<img src="docs/arquivos.png" width="760" alt="Dois arquivos abertos em abas: ao lado do código, quem mudou cada linha e quando, e as linhas ainda não commitadas; à direita, os documentos e a árvore de arquivos">
 
 ### Controlar modelo e gasto
 
-<img src="docs/ajustes.png" width="380" align="right" alt="Ajustes com o modelo e a parte do gasto do PM e de cada agente, o tema, o tamanho do texto e o lado das listas">
+<img src="docs/ajustes.png" width="460" align="right" alt="Ajustes divididos em seções, com o modelo e a parte do gasto de cada agente do projeto">
 
 - Escolher o modelo do PM e de cada agente, nos **Ajustes**, que separam o que vale para todos os projetos do que vale só para o aberto.
 - Ver quanto cada um pesa no gasto da conversa. É uma estimativa pelos preços de tabela.

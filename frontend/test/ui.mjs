@@ -470,7 +470,7 @@ const ACTIONS = {
   async 'each line tells who wrote it'() {
     const page = await open()
     await page.run(async () => { window.reply.Branch = () => ({ name: 'main', head: 'h1', remote: '' }); const lines = ['um', 'dois', 'tres', 'quatro', 'cinco'].map(l => 'const ' + l + ' = 1')
-      window.reply.EditFile = window.reply.Committed = () => lines.join('\n'); window.reply.ReadFile = () => ({ updated: 5, lines: [] })
+      window.reply.EditFile = window.reply.Committed = () => lines.join('\n') + '\n'; window.reply.ReadFile = () => ({ updated: 5, lines: [] })
       window.reply.Blame = () => ({ commits: [{ hash: 'a'.repeat(40), author: 'Ana Maria de Nome Comprido', at: Date.now() - 9e9, subject: 'Primeiro commit' }, { hash: 'b'.repeat(40), author: 'Bia', at: Date.now() - 4e6, subject: 'Muda duas linhas' }], lines: [0, 0, 1, 1, 0] })
       await refreshBranch(); return openPath('nota.ts') })
     const line = () => page.run(`document.querySelector('.cm-byline')?.textContent ?? ''`)

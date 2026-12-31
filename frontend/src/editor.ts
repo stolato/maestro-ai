@@ -83,7 +83,7 @@ function authorAt(state: EditorState, from: number) {
   const before = chunks[low - 1]
   if (before && from < before.toB) return null
   const at = before ? from + before.toA - before.toB : from
-  return at > base.length ? null : data.commits[data.lines[base.lineAt(at).number - 1]] ?? null
+  return data.commits[data.lines[base.lineAt(Math.min(at, base.length)).number - 1]] // git does not count the empty line at the end
 }
 class Byline extends WidgetType {
   constructor(readonly author: Author | null, readonly open: (hash: string) => void) { super() }
