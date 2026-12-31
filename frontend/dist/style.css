@@ -171,6 +171,19 @@ h1 { font-size: 15px; margin: 0; overflow: hidden; text-overflow: ellipsis; whit
 #status { color: var(--muted); font-size: 13px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 header button { flex: none; padding: 3px 9px; white-space: nowrap; }
 button.icon { display: grid; place-items: center; padding: 5px 9px; }
+#title:has(.folder) { display: flex; }
+#title .folder { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-weight: 400; }
+#title .name { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#branchhere { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 48px; max-width: 220px; font-size: 13px; }
+#branchhere[hidden] { display: none; }
+#branchhere svg { flex: none; }
+#branchhere span { overflow: hidden; text-overflow: ellipsis; }
+#branchmenu { position: fixed; inset: auto; width: min(320px, 100vw - 24px); max-height: 60vh; overflow-y: auto; margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); box-shadow: 0 6px 24px #0003; }
+#branchfind { width: 100%; }
+#branchmenu .fault, #branchmenu .hint { margin: 8px 0 0; }
+#branchoptions { margin-top: 4px; }
+#branchoptions button { padding: 5px 9px; font-size: 13px; overflow-wrap: anywhere; }
+#branchoptions small { display: inline; padding: 0; color: var(--muted); }
 #findopen:hover { color: var(--text); }
 #stop { display: inline-flex; align-items: center; gap: 6px; }
 #stop[hidden] { display: none; }
@@ -334,6 +347,8 @@ button.quiet { border-color: transparent; background: none; color: var(--muted);
 
 .fault { color: var(--bad); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow-y: auto; }
 .file summary { align-items: center; }
+/* The name stays on screen while the diff scrolls. */
+#doc .file[open] > summary { position: sticky; top: -20px; /* the padding of #doc */ z-index: 1; background: var(--bg); border-bottom: 1px solid var(--line); border-radius: 7px 7px 0 0; }
 .file summary input { margin: 0; accent-color: var(--accent); }
 .file summary button { padding: 0 7px; font: 12px/1.6 system-ui; }
 .ln { position: sticky; left: 0; width: 4.5em; margin-right: 10px; padding: 0 8px 0 0; border: 0; border-radius: 0; background: var(--side); color: var(--muted); font: inherit; text-align: right; user-select: none; -webkit-user-select: none; }
@@ -493,6 +508,7 @@ body:has(> #right:not([hidden])) { grid-template-columns: 272px minmax(0, 1fr) 2
 @container main (max-width: 520px) {
   main > header { gap: 8px; padding: 0 12px; }
   #log, #doc { padding: 14px 12px; }
+  #doc .file[open] > summary { top: -14px; }
   #foot { padding: 0 12px 12px; }
   #find { left: 12px; right: 12px; }
   #find input { flex: 1; width: 0; min-width: 0; }

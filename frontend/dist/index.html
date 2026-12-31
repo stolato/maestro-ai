@@ -50,6 +50,7 @@
     <button id="back" title="Voltar ao PM (Esc)" hidden>← PM</button>
     <h1 id="title"></h1>
     <span id="status" role="status"></span>
+    <button id="branchhere" popovertarget="branchmenu" hidden><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="7" r="2.5"/><path d="M6 7.5v9M18 9.5c0 4-5 4-10.5 6"/></svg><span></span></button>
     <button id="findopen" class="quiet icon" title="Buscar na conversa (⌘F)" aria-label="Buscar na conversa"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
     <button id="stop" hidden><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg><span>Interromper PM</span></button>
   </header>
@@ -166,6 +167,12 @@
     <footer><button id="pathno" type="button">Cancelar</button><button id="pathyes" class="primary"></button></footer>
   </form>
 </dialog>
+<div id="branchmenu" popover role="group" aria-label="Trocar de branch">
+  <input id="branchfind" type="text" aria-label="Buscar ou criar uma branch" placeholder="Buscar ou criar uma branch" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <p id="branchmenufault" class="fault" role="alert" hidden></p>
+  <nav id="branchoptions" aria-label="Branches"></nav>
+  <p class="hint">O que não foi commitado vai junto.</p>
+</div>
 <div id="treemenu" popover role="group" aria-label="Ações"></div>
 <dialog id="discard" aria-labelledby="discardtitle" aria-describedby="discardtext">
   <h2 id="discardtitle">Descartar mudanças?</h2>

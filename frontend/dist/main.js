@@ -319,8 +319,13 @@ function render() {
   const running = state.agents.filter(a => a.status === 'running').length
   $('log').hidden = !!doc
   $('doc').hidden = !doc
-  $('title').textContent = doc === CHANGES ? 'Mudanças' : doc || (agent ? `${cur.type}: ${cur.description}` : boss())
-  $('title').title = $('title').textContent
+  const title = doc === CHANGES ? 'Mudanças' : doc || (agent ? `${cur.type}: ${cur.description}` : boss())
+  if ($('title').textContent !== title) {
+    // In a narrow window the folders are cut, not the name of the file.
+    const at = doc && doc !== CHANGES ? doc.lastIndexOf('/') + 1 : 0
+    $('title').replaceChildren(...(at ? [el('span', { className: 'folder', textContent: title.slice(0, at) }), el('span', { className: 'name', textContent: title.slice(at) })] : [title]))
+    $('title').title = title
+  }
   $('back').hidden = !agent && !doc
   const status = running === 0 ? 'nenhum agente rodando' : running === 1 ? '1 agente rodando' : `${running} agentes rodando`
   if ($('status').textContent !== status) $('status').textContent = status
@@ -1103,7 +1108,7 @@ function openTreeMenu(path, x, y) {
   menu.style.top = Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8)) + 'px'
   menu.firstElementChild.focus()
 }
-addEventListener('resize', () => $('treemenu').matches(':popover-open') && $('treemenu').hidePopover())
+addEventListener('resize', () => { for (const x of document.querySelectorAll('#treemenu:popover-open, #branchmenu:popover-open')) x.hidePopover() })
 // What is not saved would be left with a path that no longer exists.
 function draftIn(path) {
   return [...unsavedFiles.values()].find(d => d.dir === projectDir && (d.path === path || (path.endsWith('/') && d.path.startsWith(path))))
@@ -1489,7 +1494,7 @@ const pushBox = $('push'), [pushText, pullGo, pullAsk, pushGo, pushRequest, fetc
 let remoteWork = {}, remoteStep = '' // what is going on: fetch, pull or push
 const asked = new Map() // when the remote of each project was last asked, and if it failed
 async function refreshBranch() {
-  const dir = projectDir, [b, list] = dir ? await Promise.all([api.Branch(), doc === CHANGES ? api.Branches() : null]) : [{}]
+  const dir = projectDir, [b, list] = dir ? await Promise.all([api.Branch(), doc === CHANGES || branchMenu.matches(':popover-open') ? api.Branches() : null]) : [{}]
   if (dir !== projectDir) return
   remoteWork = b; if (list) branchNames = list
   showChangesButton(); renderPush(); renderBranches()
@@ -1552,12 +1557,16 @@ setInterval(() => refreshBranch().catch(() => {}), 5000)
 setInterval(() => askRemoteIfOld(5 * 60000), 30000)
 
 // --- Go to another branch, or start one
-const branchBox = $('branches'), [branchList, branchNew, branchForm, branchName, branchFault] = ['branchlist', 'branchnew', 'branchform', 'branchname', 'branchfault'].map($)
+const branchMenu = $('branchmenu'), branchBox = $('branches'), [branchList, branchNew, branchForm, branchName, branchFault] = ['branchlist', 'branchnew', 'branchform', 'branchname', 'branchfault'].map($)
 let branchNames = [], switching = false
 function renderBranches() {
   const { name, head } = remoteWork
   branchBox.hidden = !head
   branchList.disabled = branchNew.disabled = switching
+  const label = name || (head ? 'commit ' + head.slice(0, 7) : '')
+  $('branchhere').hidden = !head
+  if ($('branchhere').lastElementChild.textContent !== label) $('branchhere').lastElementChild.textContent = label
+  $('branchhere').title = $('branchhere').ariaLabel = `Branch: ${label}. Clique para trocar`
   const key = JSON.stringify([name, head && !name && head, branchNames])
   if (!head || branchList.dataset.key === key) return // rebuilding would close the list
   branchList.dataset.key = key
@@ -1567,24 +1576,63 @@ function renderBranches() {
   branchList.replaceChildren(...(name ? [] : [new Option(`nenhuma (commit ${head.slice(0, 7)})`, '')]), ...here.map(b => new Option(b.name, b.name)), group)
   branchList.value = name || ''
 }
+// The menu at the top of every screen. One field finds a branch or names a new one.
+function renderBranchMenu() {
+  const typed = $('branchfind').value, name = remoteWork.name
+  const list = [...(name && !branchNames.some(b => !b.remote && b.name === name) ? [{ name }] : []), ...branchNames]
+  const found = list.filter(b => b.name.toLowerCase().includes(typed.toLowerCase())).sort((a, b) => (b.name === typed) - (a.name === typed))
+  const go = async (to, create) => { if (await switchBranch(to, create)) branchMenu.hidePopover() }
+  const options = found.map(b => {
+    const button = el('button', { type: 'button', disabled: switching, onclick: () => b.name === name ? branchMenu.hidePopover() : go(b.name, false) }, b.name, ...(b.remote ? [el('small', { textContent: ' só em ' + b.remote })] : []))
+    if (b.name === name) button.setAttribute('aria-current', 'true')
+    return button
+  })
+  if (typed && !list.some(b => b.name === typed)) options.push(el('button', { type: 'button', disabled: switching, textContent: `Criar a branch ${typed}`, onclick: () => go(typed, true) }))
+  $('branchoptions').replaceChildren(...options)
+}
+branchMenu.onbeforetoggle = e => {
+  if (e.newState !== 'open') return
+  const r = $('branchhere').getBoundingClientRect(), width = Math.min(320, innerWidth - 24)
+  branchMenu.style.left = Math.max(12, Math.min(r.left, innerWidth - width - 12)) + 'px'
+  branchMenu.style.top = r.bottom + 4 + 'px'
+  $('branchfind').value = ''; $('branchmenufault').hidden = true
+  renderBranchMenu()
+}
+branchMenu.ontoggle = e => {
+  if (e.newState !== 'open') return
+  $('branchfind').focus()
+  refreshBranch().then(renderBranchMenu).catch(fail)
+}
+$('branchfind').oninput = () => { spaceless($('branchfind')); $('branchmenufault').hidden = true; renderBranchMenu() }
+$('branchfind').onkeydown = e => { if (e.key === 'Enter' && $('branchfind').value) { e.preventDefault(); $('branchoptions').querySelector($('branchfind').value === remoteWork.name ? 'button' : 'button:not([aria-current])')?.click() } }
 function closeBranchForm() { branchForm.hidden = true; branchNew.hidden = false; branchName.value = ''; branchFault.hidden = true }
 async function switchBranch(name, create) {
   if (switching) return
   const dir = projectDir
-  switching = true; branchFault.hidden = true; renderBranches()
+  let done = false
+  switching = true; branchFault.hidden = $('branchmenufault').hidden = true; renderBranches(); renderBranchMenu()
   try {
     await api.SwitchBranch(dir, name, create)
+    done = true
     if (dir === projectDir) { closeBranchForm(); commitDone.hidden = pushFault.hidden = true }
-  } catch (e) { if (dir === projectDir) { branchFault.textContent = String(e); branchFault.hidden = false } }
+  } catch (e) { if (dir === projectDir) for (const x of [branchFault, $('branchmenufault')]) { x.textContent = String(e); x.hidden = false } }
   switching = false
   if (dir === projectDir) branchList.value = remoteWork.name || ''
   renderBranches()
   await refreshBranch().catch(() => {})
-  refreshChanges().catch(() => {}); refreshDocs().catch(() => {}); refreshFiles().catch(() => {})
+  renderBranchMenu()
+  refreshChanges().catch(() => {}); refreshDocs().catch(() => {})
+  refreshFiles().then(() => {
+    if (!done || dir !== projectDir || !isFile()) return
+    if (files.includes(doc)) { if (shown.updated) openFile(doc, 0, shown.updated) } // the version of the other branch
+    else if (!edited?.dirty) open('') // it does not exist there
+  }).catch(() => {})
+  return done
 }
 branchList.onchange = () => { if (branchList.value) switchBranch(branchList.value, false) }
 branchNew.onclick = () => { branchForm.hidden = false; branchNew.hidden = true; branchName.focus() }
-branchName.oninput = () => { const at = branchName.selectionStart; branchName.value = branchName.value.replace(/\s/g, '-'); branchName.setSelectionRange(at, at) } // git takes no spaces
+const spaceless = input => { const at = input.selectionStart; input.value = input.value.replace(/\s/g, '-'); input.setSelectionRange(at, at) } // git takes no spaces
+branchName.oninput = () => spaceless(branchName)
 branchName.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); $('branchcancel').click() } }
 branchForm.onsubmit = e => { e.preventDefault(); if (branchName.value) switchBranch(branchName.value, true) }
 $('branchcancel').onclick = () => { closeBranchForm(); branchNew.focus() }
@@ -1698,6 +1746,8 @@ $('log').onscroll = () => {
 }
 // The log shrinks when the window or the message box changes size: stay at the end if we were there.
 new ResizeObserver(() => { if ($('bottom').hidden) scrollToEnd() }).observe($('log'))
+// The places that drag the window are its title bar on a Mac, where two clicks zoom it. See the top of style.css.
+document.ondblclick = e => { if (getComputedStyle(e.target).getPropertyValue('--wails-draggable').trim() === 'drag') window.runtime.WindowToggleMaximise() }
 document.onkeydown = e => {
   if (document.querySelector('dialog[open], [popover]:popover-open')) return
   // The editor has its own keys. Esc is one: with Tab after it, leaves the text.

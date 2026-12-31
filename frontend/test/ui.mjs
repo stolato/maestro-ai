@@ -322,6 +322,45 @@ const ACTIONS = {
     same('removed', (await page.calls('Remove'))[0].slice(1), ['lib/novo.ts'])
     await page.close()
   },
+  async 'the branch is on every screen and is changed from there'() {
+    const page = await open({ clean: true })
+    await page.run(() => { window.at = { name: 'main', remote: 'origin', head: 'abc', ahead: 0, behind: 0, commits: [], incoming: [] }; window.reply.Branch = () => window.at; return refreshBranch() })
+    same('shown', await page.run(`[$('branchhere').hidden, $('branchhere').textContent]`), [false, 'main'])
+    await page.run(`openFile('main.go')`); await page.until(`edited`)
+    await page.run(() => { window.reply.SwitchBranch = (dir, name) => { if (name === 'delas') throw 'não commitou'; window.at = { ...window.at, name } }; window.reply.Files = () => ['outro.go'] })
+    await page.click('#branchhere'); await page.until(`$('branchoptions').children.length === 3`)
+    await page.shot('branch-menu')
+    await page.run(() => { window.reply.Branches = () => [{ name: 'main' }, { name: 'a/delas-2' }, { name: 'main-delas' }, { name: 'delas', remote: 'origin' }]; return refreshBranch() })
+    await page.type('delas'); await page.key('Enter') // the exact name wins
+    await page.until(`$('branchmenufault').textContent === 'não commitou' && !$('branchmenufault').hidden`)
+    same('stays', await page.run(`[$('branchhere').textContent, $('branchmenu').matches(':popover-open'), doc]`), ['main', true, 'main.go'])
+    await page.run(`$('branchfind').select()`); await page.type('feat/minha ideia'); await page.key('Enter')
+    await page.until(`!$('branchmenu').matches(':popover-open') && $('branchhere').textContent === 'feat/minha-ideia' && doc === ''`)
+    same('asked', (await page.calls('SwitchBranch')).map(c => c.slice(1)), [['delas', false], ['feat/minha-ideia', true]])
+    await page.close()
+  },
+  async 'the name of the file stays on screen'() {
+    const page = await open({ busy: true }, 480, 500)
+    await page.run(() => { window.reply.DiffLines = () => Array.from({ length: 200 }, (_, i) => ({ kind: 'add', line: i + 1, parts: [{ text: 'x' }] })); openChanges() })
+    await page.click('#doc .file summary'); await page.until(`$('doc').querySelector('.file[open] .add .ln, .file[open] pre > span')`)
+    await page.run(`$('doc').scrollTop += $('doc').querySelector('.file[open]').getBoundingClientRect().top - $('doc').getBoundingClientRect().top + 150`)
+    same('diff', await page.run(`Math.abs(Math.round($('doc').querySelector('.file[open] summary').getBoundingClientRect().top - $('doc').getBoundingClientRect().top))`), 0)
+    await page.shot('diff-name')
+    await page.run(`openFile('src/uma/pasta/bem/comprida/que/nao/cabe/environment.ts')`)
+    same('title', await page.run(`(n => [n.textContent, n.scrollWidth <= n.clientWidth])(document.querySelector('#title .name'))`), ['environment.ts', true])
+    await page.shot('long-title')
+    await page.close()
+  },
+  async 'two clicks on the title bar zoom the window'() {
+    const page = await open()
+    const zooms = async s => { await page.run(s => document.querySelector(s).dispatchEvent(new MouseEvent('dblclick', { bubbles: true })), s); return (await page.calls('WindowToggleMaximise')).length }
+    await page.run(`document.body.classList.remove('notmac')`)
+    same('bar', [await zooms('#side'), await zooms('main > header'), await zooms('#title')], [1, 2, 3])
+    same('not the rest', [await zooms('#log'), await zooms('#project'), await zooms('#findopen')], [3, 3, 3])
+    await page.run(`document.body.classList.add('notmac')`)
+    same('Linux has its own', await zooms('main > header'), 3)
+    await page.close()
+  },
   async 'the list of files is refreshed'() {
     const page = await open()
     await page.run(() => { $('tree').open = true })

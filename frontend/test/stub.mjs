@@ -38,5 +38,5 @@ export function stub(o) {
   window.reply = { Thread: (sid, agent, offset) => ({ offset: 9, entries: offset ? [] : thread }) }
   const call = name => async (...args) => { window.calls.push(structuredClone([name, ...args])); return structuredClone(window.reply[name] ? window.reply[name](...args) : answers[name] ?? null) }
   window.go = { app: { App: new Proxy({}, { get: (_, name) => call(name) }) } }
-  window.runtime = { EventsOn() {}, Hide() {}, ClipboardSetText: async () => true, BrowserOpenURL: call('BrowserOpenURL') }
+  window.runtime = { EventsOn() {}, Hide() {}, ClipboardSetText: async () => true, BrowserOpenURL: call('BrowserOpenURL'), WindowToggleMaximise: call('WindowToggleMaximise') }
 }
