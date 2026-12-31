@@ -48,6 +48,8 @@ func (a *App) Files() []string {
 	return slices.Compact(out) // a file with a merge conflict is listed once per version
 }
 
+var errSecret = errors.New("este arquivo pode ter senhas ou chaves e não é mostrado aqui")
+
 // secret tells by its name if a file usually holds passwords or keys.
 func secret(name string) bool {
 	base := strings.ToLower(path.Base(name))

@@ -565,6 +565,21 @@ const ACTIONS = {
     same('none', await page.run(`[$('tabs').hidden, doc, tabs().length, document.querySelectorAll('.cm-editor').length]`), [true, '', 0, 0])
     await page.close()
   },
+  async 'no link or script of a document takes over the window'() {
+    const page = await open()
+    await page.run(() => {
+      window.went = []; window.runtime.BrowserOpenURL = u => went.push(u)
+      $('doc').hidden = false; $('doc').replaceChildren(richText('<p><a href="https://x.y/">fora</a></p>', 'a.md'))
+      document.body.append(el('a', { id: 'loose', href: '/nada', textContent: 'x' }))
+      const s = document.createElement('script'); s.textContent = 'window.inline = 1'; document.body.append(s)
+    })
+    const stopped = await page.run(() => [['auxclick', 1, '#doc a'], ['click', 0, '#doc a'], ['auxclick', 1, '#loose'], ['click', 0, '#loose']]
+      .map(([type, button, at]) => !document.querySelector(at).dispatchEvent(new MouseEvent(type, { button, bubbles: true, cancelable: true }))))
+    same('stopped', stopped, [true, true, true, true])
+    same('to the browser', await page.run(`went`), ['https://x.y/', 'https://x.y/'])
+    same('inline scripts do not run', await page.run(`window.inline ?? null`), null)
+    await page.close()
+  },
   async 'every icon has its drawing'() {
     const page = await open()
     await page.run(`openCommit('a')`); await page.until(`doc === COMMIT`); await page.run(`openPalette()`); await page.until(`$('palettelist').children.length > 5`)

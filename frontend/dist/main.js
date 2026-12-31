@@ -884,6 +884,9 @@ function codeCopies(html) {
   }
 }
 
+// No link may take the window to another page, which would look like the app. The middle button works as the other one.
+document.addEventListener('click', e => { if (e.target.closest?.('a')) e.preventDefault() })
+document.addEventListener('auxclick', e => { const a = e.target.closest?.('a'); if (a) { e.preventDefault(); if (e.button === 1) a.click() } })
 $('log').onclick = $('doc').onclick = e => {
   const a = e.target.closest('a')
   if (!a) return
@@ -1522,7 +1525,7 @@ function renderChanges() {
       pre.replaceChildren(...diffLines(lines)); drawNotes(pre, c.path)
       const text = pre.querySelector('textarea')
       if (typing >= 0 && text && document.activeElement === document.body) { text.focus(); text.setSelectionRange(typing, typing) }
-    }, fail)
+    }, e => pre.replaceChildren(el('span', { textContent: String(e) })))
     pre.onclick = e => { const b = e.target.closest('.ln'); if (b) startNote(c.path, b.parentElement) }
     pre.onkeydown = e => {
       const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]

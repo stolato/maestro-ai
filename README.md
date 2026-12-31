@@ -64,6 +64,7 @@ Veja as mudanças não commitadas por pasta, com o código colorido como em um e
 - Ver o **histórico** como uma árvore de commits, de todas as branches ou só da atual, com o que ainda não foi enviado marcado. Clique em um commit para ver a mensagem, os arquivos e o diff de cada um, ou para perguntar ao PM sobre ele.
 - Em um commit, criar uma branch a partir dele, copiar o código, abrir no site ou desfazê-lo com um commit novo (revert). Se der conflito, tudo volta como estava. O app não faz reset, rebase nem push forçado.
 - Buscar commits por mensagem, autor ou código, e ver só os de um arquivo, pelo **⋯** no topo dele.
+- Arquivos que costumam ter senhas e chaves (`.env`, `.pem`, `id_rsa`…) aparecem na lista, mas sem o conteúdo, que também não vai para a sugestão de mensagem.
 - Descartar as mudanças de um arquivo. Uma cópia fica na pasta `discarded`, junto dos ajustes do app.
 
 <img src="docs/mudancas.png" width="760" alt="Mudanças não commitadas: a verificação que passou, a mensagem do commit e o diff de um arquivo com um comentário em uma linha">

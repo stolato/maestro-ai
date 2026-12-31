@@ -233,7 +233,7 @@ func (a *App) CommitDiff(dir, hash, name string) ([]DiffLine, error) {
 		return nil, errors.New("arquivo fora do projeto")
 	}
 	if secret(name) {
-		return nil, errors.New("este arquivo pode ter senhas ou chaves e não é mostrado aqui")
+		return nil, errSecret
 	}
 	diff, err := gitIn(dir, append(showArgs(hash, "--patch"), name)...)
 	if err != nil {

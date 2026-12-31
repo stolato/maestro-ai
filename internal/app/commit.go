@@ -146,6 +146,10 @@ func (a *App) SuggestMessage(dir string, files []Change) (string, error) {
 	in.WriteString("</arquivos>\n<diff>\n")
 	each := maxSuggestDiff / len(files) // so a large file does not hide the others
 	for _, f := range files {
+		if secret(f.Path) {
+			in.WriteString(f.Path + ": conteúdo não enviado, pode ter senhas\n")
+			continue
+		}
 		diff, err := a.FileDiff(f.Path)
 		if err != nil {
 			return "", err

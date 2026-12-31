@@ -30,6 +30,9 @@ var hunkHead = regexp.MustCompile(`^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@`)
 
 // DiffLines returns the diff of one file listed by Changes, without the header; empty when there is no text to compare.
 func (a *App) DiffLines(path string) ([]DiffLine, error) {
+	if secret(path) {
+		return nil, errSecret
+	}
 	diff, err := a.FileDiff(path)
 	if err != nil {
 		return nil, err

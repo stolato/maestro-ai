@@ -91,6 +91,25 @@ func (a *App) PickProject() (string, error) {
 	if err != nil || dir == "" {
 		return a.Project(), err
 	}
+	return a.admit(dir, func() bool {
+		answer, err := runtime.MessageDialog(a.ctx, runtime.MessageDialogOptions{
+			Type: runtime.QuestionDialog, Title: "Você confia nesta pasta?",
+			Message: dir + "\n\nAo abrir, o git e o Claude Code podem rodar comandos definidos dentro dela. Só continue se conhecer a origem do projeto.",
+			Buttons: []string{"Confiar e abrir", "Cancelar"}, DefaultButton: "Cancelar", CancelButton: "Cancelar",
+		})
+		return err == nil && (answer == "Confiar e abrir" || answer == "Yes") // Linux has its own buttons
+	})
+}
+
+// admit is the only way in for a folder not used here before, and nothing may run in it until trust says yes: its
+// .git/config and .claude/settings.json can name commands, and claude -p never asks about them as the terminal does.
+func (a *App) admit(dir string, trust func() bool) (string, error) {
+	a.mu.Lock()
+	used := slices.Contains(a.known(), dir)
+	a.mu.Unlock()
+	if !used && !trust() {
+		return a.Project(), nil
+	}
 	return dir, a.setProject(dir)
 }
 
