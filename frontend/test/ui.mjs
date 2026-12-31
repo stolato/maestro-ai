@@ -418,6 +418,7 @@ const ACTIONS = {
     await page.until(`edited`); await page.type('meu ')
     await page.run(() => { window.disk = 'a\nb\nc do agente\n' })
     await page.click('#editsave'); await page.until(`!$('editcompare').hidden`)
+    same('one way to save', await page.run(`$('editsave').hidden`), true)
     await page.click('#editcompare'); await page.until(`comparing`)
     await page.shot('compare')
     await page.run(`$('comparebox').querySelectorAll('.cm-merge-revert button')[1].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))`)
@@ -435,9 +436,11 @@ const ACTIONS = {
   async 'a file is formatted when saved, if asked'() {
     const page = await open()
     await page.run(() => { window.reply.Formatter = () => 'Prettier'; window.reply.Format = (d, p, text) => text.toUpperCase(); window.reply.SaveFile = (d, p, b, text) => text; window.reply.EditFile = () => 'abc\n'; return openPath('main.go') })
-    await page.until(`edited && !$('editformat').hidden`); await page.type('x'); await page.click('#editsave'); await page.until(`!edited.dirty && !edited.saving`)
+    await page.until(`edited?.formatter && !$('editmore').hidden`); await page.type('x'); await page.click('#editsave'); await page.until(`!edited.dirty && !edited.saving`)
     same('off', (await page.calls('SaveFile')).at(-1)[3], 'xabc\n')
-    await page.click('#editformat'); await page.run(`edited.box.focus()`); await page.type('y'); await page.click('#editsave'); await page.until(`!edited.dirty && !edited.saving`)
+    await page.click('#editmore'); await page.shot('editmore')
+    same('off or on', await page.run(`[...$('treemenu').children].map(b => b.ariaPressed)`), ['false', 'false'])
+    await page.click('#treemenu button:last-child'); await page.run(`edited.box.focus()`); await page.type('y'); await page.click('#editsave'); await page.until(`!edited.dirty && !edited.saving`)
     same('on', (await page.calls('SaveFile')).at(-1)[3], 'XYABC\n')
     await page.run(() => { window.reply.Format = () => { throw 'Prettier: erro' }; edited.box.focus() }); await page.type('z'); await page.click('#editsave'); await page.until(`!edited.dirty && !edited.saving`)
     same('saved anyway', [(await page.calls('SaveFile')).at(-1)[3], await page.run(`$('edithint').textContent.includes('Prettier: erro')`)], ['zXYABC\n', true])
@@ -462,6 +465,14 @@ const ACTIONS = {
     await page.shot('grep')
     await page.run(() => { for (let i = 0; i < 2; i++) $('greptext').onkeydown(new KeyboardEvent('keydown', { key: 'ArrowDown' })) }); await page.key('Enter')
     await page.until(`edited?.path === 'src/a.ts' && edited.box.line() === 3`)
+    await page.close()
+  },
+  async 'the limit and the queue are one notice'() {
+    const page = await open({ busy: true })
+    same('one', await page.run(`[$('limited').hidden, $('big').hidden, $('queue').hidden, $('queuego').textContent, /volta às .* Na fila \\(1\\)$/.test($('queue').querySelector('span').textContent)]`), [true, true, false, 'Tentar agora', true])
+    await page.run(() => { window.reply.SaveSettings = () => {}; $('queueauto').click() }); await page.until(`$('queueauto').hidden && $('queue').textContent.includes('vai continuar sozinho')`)
+    await page.run(`openFile('main.go')`); await page.until(`edited`)
+    same('one line over a file', await page.run(`$('queue').offsetHeight < 40`), true)
     await page.close()
   },
   async 'an empty repository can have its first file'() {

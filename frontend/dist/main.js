@@ -157,10 +157,10 @@ function fillThreads(nav, items) {
     const [dot, name, st] = b.firstChild.children
     dot.className = 'dot ' + a.status
     name.textContent = a.type
-    st.textContent = a.status === 'done' ? ago(a.updated) : LABEL[a.status] || 'aguardando'
+    st.textContent = a.status === 'done' ? ago(a.updated) : LABEL[a.status] || 'livre'
     st.className = a.status
     b.lastChild.textContent = a.description
-    b.title = `${a.description} (${LABEL[a.status] || 'aguardando'})\n${percent(a.cost)} do gasto desta conversa · contexto de ${thousands(a.context)} tokens${a.model ? ' · ' + a.model : ''}`
+    b.title = `${a.description} (${LABEL[a.status] || 'livre'})\n${percent(a.cost)} do gasto desta conversa · contexto de ${thousands(a.context)} tokens${a.model ? ' · ' + a.model : ''}`
   })
   while (nav.children.length > items.length) nav.lastChild.remove()
 }
@@ -187,18 +187,21 @@ function renderShare() {
 const BIG = 200000
 const bigDismissed = new Set()
 function renderBig() {
-  $('big').hidden = !$('away').hidden || !!agent || !!doc || !(state.context > BIG) || bigDismissed.has(sid) || state.pending.length > 0
+  $('big').hidden = !$('away').hidden || !!agent || !!doc || !(state.context > BIG) || !!state.limited || bigDismissed.has(sid) || state.pending.length > 0
   const text = `Conversa grande: ${thousands(state.context)} tokens relidos a cada passo. Ao mudar de assunto, vale começar outra.`
   if ($('big').firstElementChild.textContent !== text) $('big').firstElementChild.textContent = text
 }
 
 // --- Usage limit reached
 let autoResume = false
-function renderLimited() {
-  $('limited').hidden = !state.limited
-  if (!state.limited) return
+function limitText() {
   const time = new Date(state.limited).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-  const text = `O limite de uso acabou e volta às ${time}. ${autoResume ? boss() + ' vai continuar sozinho.' : ''}`
+  return `O limite de uso acabou e volta às ${time}.${autoResume ? ` ${boss()} vai continuar sozinho.` : ''}`
+}
+function renderLimited() {
+  $('limited').hidden = !state.limited || !!state.queue?.length // the queue says it
+  if (!state.limited) return
+  const text = limitText()
   if ($('limited').firstElementChild.textContent !== text) $('limited').firstElementChild.textContent = text
   $('limitedauto').hidden = autoResume
 }
@@ -340,6 +343,7 @@ function render() {
   $('blocked').hidden = state.owner !== 'outside'
   $('send').disabled = !sid || state.owner === 'outside' || uploading > 0 || (!$('text').value.trim() && !attached.length)
   $('composer').hidden = !!doc
+  $('foot').classList.toggle('slim', !!doc)
   $('askdoc').hidden = !doc || doc === CHANGES
   renderEdit()
   $('askdoc').textContent = `Perguntar ao ${boss()} sobre este ${isFile() ? 'arquivo' : 'documento'}`
@@ -362,9 +366,11 @@ function renderQueue() {
   const hint = can ? `Enter envia agora · ${mac ? '⌘' : 'Ctrl+'}Enter põe na fila` : 'Enter envia · Shift+Enter quebra linha'
   if ($('hint').textContent !== hint) $('hint').textContent = hint
   box.hidden = !items.length
-  box.className = state.held ? 'held' : ''
-  const text = `Na fila (${items.length})` + (state.held ? `, pausada: ${state.held}` : '')
-  const [label, go] = box.firstElementChild.children
+  box.className = state.held || state.limited ? 'held' : ''
+  const text = state.limited ? `${limitText()} Na fila (${items.length})` : `Na fila (${items.length})` + (state.held ? `, pausada: ${state.held}` : '')
+  const [label, auto, go] = box.firstElementChild.children
+  auto.hidden = !state.limited || autoResume
+  go.textContent = state.limited ? 'Tentar agora' : 'Continuar'
   if (label.textContent !== text) label.textContent = text
   go.hidden = !state.held || state.owner === 'outside'
   const key = JSON.stringify([sid, items])
@@ -383,7 +389,7 @@ function renderQueue() {
       el('button', { type: 'button', className: 'quiet', textContent: '×', ariaLabel: 'Tirar da fila: ' + text.slice(0, 80), onclick: () => take().catch(fail) }))
   }))
 }
-$('queue').querySelector('header button').onclick = () => { sendError = ''; api.SendQueued(sid).then(refresh, fail) }
+$('queuego').onclick = () => { sendError = ''; api.SendQueued(sid).then(refresh, fail) }
 
 function renderRequest(r) {
   const form = $('request')
@@ -1140,19 +1146,14 @@ const isMarkdown = () => docs.some(d => d.path === doc)
 let ides = null
 function renderEdit() {
   const file = edited
-  $('editsave').hidden = $('editdrop').hidden = !file?.dirty
+  $('editsave').hidden = !file?.dirty || file.stale // then comparing is the way to save
+  $('editdrop').hidden = !file?.dirty
   $('editcompare').hidden = !file?.stale
   $('editsave').disabled = $('editdrop').disabled = $('editcompare').disabled = !!file?.saving
   $('editopen').hidden = !(isFile() ? shown.hidden || (file && isMarkdown()) : isMarkdown())
   $('editopen').textContent = !isFile() ? 'Editar' : shown.hidden ? 'Mostrar e editar' : 'Ver formatado'
-  $('editwrap').hidden = !file
-  $('editwrap').ariaPressed = String(localStorage.getItem('wrap') === '1')
-  $('editformat').hidden = !file?.formatter
-  $('editformat').ariaPressed = String(formats())
-  $('editformat').title = `Usa o ${file?.formatter} em todos os arquivos deste projeto que ele conhece`
   if (isFile() && !ides) { ides = []; api.IDEs().then(list => { ides = list; render() }, () => {}) }
-  $('editide').hidden = !(isFile() || isMarkdown()) || !ides?.length || IMAGE.test(doc)
-  $('editide').textContent = ides?.length === 1 ? 'Abrir no ' + ides[0] : 'Abrir na IDE…'
+  $('editmore').hidden = !fileActions().length
   const fault = file?.fault || (file?.stale ? 'Este arquivo mudou no disco enquanto você editava. Compare as duas versões antes de salvar.' : '')
   if ($('editfault').textContent !== fault) $('editfault').textContent = fault
   $('editfault').hidden = !fault
@@ -1170,14 +1171,18 @@ $('editopen').onclick = () => {
   if (!edited.dirty) { const { box } = edited; stow(); box.close(); tab.file = null }
   openDoc(doc)
 }
-$('editwrap').onclick = () => { localStorage.setItem('wrap', localStorage.getItem('wrap') === '1' ? '0' : '1'); edited?.box.wrap(localStorage.getItem('wrap') === '1'); render() }
-$('editformat').onclick = () => { localStorage.setItem('format:' + projectDir, formats() ? '0' : '1'); render() }
-$('editide').onclick = e => {
-  const dir = projectDir, path = doc, line = edited?.box.line() || 1
-  const go = name => api.OpenInIDE(dir, path, line, name).catch(fail)
-  if (ides.length === 1) return go(ides[0])
+// What is not done all the time, in the ⋯ of the header: [name, what it does, on or off]
+function fileActions() {
+  const file = edited, dir = projectDir, path = doc, list = []
+  if ((isFile() || isMarkdown()) && !IMAGE.test(doc)) for (const name of ides || []) list.push(['Abrir no ' + name, () => api.OpenInIDE(dir, path, file?.box.line() || 1, name).catch(fail)])
+  const wrap = localStorage.getItem('wrap') === '1', format = formats()
+  if (file) list.push(['Quebrar linhas compridas', () => { localStorage.setItem('wrap', wrap ? '0' : '1'); edited?.box.wrap(!wrap) }, wrap])
+  if (file?.formatter) list.push([`Formatar ao salvar, neste projeto (${file.formatter})`, () => localStorage.setItem('format:' + dir, format ? '0' : '1'), format])
+  return list
+}
+$('editmore').onclick = e => {
   const r = e.currentTarget.getBoundingClientRect()
-  popMenu(ides.map(name => [name, () => go(name)]), r.left, r.top - 8 - 32 * ides.length)
+  popMenu(fileActions(), r.left, r.bottom + 6)
 }
 
 // Languages show their letters, the other files a drawing. The colors are the ones of the code, in style.css.
@@ -1274,7 +1279,7 @@ function openTreeMenu(path, x, y) {
 }
 function popMenu(items, x, y) {
   const menu = $('treemenu')
-  menu.replaceChildren(...items.map(([textContent, go]) => el('button', { type: 'button', textContent, onclick: () => { menu.hidePopover(); go() } })))
+  menu.replaceChildren(...items.map(([textContent, go, on]) => el('button', { type: 'button', textContent, ...(on === undefined ? {} : { ariaPressed: String(on) }), onclick: () => { menu.hidePopover(); go() } })))
   menu.showPopover()
   menu.style.left = Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8)) + 'px'
   menu.style.top = Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8)) + 'px'
@@ -2535,7 +2540,7 @@ for (const id of ['theme', 'textsize', 'fileside']) {
   $(id).value = localStorage.getItem(id) || ''
   $(id).onchange = e => { e.target.value ? localStorage.setItem(id, e.target.value) : localStorage.removeItem(id); applyLooks() }
 }
-$('limitedauto').onclick = async () => {
+$('limitedauto').onclick = $('queueauto').onclick = async () => {
   try { await api.SaveSettings({ ...await api.Settings(), autoResume: true }); autoResume = true; render() } catch (e) { fail(e) }
 }
 api.Version().then(v => { $('version').textContent = 'Maestro ' + v })

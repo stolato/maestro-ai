@@ -285,6 +285,11 @@ button.quiet { border-color: transparent; background: none; color: var(--muted);
 
 #queue, #review { margin-bottom: 8px; padding: 7px 8px 7px 13px; border: 1px solid var(--line); border-radius: 8px; background: var(--side); font-size: 13px; max-height: 26vh; overflow-y: auto; }
 #queue header, #review header { height: auto; min-height: 28px; padding: 0; border: 0; justify-content: space-between; font-weight: 600; }
+#queue header span { flex: 1; }
+#queue header { gap: 8px; }
+/* Over a file or the changes it is one line: the messages are in the conversation. */
+.slim :is(#queue ol, #queue header button, #limited button) { display: none; }
+.slim :is(#queue, #limited) { margin-bottom: 0; padding-block: 2px; font-size: 12px; }
 #queue.held { border-color: var(--warn); background: var(--warn-bg); }
 #queue ol, #review ol { margin: 0; padding: 0; list-style: none; }
 #queue li, #review li { display: flex; align-items: center; gap: 4px; }
@@ -434,10 +439,9 @@ button.quiet { border-color: transparent; background: none; color: var(--muted);
 #branchfault { margin-top: 8px; }
 #pushlist { margin: 6px 0 0; padding-left: 20px; color: var(--muted); font-size: 13px; }
 #pushfault { margin-top: 8px; }
-#askdoc, #editopen, #editsave, #editdrop, #editcompare, #editide, #editwrap, #editformat { margin-top: 12px; }
-#editide, #editwrap, #editformat { padding-inline: 8px; font-size: 13px; }
-#foot [aria-pressed=true] { color: var(--text); background: var(--mine); }
-#foot [aria-pressed=true]::before { content: "✓ " / ""; }
+#askdoc, #editopen, #editsave, #editdrop, #editcompare { margin-top: 12px; }
+#treemenu [aria-pressed]::before { content: "✓ " / ""; }
+#treemenu [aria-pressed=false]::before { visibility: hidden; }
 #tabs { flex-direction: row; flex: none; gap: 0; margin: 0; padding: 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }
 #tabs[hidden] { display: none; }
 .tab { display: flex; align-items: center; flex: none; max-width: 240px; border-right: 1px solid var(--line); }
@@ -576,6 +580,9 @@ body:has(> #right:not([hidden])) { grid-template-columns: 272px minmax(0, 1fr) 2
   #send { gap: 0; font-size: 0; }
 }
 @media (max-width: 719px) {
+  header:has(#editmore:not([hidden])) #branchhere { display: none; } /* the name of the file needs the room */
+  #queue header { flex-wrap: wrap; }
+  #queue header span { flex-basis: 200px; }
   body { grid-template-columns: minmax(0, 1fr); }
   #menu { position: relative; display: grid; margin-left: -4px; }
   :is(#menu.waiting, #menu.news)::after { content: ""; position: absolute; top: 2px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }

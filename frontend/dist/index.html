@@ -52,6 +52,7 @@
     <span id="status" role="status"></span>
     <button id="branchhere" popovertarget="branchmenu" hidden><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="7" r="2.5"/><path d="M6 7.5v9M18 9.5c0 4-5 4-10.5 6"/></svg><span></span></button>
     <button id="findopen" class="quiet icon" title="Buscar na conversa (⌘F)" aria-label="Buscar na conversa"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+    <button id="editmore" type="button" class="quiet icon" title="Mais ações do arquivo" aria-label="Mais ações do arquivo" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
     <button id="stop" hidden><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg><span>Interromper PM</span></button>
   </header>
   <nav id="tabs" aria-label="Arquivos abertos" hidden></nav>
@@ -76,7 +77,7 @@
     <div id="invite" hidden><span>Este projeto não tem agentes. Quer que o Claude analise e proponha uma equipe? Nada é criado sem o seu OK.</span><button id="inviteyes">Analisar</button><button id="inviteno" class="quiet">Agora não</button></div>
     <div id="big" role="status" hidden><span></span><button id="bignew">Nova conversa</button><button id="bigclose" class="quiet" aria-label="Dispensar aviso">×</button></div>
     <form id="request" class="request" aria-label="Pedido do agente" hidden></form>
-    <section id="queue" aria-label="Fila de mensagens" hidden><header><span role="status"></span><button type="button">Continuar</button></header><ol></ol></section>
+    <section id="queue" aria-label="Fila de mensagens" hidden><header><span role="status"></span><button id="queueauto" type="button" hidden>Continuar sozinho</button><button id="queuego" type="button">Continuar</button></header><ol></ol></section>
     <section id="review" aria-label="Comentários da revisão" hidden><header><span role="status"></span><button id="reviewqueue" type="button" title="Envia quando o trabalho atual terminar">Pôr na fila</button><button id="reviewsend" type="button" class="primary">Enviar ao PM</button></header><ol></ol></section>
     <p id="editfault" class="fault" role="alert" hidden></p>
     <p id="edithint" class="hint" hidden></p>
@@ -85,9 +86,6 @@
     <button id="editcompare" type="button" class="primary" hidden>Comparar as versões</button>
     <button id="editopen" type="button" hidden></button>
     <button id="askdoc" type="button" hidden></button>
-    <button id="editide" type="button" class="quiet" title="Abre este arquivo na mesma linha" hidden></button>
-    <button id="editwrap" type="button" class="quiet" title="Mostra as linhas compridas inteiras" hidden>Quebrar linhas</button>
-    <button id="editformat" type="button" class="quiet" hidden>Formatar ao salvar</button>
     <form id="composer">
       <p id="blocked" hidden>Esta conversa está aberta no terminal ou na IDE. Feche-a lá para continuar por aqui.</p>
       <div id="slash" role="listbox" aria-label="Prompts salvos e comandos" hidden></div>
