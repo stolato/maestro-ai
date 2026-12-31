@@ -1077,21 +1077,34 @@ function renderTabs() {
   if (focused) [...bar.children].find(x => x.title === focused)?.firstChild.focus()
   bar.querySelector('[aria-current]')?.parentElement.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
-function closeTab(path) {
-  const tab = tabOf(path)
-  if (!tab || tab.file?.saving) return
-  if (!tab.file?.dirty) return removeTab(tab)
-  askSure('Fechar sem salvar?', 'Fechar sem salvar', `O que você mudou em ${path} será perdido.`, false, () => { setDirty(tab.file, false); removeTab(tab) })
+function closeTab(path) { closeTabs([tabOf(path)]) }
+function closeTabs(list) {
+  const gone = list.filter(t => t && !t.file?.saving), lost = gone.filter(t => t.file?.dirty)
+  if (!lost.length) return removeTabs(gone)
+  askSure(lost.length > 1 ? `Fechar ${lost.length} arquivos sem salvar?` : 'Fechar sem salvar?', 'Fechar sem salvar', `O que você mudou em ${lost.map(t => t.path).join(', ')} será perdido.`, false,
+    () => { for (const t of lost) setDirty(t.file, false); removeTabs(gone) })
 }
-function removeTab(tab) {
-  const list = tabs(), at = list.indexOf(tab)
-  if (at < 0) return
-  list.splice(at, 1)
-  const next = list[at] || list[at - 1]
-  if (doc === tab.path) next ? openPath(next.path) : open('')
-  if (tab.file === edited) stow()
-  tab.file?.box?.close()
+function removeTabs(gone) {
+  const list = tabs(), at = list.findIndex(t => t.path === doc), stays = t => !gone.includes(t)
+  const left = at >= 0 && !stays(list[at]), next = left && (list.slice(at).find(stays) || list.slice(0, at).findLast(stays))
+  list.splice(0, list.length, ...list.filter(stays))
+  if (left) next ? openPath(next.path) : open('')
+  for (const { file } of gone) {
+    if (file && file === edited) stow()
+    file?.box?.close()
+  }
   keepTabs()
+}
+function closeActions(path) {
+  const list = tabs()
+  return list.length < 2 ? [] : [['Fechar as outras abas', () => closeTabs(list.filter(t => t.path !== path)), 'close'], ['Fechar todas as abas', () => closeTabs([...list]), 'close']]
+}
+$('tabs').oncontextmenu = e => {
+  const path = e.target.closest('.tab')?.title
+  if (!path) return
+  e.preventDefault()
+  const r = e.target.getBoundingClientRect() // the keyboard gives no position
+  popMenu([['Fechar', () => closeTab(path), 'close'], ...closeActions(path)], e.clientX || r.left, e.clientY || r.bottom)
 }
 
 // --- The editor, from src/editor.ts. What was typed and not saved stays while the user is elsewhere.
@@ -1254,6 +1267,7 @@ function fileActions() {
   const file = edited, dir = projectDir, path = doc, list = []
   if ((isFile() || isMarkdown()) && !IMAGE.test(doc)) for (const name of ides || []) list.push(['Abrir no ' + name, () => api.OpenInIDE(dir, path, file?.box.line() || 1, name).catch(fail), 'code'])
   if (remoteWork.head && files.includes(path)) list.push(['Histórico do arquivo', () => openHistory(path), 'clock'])
+  if (tabOf(path)) list.push(...closeActions(path))
   const wrap = wraps(), format = formats()
   if (file) list.push(['Quebrar linhas compridas', () => setWrap(!wrap), wrap])
   if (file?.formatter) list.push([`Formatar ao salvar, neste projeto (${file.formatter})`, () => localStorage.setItem('format:' + dir, format ? '0' : '1'), format])
@@ -1432,7 +1446,7 @@ function askRemove(path) {
   askSure(folder ? 'Apagar a pasta?' : 'Apagar o arquivo?', 'Apagar', folder ? `${name} sai do projeto com tudo o que tem dentro, até o que o git ignora.` : `${name} sai do projeto.`, true, async () => {
     await api.Remove(project, name)
     if (project !== projectDir) return
-    for (const t of under(path)) removeTab(t)
+    removeTabs(under(path))
     if (doc === name || (folder && doc.startsWith(path))) open('')
     refreshTree().catch(() => {})
   })
@@ -2048,7 +2062,7 @@ async function switchBranch(name, create, from = '') {
   refreshChanges().catch(() => {}); refreshDocs().catch(() => {})
   refreshFiles().then(() => {
     if (!done || dir !== projectDir) return
-    for (const t of [...tabs()]) if (!files.includes(t.path) && !t.file?.dirty) removeTab(t) // it does not exist there
+    removeTabs(tabs().filter(t => !files.includes(t.path) && !t.file?.dirty)) // it does not exist there
     if (isFile() && shown.updated) openFile(doc, 0, shown.updated)
   }).catch(() => {})
   return done

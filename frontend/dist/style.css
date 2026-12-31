@@ -540,6 +540,7 @@ button.ln:hover, .ln:focus-visible { background: var(--accent); color: var(--on-
 [data-icon=agent]::before { -webkit-mask-image: url(icons/agent.svg); }
 [data-icon=prompt]::before { -webkit-mask-image: url(icons/prompt.svg); }
 [data-icon=code]::before { -webkit-mask-image: url(icons/code.svg); }
+[data-icon=close]::before { -webkit-mask-image: url(icons/close.svg); }
 #side [data-icon]::before, #palettelist [data-icon]::before, #treemenu [data-icon]::before { background: var(--muted); }
 #side [aria-current][data-icon]::before, #side [aria-current] [data-icon]::before, #gittabs [aria-current]::before { background: var(--accent); }
 :is(#doclist button, #palettelist [role=option])[data-icon]::before { margin-right: 0; align-self: center; }

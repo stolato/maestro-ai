@@ -74,7 +74,7 @@ Leia qualquer arquivo e faça mudanças rápidas sem abrir uma IDE. O que o git 
 
 - Clicar no caminho que o agente citou: `run.go:42` abre na linha.
 - Editar ao abrir, com cores, recuo automático, busca e troca (⌘F) e vários cursores. ⌘S salva. As palavras do próprio arquivo aparecem como sugestão, e **Tab** aceita.
-- Abrir vários arquivos, cada um em sua aba. As abas voltam quando você abre o app de novo.
+- Abrir vários arquivos, cada um em sua aba. As abas voltam quando você abre o app de novo. O botão direito em uma aba fecha ela, as outras ou todas.
 - Não perder o que não foi salvo, mesmo se o app fechar. O texto fica junto dos ajustes do app, menos o de um `.env`, que nunca é copiado: antes de sair com um deles por salvar, o app pergunta.
 - Comparar as duas versões lado a lado quando um agente muda o arquivo que você está editando, e escolher o que fica.
 - Ver, ao lado do número da linha, o que mudou desde o último commit.

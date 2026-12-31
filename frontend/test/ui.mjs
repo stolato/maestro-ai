@@ -528,6 +528,30 @@ const ACTIONS = {
     await page.click('#historyfile button'); await page.until(`window.calls.findLast(c => c[0] === 'History')[2].path === '' && $('historyfile').hidden`)
     await page.close()
   },
+  async 'the other tabs, or all of them, are closed at once'() {
+    const page = await open()
+    await page.run(() => { window.reply.EditFile = () => 'a\n'; window.reply.ReadFile = () => ({ updated: 5, lines: [] }) })
+    const names = () => page.run(`[...$('tabs').children].map(t => t.title)`)
+    const fill = async () => { for (const p of ['a.ts', 'b.ts', 'c.ts']) { await page.run(p => { openPath(p) }, p); await page.until(`edited?.path === '${p}'`) } }
+    const menu = async (tab, item) => {
+      await page.run(tab => { [...$('tabs').children].find(t => t.title === tab).firstChild.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 400, clientY: 70 })) }, tab)
+      if (item === 'Fechar') await page.shot('tab-menu')
+      await page.run(item => { [...$('treemenu').children].find(b => b.textContent === item).click() }, item)
+    }
+    await fill()
+    await menu('c.ts', 'Fechar'); same('one', await names(), ['a.ts', 'b.ts']); await page.until(`edited?.path === 'b.ts'`)
+    await menu('a.ts', 'Fechar as outras abas'); same('others', await names(), ['a.ts']); await page.until(`edited?.path === 'a.ts'`)
+    await fill(); await page.run(`edited.box.focus()`); await page.type('x'); await page.until(`edited.dirty`)
+    await menu('a.ts', 'Fechar todas as abas')
+    same('asks once', await page.run(`$('discard').open && $('discardtext').textContent.includes('c.ts')`), true)
+    await page.click('#discardno'); same('nothing closed', await names(), ['a.ts', 'b.ts', 'c.ts'])
+    await menu('c.ts', 'Fechar as outras abas'); same('kept, not saved', await page.run(`[$('discard').open, doc, edited.dirty]`), [false, 'c.ts', true])
+    await page.run(`openPath('a.ts')`); await page.until(`edited?.path === 'a.ts'`)
+    await page.click('#editmore'); await page.run(`[...$('treemenu').children].find(b => b.textContent === 'Fechar todas as abas').click()`)
+    await page.click('#discardyes'); await page.until(`!$('discard').open`)
+    same('none', await page.run(`[$('tabs').hidden, doc, tabs().length, document.querySelectorAll('.cm-editor').length]`), [true, '', 0, 0])
+    await page.close()
+  },
   async 'every icon has its drawing'() {
     const page = await open()
     await page.run(`openCommit('a')`); await page.until(`doc === COMMIT`); await page.run(`openPalette()`); await page.until(`$('palettelist').children.length > 5`)
