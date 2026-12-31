@@ -617,6 +617,7 @@ button.ln:hover, .ln:focus-visible { background: var(--accent); color: var(--on-
 #treelist .more { position: absolute; right: 8px; top: 50%; translate: 0 -50%; width: auto; padding: 0 7px; line-height: 18px; border-color: transparent; background: var(--side); color: var(--muted); opacity: 0; }
 #treelist :is(.leaf, summary):is(:hover, :focus-within) > .more, #treelist .more:focus-visible { opacity: 1; }
 #treelist .more:hover { color: var(--text); background: var(--hover); }
+#side, #tabs, #treemenu { user-select: none; -webkit-user-select: none; } /* the right button would select the name under it */
 #treemenu { position: fixed; inset: auto; margin: 0; padding: 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); box-shadow: 0 6px 24px #0003; }
 #treemenu button { display: block; width: 100%; padding: 4px 12px; border-color: transparent; text-align: left; font-size: 13px; }
 #pathtext { display: block; width: 100%; margin: 14px 0 8px; font-family: ui-monospace, monospace; }

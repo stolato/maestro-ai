@@ -1371,8 +1371,10 @@ function openTreeMenu(path, x, y) {
   popMenu([['Novo arquivo…', () => askNew(dir, false), 'newfile'], ['Nova pasta…', () => askNew(dir, true), 'newfolder'], ['Renomear ou mover…', () => askRename(path), 'pencil'], ['Apagar…', () => askRemove(path), 'trash']], x, y)
 }
 // Each item: its text, what it does, and its icon or, if it can be on or off, how it is.
+let menuFrom = null // what had the focus before the menu
 function popMenu(items, x, y) {
   const menu = $('treemenu')
+  if (!menu.contains(document.activeElement)) menuFrom = document.activeElement
   menu.replaceChildren(...items.map(([textContent, go, look]) => {
     const b = el('button', { type: 'button', textContent, onclick: () => { menu.hidePopover(); go() } })
     typeof look === 'string' ? withIcon(look, b) : b.ariaPressed = String(look)
@@ -1383,6 +1385,16 @@ function popMenu(items, x, y) {
   menu.style.top = Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8)) + 'px'
   menu.firstElementChild.focus()
 }
+// The menu closes itself: macOS opens it while the button is still down, and an automatic popover takes letting go as a
+// click outside.
+const menuIsOpen = () => $('treemenu').matches(':popover-open')
+for (const type of ['pointerdown', 'focusin']) addEventListener(type, e => { if (menuIsOpen() && !$('treemenu').contains(e.target)) $('treemenu').hidePopover() }, true)
+addEventListener('keydown', e => {
+  if (!menuIsOpen() || (e.key !== 'Escape' && e.key !== 'Tab')) return
+  e.preventDefault(); e.stopPropagation()
+  $('treemenu').hidePopover(); menuFrom?.focus()
+}, true)
+addEventListener('blur', () => { if (menuIsOpen()) $('treemenu').hidePopover() })
 addEventListener('resize', () => { for (const x of document.querySelectorAll('#treemenu:popover-open, #branchmenu:popover-open')) x.hidePopover() })
 // What is not saved would be left with a path that no longer exists.
 const under = path => tabs().filter(t => t.path === path || (path.endsWith('/') && t.path.startsWith(path)))

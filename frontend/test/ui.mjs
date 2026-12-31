@@ -541,7 +541,20 @@ const ACTIONS = {
     await fill()
     await menu('c.ts', 'Fechar'); same('one', await names(), ['a.ts', 'b.ts']); await page.until(`edited?.path === 'b.ts'`)
     await menu('a.ts', 'Fechar as outras abas'); same('others', await names(), ['a.ts']); await page.until(`edited?.path === 'a.ts'`)
-    await fill(); await page.run(`edited.box.focus()`); await page.type('x'); await page.until(`edited.dirty`)
+    await fill()
+    await page.run(() => { // as macOS does: the menu opens with the button down, and letting go is not a click outside
+      const tab = $('tabs').children[0].firstChild, at = { bubbles: true, cancelable: true, button: 2, clientX: 400, clientY: 70 }
+      tab.focus()
+      for (const [type, Kind] of [['pointerdown', PointerEvent], ['contextmenu', MouseEvent], ['pointerup', PointerEvent]]) tab.dispatchEvent(new Kind(type, at))
+    })
+    same('still open', await page.run(`$('treemenu').matches(':popover-open')`), true)
+    await page.key('Escape'); same('closed, and only it', await page.run(`[$('treemenu').matches(':popover-open'), doc, document.activeElement.parentElement.title]`), [false, 'c.ts', 'a.ts'])
+    for (const away of [`$('title').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`, `openPalette()`]) {
+      await page.click('#editmore'); same('open', await page.run(`$('treemenu').matches(':popover-open')`), true)
+      await page.run(away); same('closed by ' + away, await page.run(`$('treemenu').matches(':popover-open')`), false)
+    }
+    await page.run(`$('palette').close()`)
+    await page.run(`edited.box.focus()`); await page.type('x'); await page.until(`edited.dirty`)
     await menu('a.ts', 'Fechar todas as abas')
     same('asks once', await page.run(`$('discard').open && $('discardtext').textContent.includes('c.ts')`), true)
     await page.click('#discardno'); same('nothing closed', await names(), ['a.ts', 'b.ts', 'c.ts'])
