@@ -33,6 +33,7 @@ type App struct {
 	usage    Usage
 
 	focused    bool
+	editing    bool // the user typed something in the editor that is not saved
 	tallies    claude.Tallies
 	caffeinate *exec.Cmd // used only by watch
 	dock       string    // Dock badge, used only by watch

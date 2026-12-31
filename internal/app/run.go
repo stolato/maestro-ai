@@ -14,13 +14,14 @@ func Run(assets fs.FS, version string) error {
 	a.version = version
 	icon, _ := fs.ReadFile(assets, "frontend/dist/icon.png")
 	o := &options.App{
-		Title:       "Maestro",
-		Width:       1100,
-		Height:      760,
-		AssetServer: &assetserver.Options{Assets: assets, Handler: a},
-		OnStartup:   a.startup,
-		OnShutdown:  a.shutdown,
-		Bind:        []any{a},
+		Title:         "Maestro",
+		Width:         1100,
+		Height:        760,
+		AssetServer:   &assetserver.Options{Assets: assets, Handler: a},
+		OnStartup:     a.startup,
+		OnShutdown:    a.shutdown,
+		OnBeforeClose: a.keepEditing,
+		Bind:          []any{a},
 	}
 	a.platformOptions(o, icon)
 	return wails.Run(o)

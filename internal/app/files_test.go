@@ -31,7 +31,7 @@ func TestFiles(t *testing.T) {
 	os.Remove(filepath.Join(dir, "gone.txt"))
 	a := &App{project: dir}
 
-	want := []string{".env.example", ".github/ci.yml", ".gitignore", "a/ação.txt", "big.txt", "bin", "empty", "inside", "main.go", "out"}
+	want := []string{".env", ".env.example", ".github/ci.yml", ".gitignore", "a/ação.txt", "big.txt", "bin", "empty", "inside", "main.go", "out"}
 	if got := a.Files(); !slices.Equal(got, want) {
 		t.Errorf("list: %q", got)
 	}
@@ -48,7 +48,7 @@ func TestFiles(t *testing.T) {
 	if v, err := a.ReadFile("empty", 0); err != nil || v.Lines == nil || len(v.Lines) != 0 {
 		t.Errorf("empty file: %+v %v", v, err)
 	}
-	for _, p := range []string{"../outside.txt", filepath.Join(top, "outside.txt"), "out", "inside", ".env", "a/server.key", "ignored", "bin", "a", ".git/config", "gone.txt", ""} {
+	for _, p := range []string{"../outside.txt", filepath.Join(top, "outside.txt"), "out", "inside", "a/server.key", "ignored", "bin", "a", ".git/config", "gone.txt", ""} {
 		if v, err := a.ReadFile(p, 0); err == nil {
 			t.Errorf("%q must be refused, got %+v", p, v)
 		}

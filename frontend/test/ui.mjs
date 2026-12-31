@@ -111,7 +111,7 @@ const SIZES = [[320, 640], [390, 800], [480, 700], [598, 1392], [719, 700], [720
 const BUSY = { busy: true }
 const SCREENS = {
   chat: [{}], busy: [BUSY], request: [{ request: 'question' }], permission: [{ request: 'tool' }], welcome: [{ welcome: true }],
-  changes: [BUSY, 'openChanges()'], branch: [BUSY, `(openChanges(), $('branchnew').click())`], document: [{}, `openDoc('README.md')`], file: [{}, `openFile('main.go')`], find: [{}, 'openFind()'],
+  changes: [BUSY, 'openChanges()'], branch: [BUSY, `(openChanges(), $('branchnew').click())`], document: [{}, `openDoc('README.md')`], file: [{}, `openFile('main.go')`], editor: [{}, `openFile('main.go').then(() => $('editopen').click())`], find: [{}, 'openFind()'],
   settings: [BUSY, 'openSettings()'], inbox: [{}, 'openInbox()'], prompts: [{}, 'openPrompts()'], palette: [{}, 'openPalette()'],
   mac: [{ ...BUSY, mac: true }], right: [{ storage: { fileside: 'right' } }],
 }
@@ -236,6 +236,41 @@ const ACTIONS = {
     await page.run(() => { window.at = { name: '', remote: '', head: '' }; return refreshBranch() })
     await page.run(`open('')`); await page.run('refreshBranch()')
     same('not a repository', await page.run(`$('changes').hidden`), true)
+    await page.close()
+  },
+  async 'a file is edited, and nothing typed is lost'() {
+    const page = await open()
+    await page.run(() => { window.reply.ReadFile = () => ({ updated: 0, hidden: true, lines: null }); return openFile('.env') })
+    same('hidden', await page.run(`$('editopen').textContent`), 'Mostrar e editar')
+    await page.click('#editopen'); await page.until(`$('editor').open`)
+    await page.type('X'); await page.key('Escape'); await page.key('Escape'); await page.key('Escape')
+    same('asks first', await page.run(`[$('editor').open, $('editorno').textContent, $('editortext').value]`), [true, 'Descartar', 'XURL=a\n'])
+    await page.run(() => { window.reply.SaveFile = () => { throw 'mudou no disco' } })
+    await page.click('#editoryes'); await page.until(`$('editorfault').textContent === 'mudou no disco'`)
+    same('kept', await page.run(`$('editortext').value`), 'XURL=a\n')
+    await page.run(() => { window.reply.SaveFile = () => null })
+    await page.click('#editoryes'); await page.until(`!$('editor').open && !edited`)
+    same('saved', (await page.calls('SaveFile')).at(-1).slice(1), ['.env', 'URL=a\r\n', 'XURL=a\n'])
+    same('free to quit', await page.calls('SetEditing'), [[true], [false]])
+    same('forgotten', await page.run(`$('editortext').value`), '')
+    await page.close()
+  },
+  async 'the editor has colors and line numbers in the right place'() {
+    const page = await open()
+    await page.run(() => {
+      window.reply.EditFile = () => Array.from({ length: 5000 }, (_, i) => `\tK${i}='é'` + ' '.repeat(200) + '# fim').join('\n')
+      window.reply.Colors = (_, text) => text.split('\n').map(l => [{ class: 't-attr', text: l.slice(0, 3) }, { class: '', text: l.slice(3) }])
+      return openFile('main.go')
+    })
+    await page.click('#editopen'); await page.until(`$('editorcolors').querySelector('.t-attr')`)
+    await page.type('X')
+    same('typed', await page.run(`$('editorcolors').textContent.split('\\n')[0].slice(0, 7)`), "X\tK0='é")
+    same('the others keep their colors', await page.run(`$('editorcolors').querySelectorAll('.t-attr').length > 10`), true)
+    same('same width', await page.run(`Math.abs($('editorcolors').getBoundingClientRect().width - editorText.scrollWidth) <= 12`), true)
+    await page.run(`editorText.scrollTo(300, 1e9)`); await page.until(`/\\n5000$/.test($('editorlines').textContent)`)
+    same('few lines drawn', await page.run(`$('editorlines').textContent.split('\\n').length < 60`), true)
+    same('scrolled', await page.run(`(() => { const box = editorText.getBoundingClientRect(), text = $('editorcolors').getBoundingClientRect(), n = $('editorlines').textContent.split('\\n').length
+      return [Math.round(text.left - box.left), Math.round(text.top + 8 + n * LINE - box.top - (editorText.clientHeight - 8))] })()`), [-300, 0])
     await page.close()
   },
   async 'an update that fails says why'() {

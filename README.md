@@ -64,11 +64,12 @@ Veja as mudanças não commitadas por pasta, com o código colorido como em um e
 
 <img src="docs/mudancas.png" width="760" alt="Mudanças não commitadas: a verificação que passou, a mensagem do commit e o diff de um arquivo com um comentário em uma linha">
 
-### Ler os arquivos do projeto
+### Ler e editar os arquivos do projeto
 
-Leia qualquer arquivo sem sair do app e sem risco de editar. O que o git ignora e arquivos de senhas e chaves, como `.env`, não aparecem.
+Leia qualquer arquivo e faça mudanças rápidas sem abrir uma IDE. O que o git ignora e arquivos de senhas e chaves não aparecem, menos os `.env`, que ficam com o conteúdo escondido até você pedir.
 
 - Clicar no caminho que o agente citou: `run.go:42` abre na linha.
+- Editar arquivos de texto, como um `.env` ou `environment.ts`, com cores e número das linhas. Se um agente mudou o arquivo enquanto isso, o app avisa em vez de salvar por cima.
 - Abrir a árvore **Arquivos**, com um ícone por tipo e uma marca nos alterados.
 - Ler os documentos `.md` já formatados. Cada item aberto do `BACKLOG.md` tem um botão para pedir ao PM.
 - Perguntar ao PM sobre o arquivo ou documento aberto.

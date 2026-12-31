@@ -419,7 +419,19 @@ button.quiet { border-color: transparent; background: none; color: var(--muted);
 #branchfault { margin-top: 8px; }
 #pushlist { margin: 6px 0 0; padding-left: 20px; color: var(--muted); font-size: 13px; }
 #pushfault { margin-top: 8px; }
-#askdoc { display: block; margin-top: 12px; }
+#askdoc, #editopen { margin-top: 12px; }
+#editor { width: min(1000px, 94vw); }
+#editor h2 { overflow-wrap: anywhere; }
+#editorbox { display: flex; height: 60vh; margin: 12px 0 8px; overflow: hidden; border: 1px solid var(--field); border-radius: 6px; background: var(--side); }
+#editorbox:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+#editorbox > div { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+/* The colored text is drawn under a text box with invisible text: both need the same font, line height and padding. LINE in main.js is this height. */
+#editorbox pre, #editortext { margin: 0; padding: 8px 12px; border: 0; white-space: pre; tab-size: 4; font: 12.5px/19px ui-monospace, monospace; letter-spacing: 0; font-variant-ligatures: none; }
+#editorbox #editorlines { flex: none; overflow: visible; box-sizing: content-box; padding-right: 0; text-align: right; color: var(--muted); user-select: none; }
+#editorcolors { position: absolute; top: 0; left: 0; pointer-events: none; }
+#editortext { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; outline: 0; border-radius: 0; background: none; color: transparent; caret-color: var(--text); overscroll-behavior: none; }
+#editortext::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: transparent; }
+#editor footer { justify-content: flex-end; gap: 8px; margin-top: 10px; }
 
 #tree { flex-shrink: 2; border-top: 1px solid var(--line); padding-top: 8px; max-height: 40%; min-height: 34px; overflow-y: auto; }
 #tree summary { padding: 3px 5px; border-radius: 6px; cursor: default; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

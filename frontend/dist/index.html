@@ -76,6 +76,7 @@
     <form id="request" class="request" aria-label="Pedido do agente" hidden></form>
     <section id="queue" aria-label="Fila de mensagens" hidden><header><span role="status"></span><button type="button">Continuar</button></header><ol></ol></section>
     <section id="review" aria-label="Comentários da revisão" hidden><header><span role="status"></span><button id="reviewqueue" type="button" title="Envia quando o trabalho atual terminar">Pôr na fila</button><button id="reviewsend" type="button" class="primary">Enviar ao PM</button></header><ol></ol></section>
+    <button id="editopen" type="button" hidden></button>
     <button id="askdoc" type="button" hidden></button>
     <form id="composer">
       <p id="blocked" hidden>Esta conversa está aberta no terminal ou na IDE. Feche-a lá para continuar por aqui.</p>
@@ -151,6 +152,15 @@
   <input id="searchtext" type="text" role="combobox" aria-expanded="true" aria-controls="searchlist" aria-label="Buscar nas conversas" placeholder="Buscar nas conversas de todos os projetos" autocomplete="off" spellcheck="false">
   <p id="searchstatus" class="hint" role="status"></p>
   <div id="searchlist" role="listbox" aria-label="Mensagens encontradas"></div>
+</dialog>
+<dialog id="editor" aria-labelledby="editortitle">
+  <h2 id="editortitle"></h2>
+  <div id="editorbox" class="file">
+    <pre id="editorlines" aria-hidden="true"></pre>
+    <div><pre id="editorcolors" aria-hidden="true"></pre><textarea id="editortext" aria-labelledby="editortitle" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" wrap="off"></textarea></div>
+  </div>
+  <p id="editorfault" class="fault" role="alert" hidden></p>
+  <footer><button id="editorno" type="button">Cancelar</button><button id="editoryes" type="button" class="primary">Salvar</button></footer>
 </dialog>
 <dialog id="discard" aria-labelledby="discardtitle" aria-describedby="discardtext">
   <h2 id="discardtitle">Descartar mudanças?</h2>
