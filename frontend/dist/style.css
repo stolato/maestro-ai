@@ -586,6 +586,15 @@ button.ln:hover, .ln:focus-visible { background: var(--accent); color: var(--on-
 .editorbox.editorbox.editorbox :is(.cm-selectionMatch, .cm-searchMatch, .cm-matchingBracket) { background: color-mix(in srgb, var(--warn) 28%, transparent); }
 .editorbox.editorbox.editorbox .cm-searchMatch-selected { background: color-mix(in srgb, var(--warn) 60%, transparent); }
 .editorbox.editorbox.editorbox .cm-nonmatchingBracket { background: color-mix(in srgb, var(--bad) 30%, transparent); }
+.editorbox .cm-byline { margin-left: 28px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: .92em; white-space: nowrap; cursor: pointer; }
+.editorbox .cm-byline:disabled { opacity: .8; cursor: default; }
+.editorbox .cm-byline:enabled:hover { color: var(--accent); text-decoration: underline; }
+.editorbox.editorbox.editorbox .cm-blame { width: 190px; }
+.editorbox.editorbox.editorbox .cm-blame .cm-gutterElement { padding: 0; cursor: pointer; }
+.cm-author { display: flex; gap: 8px; box-sizing: border-box; height: 100%; padding: 0 8px; border-left: 3px solid color-mix(in srgb, var(--accent) var(--heat), transparent); font: 12px/inherit system-ui, sans-serif; line-height: inherit; overflow: hidden; white-space: nowrap; }
+.cm-author:hover { color: var(--text); }
+.cm-author span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cm-author time { flex: none; }
 .editorbox.editorbox.editorbox .cm-marks { width: 3px; }
 .editorbox.editorbox.editorbox .cm-marks .cm-gutterElement { padding: 0; }
 .editorbox.editorbox.editorbox .cm-marks .cm-added { background: var(--run); }
@@ -685,6 +694,8 @@ body:has(> #right:not([hidden])) { grid-template-columns: 272px minmax(0, 1fr) 2
   #send { gap: 0; font-size: 0; }
 }
 @media (max-width: 719px) {
+  .editorbox.editorbox.editorbox .cm-blame { width: 96px; }
+  .cm-author time { display: none; }
   header:has(#editmore:not([hidden])) #branchhere { display: none; } /* the name of the file needs the room */
   #queue header { flex-wrap: wrap; }
   #queue header span { flex-basis: 200px; }

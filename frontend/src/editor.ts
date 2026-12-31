@@ -5,7 +5,7 @@ import { languages } from '@codemirror/language-data'
 import { Chunk, diff, MergeView } from '@codemirror/merge'
 import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from '@codemirror/search'
 import { Compartment, EditorState, type Extension, StateEffect, StateField, Text, Transaction } from '@codemirror/state'
-import { drawSelection, dropCursor, EditorView, gutter, GutterMarker, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, rectangularSelection } from '@codemirror/view'
+import { Decoration, drawSelection, dropCursor, EditorView, gutter, GutterMarker, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, rectangularSelection, WidgetType } from '@codemirror/view'
 import { tagHighlighter, tags as t } from '@lezer/highlight'
 
 // The same groups as tokenClass, in highlight.go; style.css gives each one a color.
@@ -63,6 +63,69 @@ const markGutter = gutter({
   lineMarkerChange: u => u.startState.field(marks) !== u.state.field(marks),
 })
 
+// --- Who wrote each line. The lines are the ones of the last commit, found through what changed since, so it follows the typing
+type Author = { hash: string, name: string, when: string, title: string, heat: number } // heat: 0 the oldest, 1 the latest
+type Blame = { commits: Author[], lines: number[] }
+const setBlame = StateEffect.define<Blame | null>()
+const blame = StateField.define<Blame | null>({
+  create: () => null,
+  update(value, tr) {
+    for (const e of tr.effects) if (e.is(setBlame)) value = e.value; else if (e.is(setBase)) value = null
+    return value
+  },
+})
+// authorAt tells who wrote the line that starts there: null when it is not in a commit yet, undefined when nothing is known.
+function authorAt(state: EditorState, from: number) {
+  const data = state.field(blame), { base, chunks } = state.field(marks)
+  if (!data || !base) return undefined
+  let low = 0, high = chunks.length // the first chunk that starts after the line
+  while (low < high) { const mid = (low + high) >> 1; chunks[mid].fromB > from ? high = mid : low = mid + 1 }
+  const before = chunks[low - 1]
+  if (before && from < before.toB) return null
+  const at = before ? from + before.toA - before.toB : from
+  return at > base.length ? null : data.commits[data.lines[base.lineAt(at).number - 1]] ?? null
+}
+class Byline extends WidgetType {
+  constructor(readonly author: Author | null, readonly open: (hash: string) => void) { super() }
+  eq(other: Byline) { return other.author === this.author }
+  toDOM() {
+    const b = document.createElement('button'), a = this.author
+    b.className = 'cm-byline'; b.type = 'button'; b.tabIndex = -1; b.ariaHidden = 'true' // the menu of the file has the same
+    b.textContent = a ? `${a.name} · ${a.when} · ${a.title}` : 'ainda não commitada'
+    b.disabled = !a
+    if (a) b.title = 'Abrir este commit'
+    b.onmousedown = e => e.preventDefault() // the cursor stays
+    b.onclick = () => a && this.open(a.hash)
+    return b
+  }
+  ignoreEvent() { return true }
+}
+class AuthorMark extends GutterMarker {
+  constructor(readonly author: Author | null, readonly first: boolean) { super() }
+  eq(other: AuthorMark) { return other.author === this.author && other.first === this.first }
+  toDOM() {
+    const box = document.createElement('div'), a = this.author
+    box.className = 'cm-author'
+    box.style.setProperty('--heat', a ? 15 + Math.round(a.heat * 85) + '%' : '0%')
+    if (a) box.title = `${a.title}\n${a.name} · ${a.when} · ${a.hash.slice(0, 7)}`
+    if (this.first) box.append(Object.assign(document.createElement('span'), { textContent: a ? a.name : 'não commitada' }), Object.assign(document.createElement('time'), { textContent: a?.when ?? '' }))
+    return box
+  }
+}
+const byline = (open: (hash: string) => void) => EditorView.decorations.compute([marks, blame, 'selection', 'doc'], state => {
+  const line = state.doc.lineAt(state.selection.main.head), author = authorAt(state, line.from)
+  return author === undefined ? Decoration.none : Decoration.set(Decoration.widget({ widget: new Byline(author, open), side: 1 }).range(line.to))
+})
+const authors = (open: (hash: string) => void) => gutter({
+  class: 'cm-blame',
+  lineMarker(view, line) {
+    const author = authorAt(view.state, line.from)
+    return author === undefined ? null : new AuthorMark(author, line.from === 0 || authorAt(view.state, view.state.doc.lineAt(line.from - 1).from) !== author)
+  },
+  lineMarkerChange: u => u.startState.field(marks) !== u.state.field(marks) || u.startState.field(blame) !== u.state.field(blame),
+  domEventHandlers: { click(view, line) { const a = authorAt(view.state, line.from); if (a) open(a.hash); return !!a } },
+})
+
 // Tab takes the suggestion. Enter does not: it is for a new line.
 const completion: Extension = [
   autocompletion({ defaultKeymap: false, icons: false }),
@@ -90,14 +153,14 @@ export function openCompare(parent: HTMLElement, path: string, disk: string, min
   return { text: () => view.b.state.doc.toString(), close: () => view.destroy() }
 }
 
-export function openEditor(parent: HTMLElement, path: string, text: string, onChange: () => void) {
-  const language = new Compartment(), locked = new Compartment(), wrapped = new Compartment(), known = languageOf(path)
+export function openEditor(parent: HTMLElement, path: string, text: string, onChange: () => void, openCommit: (hash: string) => void) {
+  const beside = new Compartment(), inline = new Compartment(), language = new Compartment(), locked = new Compartment(), wrapped = new Compartment(), known = languageOf(path)
   const view = new EditorView({
     parent,
     state: EditorState.create({
       doc: text,
       extensions: [
-        marks, lineNumbers(), markGutter, foldGutter({ openText: '⌄', closedText: '›' }), completion, known && known.name !== 'Markdown' ? words : [], highlightActiveLineGutter(), highlightActiveLine(), history(), drawSelection(), dropCursor(), rectangularSelection(),
+        marks, blame, beside.of([]), inline.of([]), lineNumbers(), markGutter, foldGutter({ openText: '⌄', closedText: '›' }), completion, known && known.name !== 'Markdown' ? words : [], highlightActiveLineGutter(), highlightActiveLine(), history(), drawSelection(), dropCursor(), rectangularSelection(),
         EditorState.allowMultipleSelections.of(true), indentOnInput(), bracketMatching(), closeBrackets(), search({ top: true }), highlightSelectionMatches(),
         keymap.of([...closeBracketsKeymap, ...defaultKeymap.filter(k => k.key !== 'Mod-i'), /* opens what is waiting for the user */ ...searchKeymap, ...historyKeymap, ...foldKeymap, indentWithTab]), // Esc and then Tab leaves the text
         indentUnit.of(indentOf(text, path)), EditorState.tabSize.of(4), syntaxHighlighting(colors), portuguese,
@@ -124,6 +187,9 @@ export function openEditor(parent: HTMLElement, path: string, text: string, onCh
     },
     // committed marks what changed since that text. Null takes the marks out.
     committed: (text: string | null) => view.dispatch({ effects: setBase.of(text === null ? null : view.state.toText(text)) }),
+    blame: (data: Blame | null) => view.dispatch({ effects: setBlame.of(data) }),
+    showBlame: (line: boolean, column: boolean) => view.dispatch({ effects: [inline.reconfigure(line ? byline(openCommit) : []), beside.reconfigure(column ? authors(openCommit) : [])] }),
+    author: () => authorAt(view.state, view.state.doc.lineAt(view.state.selection.main.head).from)?.hash ?? '',
     wrap: (on: boolean) => view.dispatch({ effects: wrapped.reconfigure(on ? EditorView.lineWrapping : []) }),
     line: () => view.state.doc.lineAt(view.state.selection.main.head).number,
     selected: () => view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to),

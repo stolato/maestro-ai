@@ -308,6 +308,7 @@ async function openSettings() {
   $('autoresume').checked = s.autoResume
   $('autoresume').onchange = e => saveSettings({ autoResume: e.target.checked }).then(() => { autoResume = s.autoResume; render() }, fault)
   $('setwrap').checked = wraps()
+  $('setblame').checked = blames.line()
   if ($('settingsbox').open) return
   $('setcheckcommand').value = check.command || ''; $('setchecksaved').textContent = ''
   $('setformat').checked = formats()
@@ -329,6 +330,7 @@ $('settingsnav').onclick = e => { const b = e.target.closest('button'); if (b) {
 $('settingsclose').onclick = () => $('settingsbox').close()
 $('settingsbox').onclick = e => { if (e.target === $('settingsbox')) $('settingsbox').close() }
 $('setwrap').onchange = e => setWrap(e.target.checked)
+$('setblame').onchange = e => setBlames('blame', e.target.checked)
 $('setformat').onchange = e => localStorage.setItem('format:' + projectDir, e.target.checked ? '1' : '0')
 $('setcheck').onsubmit = async e => {
   e.preventDefault()
@@ -1123,11 +1125,11 @@ function showEditor(file, line) {
   $('doc').classList.add('editing')
   $('doc').replaceChildren(file.host)
   if (!file.box) {
-    file.box = file.openEditor(file.host, file.path, file.before, () => { if (file.box) { setDirty(file, file.box.changed()); if (file.dirty) keepDraft(file) } })
+    file.box = file.openEditor(file.host, file.path, file.before, () => { if (file.box) { setDirty(file, file.box.changed()); if (file.dirty) keepDraft(file) } }, hash => openCommit(hash, file.path))
     if (file.text !== undefined) file.box.put(file.text, true)
     api.Formatter(file.dir, file.path).then(name => { file.formatter = name; render() }, () => {})
   }
-  file.box.wrap(wraps())
+  file.box.wrap(wraps()); file.box.showBlame(blames.line(), blames.column())
   markCommitted(); closeMenu(); render(); renderDocs()
   line ? file.box.goTo(line) : file.box.focus()
 }
@@ -1146,10 +1148,33 @@ function stow(next = null) {
 }
 async function markCommitted() {
   const file = edited, head = remoteWork.head || ''
-  if (!file || file.head === head) return
-  file.head = head
+  if (!file) return
+  if (file.head === head) return loadBlame(file).catch(() => {})
+  file.head = head; file.blamed = ''; file.inCommit = false
   const text = await api.Committed(file.dir, file.path).catch(() => null)
-  if (file.head === head && everyFile().includes(file)) file.box.committed(text)
+  if (file.head === head && everyFile().includes(file)) {
+    file.box.committed(text); file.inCommit = text !== null
+    loadBlame(file).catch(() => {}) // nobody asked for it: a history that is too long only goes without
+  }
+}
+// Who wrote each line: at the end of the line of the cursor, unless turned off, and in a column when asked for.
+const blames = { line: () => localStorage.getItem('blame') !== '0', column: () => localStorage.getItem('blamecolumn') === '1' }
+function setBlames(key, on) {
+  localStorage.setItem(key, on ? '1' : '0')
+  if (!edited) return
+  edited.box.showBlame(blames.line(), blames.column())
+  if (on) { if (edited.blamed === 'failed') edited.blamed = ''; loadBlame(edited).catch(fail) }
+}
+async function loadBlame(file) {
+  const { head } = file
+  if (!head || !file.inCommit || file.blamed || !(blames.line() || blames.column())) return
+  file.blamed = 'asked'
+  try {
+    const { commits, lines } = await api.Blame(file.dir, head, file.path)
+    if (file.head !== head || !everyFile().includes(file)) return
+    const order = commits.map(c => c.at).sort((a, b) => a - b), rank = new Map(order.map((at, i) => [at, order.length > 1 ? i / (order.length - 1) : 1]))
+    file.box.blame({ lines, commits: commits.map(c => ({ hash: c.hash, name: c.author, when: ago(c.at), title: c.subject, heat: rank.get(c.at) })) })
+  } catch (e) { if (file.head === head) file.blamed = 'failed'; throw e }
 }
 function setDirty(file, dirty) {
   if (dirty === file.dirty) return
@@ -1270,9 +1295,12 @@ function fileActions() {
   const file = edited, dir = projectDir, path = doc, list = []
   if ((isFile() || isMarkdown()) && !IMAGE.test(doc)) for (const name of ides || []) list.push(['Abrir no ' + name, () => api.OpenInIDE(dir, path, file?.box.line() || 1, name).catch(fail), 'code'])
   if (remoteWork.head && files.includes(path)) list.push(['Histórico do arquivo', () => openHistory(path), 'clock'])
+  const author = file?.box.author()
+  if (author) list.push(['Abrir o commit desta linha', () => openCommit(author, path), 'git'])
   if (tabOf(path)) list.push(...closeActions(path))
   const wrap = wraps(), format = formats()
   if (file) list.push(['Quebrar linhas compridas', () => setWrap(!wrap), wrap])
+  if (file?.inCommit) list.push(['Mostrar quem mudou cada linha', () => setBlames('blamecolumn', !blames.column()), blames.column()])
   if (file?.formatter) list.push([`Formatar ao salvar, neste projeto (${file.formatter})`, () => localStorage.setItem('format:' + dir, format ? '0' : '1'), format])
   return list
 }
@@ -1669,17 +1697,20 @@ historyFile.lastChild.onclick = () => { askHistory({ path: '', limit: PAGE }); h
 let historyTimer = 0
 historyText.oninput = () => { clearTimeout(historyTimer); historyTimer = setTimeout(() => askHistory({ text: historyText.value.trim(), limit: PAGE }), 300) }
 
-async function openCommit(hash) {
+// from: the file it was opened from, where going back leads.
+let seenFrom = ''
+const leaveCommit = () => seenFrom ? openPath(seenFrom) : openHistory()
+async function openCommit(hash, from = '') {
   if (doc === HISTORY) historyTop = $('doc').scrollTop
   const call = leaveFile(), dir = projectDir
   try {
     const c = await api.ShowCommit(dir, hash)
     if (call !== fileCall || dir !== projectDir) return
     stow()
-    seen = c; doc = COMMIT; $('bottom').hidden = true
+    seen = c; seenFrom = from; doc = COMMIT; $('bottom').hidden = true
     const sum = k => c.files.reduce((n, f) => n + f[k], 0), most = 300
     commitView.replaceChildren(
-      el('button', { type: 'button', className: 'quiet', textContent: '← Histórico', title: 'Voltar ao histórico (Esc)', onclick: () => openHistory() }),
+      el('button', { type: 'button', className: 'quiet', textContent: from ? '← ' + base(from) : '← Histórico', title: from ? `Voltar a ${from} (Esc)` : 'Voltar ao histórico (Esc)', onclick: leaveCommit }),
       el('h2', { textContent: c.subject || '(sem mensagem)' }),
       ...(c.message ? [el('p', { className: 'message', textContent: c.message })] : []),
       el('p', { className: 'about' }, ...refsOf(c), `${c.author} · ${exactly(c.at)} · `, el('code', { textContent: c.hash.slice(0, 10), title: c.hash }), c.unsent ? ' · não enviado' : '', c.parents.length > 1 ? ' · merge, comparado com a branch que recebeu' : ''),
@@ -2216,7 +2247,7 @@ document.onkeydown = e => {
   if (mod(e) && e.key === 'k' && projectDir) { e.preventDefault(); return openPalette() }
   if (mod(e) && e.key === 'i' && projectDir) { e.preventDefault(); return openInbox() }
   if (mod(e) && e.key === ',') { e.preventDefault(); return openSettings().catch(fail) }
-  if (e.key === 'Escape' && doc === COMMIT) return openHistory()
+  if (e.key === 'Escape' && doc === COMMIT) return leaveCommit()
   if (e.key === 'Escape' && (agent || doc)) open('')
   if (!mod(e) || !sid) return
   if (e.key === 'n') { e.preventDefault(); newSession() }

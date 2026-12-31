@@ -85,6 +85,7 @@ Leia qualquer arquivo e faça mudanças rápidas sem abrir uma IDE. O que o git 
 - Criar, renomear, mover e apagar arquivos e pastas, pelo **⋯** ou pelo botão direito. O que é apagado vai para a pasta `discarded`.
 - Abrir a árvore **Arquivos**, com um ícone por tipo e uma marca nos alterados.
 - Ler os documentos `.md` já formatados. Cada item aberto do `BACKLOG.md` tem um botão para pedir ao PM.
+- Ver quem mudou cada linha, em qual commit e quando: no fim da linha do cursor ou, pelo **⋯**, em uma coluna do arquivo inteiro. Um clique abre o commit.
 - Perguntar ao PM sobre o arquivo aberto, ou só sobre as linhas selecionadas.
 - Ampliar imagens com um clique, a roda do mouse ou o trackpad.
 - Deixar as listas de documentos e arquivos à esquerda ou à direita.
