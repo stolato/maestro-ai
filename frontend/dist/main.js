@@ -1285,7 +1285,7 @@ function showEditor(file, line) {
   $('doc').classList.add('editing')
   $('doc').replaceChildren(file.host)
   if (!file.box) {
-    file.box = file.openEditor(file.host, file.path, file.before, () => { if (file.box) { setDirty(file, file.box.changed()); if (file.dirty) keepDraft(file) } }, hash => openCommit(hash, file.path))
+    file.box = file.openEditor(file.host, file.path, file.before, () => { if (file.box) { setDirty(file, file.box.changed()); if (file.dirty) keepDraft(file) } }, { open: hash => openCommit(hash, file.path), peek: (...at) => peekBlame(file, ...at), away: leaveBlame })
     if (file.text !== undefined) file.box.put(file.text, true)
     api.Formatter(file.dir, file.path).then(name => { file.formatter = name; render() }, () => {})
   }
@@ -1295,6 +1295,7 @@ function showEditor(file, line) {
 }
 // stow comes before showing anything else. An .env goes back to being hidden: it may have passwords.
 function stow(next = null) {
+  hideBlame()
   if (edited && edited !== next) {
     edited.box.leave()
     if (isEnv(edited.path) && !edited.dirty && !edited.saving) {
@@ -1333,9 +1334,58 @@ async function loadBlame(file) {
     const { commits, lines } = await api.Blame(file.dir, head, file.path)
     if (file.head !== head || !everyFile().includes(file)) return
     const order = commits.map(c => c.at).sort((a, b) => a - b), rank = new Map(order.map((at, i) => [at, order.length > 1 ? i / (order.length - 1) : 1]))
-    file.box.blame({ lines, commits: commits.map(c => ({ hash: c.hash, name: c.author, when: ago(c.at), title: c.subject, heat: rank.get(c.at) })) })
+    file.box.blame({ lines, commits: commits.map(c => ({ hash: c.hash, name: c.author, when: ago(c.at), title: c.subject, heat: rank.get(c.at), at: c.at, newer: commits.filter(o => o.at > c.at).length, of: commits.length })) })
   } catch (e) { if (file.head === head) file.blamed = 'failed'; throw e }
 }
+// The card of a commit: when the mouse rests on who wrote a line, or by the keyboard, which goes into it.
+const blameCard = $('blamecard')
+let blameTimer = 0, blameCall = 0
+function hideBlame(back = false) {
+  clearTimeout(blameTimer); blameCall++
+  if (!blameCard.matches(':popover-open')) return
+  blameCard.hidePopover()
+  if (back) edited?.box.focus()
+}
+function leaveBlame() {
+  clearTimeout(blameTimer)
+  blameTimer = setTimeout(() => { if (!blameCard.contains(document.activeElement)) hideBlame() }, 250) // time to reach the card
+}
+function peekBlame(file, author, line, spot, now) {
+  clearTimeout(blameTimer)
+  if (now) return showBlameCard(file, author, line, spot, true)
+  blameTimer = setTimeout(() => { if (file === edited && !menuIsOpen() && !document.querySelector('dialog[open]')) showBlameCard(file, author, line, spot, false) }, 400)
+}
+function showBlameCard(file, a, line, spot, focus) {
+  const call = ++blameCall, message = el('p', { className: 'message', hidden: true })
+  const button = (name, look, go) => withIcon(look, el('button', { type: 'button', textContent: name, onclick: go }))
+  const copy = button('Copiar código', 'copy', async () => {
+    try { if (!await window.runtime.ClipboardSetText(a.hash)) throw 'Não consegui copiar.'; copy.textContent = 'Copiado' } catch (e) { fail(e) }
+  })
+  const age = a.of < 2 ? 'Todas as linhas do arquivo são deste commit' : !a.newer ? `O mais recente dos ${a.of} commits que aparecem no arquivo` : a.newer === a.of - 1 ? `O mais antigo dos ${a.of} commits que aparecem no arquivo` : `${a.newer + 1}º mais recente dos ${a.of} commits que aparecem no arquivo`
+  const bar = el('i'); bar.style.setProperty('--heat', 15 + Math.round(a.heat * 85) + '%')
+  blameCard.replaceChildren(
+    el('header', {}, file.box.face(a.name), el('div', {}, el('b', { textContent: a.name }), el('small', { textContent: exactly(a.at) })), el('code', { textContent: a.hash.slice(0, 7), title: a.hash })),
+    el('h2', { textContent: a.title || '(sem mensagem)' }), message,
+    el('p', { className: 'age', title: 'Na coluna, quanto mais forte a barra, mais recente o commit' }, bar, age),
+    el('footer', {}, button('Ver commit', 'git', () => { hideBlame(); openCommit(a.hash, file.path) }), copy,
+      button(`Perguntar ao ${boss()} por que mudou`, 'chat', () => { hideBlame(); askAbout(`Sobre a linha ${line} de ${file.path}, mudada no commit ${a.hash.slice(0, 10)}: por que ela mudou?`) })))
+  const put = () => {
+    const { offsetWidth: w, offsetHeight: h } = blameCard, below = spot.bottom + h + 8 <= innerHeight
+    blameCard.style.left = Math.max(8, Math.min(spot.left, innerWidth - w - 8)) + 'px'
+    blameCard.style.top = Math.max(8, below ? spot.bottom : spot.top - h) + 'px'
+  }
+  if (!blameCard.matches(':popover-open')) blameCard.showPopover()
+  put()
+  if (focus) blameCard.querySelector('footer button').focus()
+  // The rest of the message is not in the blame.
+  api.ShowCommit(file.dir, a.hash).then(c => { if (call === blameCall && c.message) { message.textContent = c.message; message.hidden = false; put() } }, () => {})
+}
+blameCard.onmouseenter = () => clearTimeout(blameTimer)
+blameCard.onmouseleave = leaveBlame
+blameCard.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hideBlame(true) } }
+for (const type of ['pointerdown', 'focusin', 'keydown', 'wheel']) addEventListener(type, e => { if (!blameCard.contains(e.target)) hideBlame() }, { capture: true, passive: true })
+addEventListener('resize', () => hideBlame())
+
 function setDirty(file, dirty) {
   if (dirty === file.dirty) return
   file.dirty = dirty
@@ -1456,7 +1506,7 @@ function fileActions() {
   if ((isFile() || isMarkdown()) && !IMAGE.test(doc)) for (const name of ides || []) list.push(['Abrir no ' + name, () => api.OpenInIDE(dir, path, file?.box.line() || 1, name).catch(fail), 'code'])
   if (remoteWork.head && files.includes(path)) list.push(['Histórico do arquivo', () => openHistory(path), 'clock'])
   const author = file?.box.author()
-  if (author) list.push(['Abrir o commit desta linha', () => openCommit(author, path), 'git'])
+  if (author) list.push([`Quem mudou esta linha (${mac ? '⌥⌘B' : 'Ctrl Alt B'})`, () => file.box.peek(), 'clock'], ['Abrir o commit desta linha', () => openCommit(author, path), 'git'])
   if (tabOf(path)) list.push(...closeActions(path))
   if (file?.inCommit) list.push(['Mostrar quem mudou cada linha', () => setBlames('blamecolumn', !blames.column()), blames.column()])
   return list
@@ -2366,6 +2416,10 @@ $('back').onclick = () => open('')
 $('askdoc').onclick = () => {
   const [from, to] = edited?.box.lines() || []
   const about = doc === COMMIT ? `Sobre o commit ${seen.hash.slice(0, 10)} (${seen.subject}): ` : `Sobre o ${isFile() ? 'arquivo' : 'documento'} ${doc}${from ? from === to ? `, linha ${from}` : `, linhas ${from} a ${to}` : ''}: `
+  askAbout(about)
+}
+// askAbout leaves the start of a question in the message box: the user sends it.
+function askAbout(about) {
   open('')
   $('text').value = [$('text').value.trim(), about].filter(Boolean).join('\n\n')
   render(); $('text').focus()
