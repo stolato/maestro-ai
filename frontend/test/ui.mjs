@@ -111,7 +111,7 @@ const SIZES = [[320, 640], [390, 800], [480, 700], [598, 1392], [719, 700], [720
 const BUSY = { busy: true }
 const SCREENS = {
   chat: [{}], busy: [BUSY], request: [{ request: 'question' }], permission: [{ request: 'tool' }], welcome: [{ welcome: true }],
-  changes: [BUSY, 'openChanges()'], branch: [BUSY, `(openChanges(), $('branchnew').click())`], document: [{}, `openDoc('README.md')`], file: [{}, `openFile('main.go')`], editor: [{}, `openFile('main.go').then(() => $('editopen').click())`], find: [{}, 'openFind()'],
+  changes: [BUSY, 'openChanges()'], branch: [BUSY, `(openChanges(), $('branchnew').click())`], document: [{}, `openDoc('README.md')`], file: [{}, `openFile('main.go')`], tree: [{}, `openFile('main.go').then(() => { $('tree').open = true; openTreeMenu('main.go', 9999, 9999) })`], newfile: [{}, `askNew('src/', false)`], find: [{}, 'openFind()'],
   settings: [BUSY, 'openSettings()'], inbox: [{}, 'openInbox()'], prompts: [{}, 'openPrompts()'], palette: [{}, 'openPalette()'],
   mac: [{ ...BUSY, mac: true }], right: [{ storage: { fileside: 'right' } }],
 }
@@ -240,33 +240,86 @@ const ACTIONS = {
   },
   async 'a file is edited, and nothing typed is lost'() {
     const page = await open()
-    await page.run(() => { window.reply.ReadFile = () => ({ updated: 0, hidden: true, lines: null }); return openFile('.env') })
-    same('hidden', await page.run(`$('editopen').textContent`), 'Mostrar e editar')
+    await page.run(() => { window.reply.ReadFile = () => ({ updated: 5, hidden: true, lines: null }); window.reply.SaveFile = () => { throw 'mudou no disco' }; return openFile('.env') })
+    same('hidden', await page.run(`[$('editopen').textContent, !!edited, $('editsave').hidden]`), ['Mostrar e editar', false, true])
     await page.click('#editopen'); await page.until(`document.activeElement.matches('.cm-content')`)
-    await page.type('X'); await page.key('Escape'); await page.key('Escape'); await page.key('Escape')
-    same('asks first', await page.run(`[$('editor').open, $('editorno').textContent, edited.box.text()]`), [true, 'Descartar', 'XURL=a\n'])
-    await page.run(() => { window.reply.SaveFile = () => { throw 'mudou no disco' } })
-    await page.click('#editoryes'); await page.until(`$('editorfault').textContent === 'mudou no disco'`)
+    await page.type('X')
+    await page.run(`open('')`); same('elsewhere', await page.run(`[!!edited, unsavedFiles.size]`), [false, 1])
+    await page.run(`openPath('.env')`); await page.until(`edited`)
     same('kept', await page.run(`edited.box.text()`), 'XURL=a\n')
-    await page.run(() => { document.querySelector('.cm-content').focus(); window.reply.SaveFile = () => null })
-    await page.type('Y')
-    await page.click('#editoryes'); await page.until(`!$('editor').open && !edited`)
-    same('saved', (await page.calls('SaveFile')).at(-1).slice(1), ['.env', 'URL=a\r\n', 'XYURL=a\n'])
+    await page.click('#editsave'); await page.until(`$('editfault').textContent === 'mudou no disco'`)
+    same('still kept', await page.run(`edited.box.text()`), 'XURL=a\n')
+    await page.run(() => { window.reply.SaveFile = () => 'XURL=a\r\n'; edited.box.focus() })
+    await page.run(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: !mac, metaKey: mac, bubbles: true, cancelable: true }))`)
+    await page.until(`$('editsave').hidden && !edited.dirty`)
+    same('saved', (await page.calls('SaveFile')).at(-1).slice(1), ['.env', 'URL=a\r\n', 'XURL=a\n'])
     same('free to quit', await page.calls('SetEditing'), [[true], [false]])
-    same('forgotten', await page.run(`$('editorbox').childElementCount`), 0)
+    await page.run(`open('')`); same('forgotten', await page.run(`document.querySelectorAll('.cm-editor').length`), 0)
     await page.close()
   },
-  async 'the editor knows the language and keeps the indentation'() {
+  async 'a change made by an agent never replaces what is typed'() {
+    const page = await open()
+    await page.run(() => { window.reply.EditFile = () => 'a\nb\n'; return openFile('main.go') })
+    await page.until(`edited`)
+    await page.run(() => { window.reply.ReadFile = () => ({ updated: 2, lines: [] }); window.reply.EditFile = () => 'a\nnovo\nb\n'; return openFile('main.go', 0, 1) })
+    same('followed', await page.run(`[edited.box.text(), edited.dirty]`), ['a\nnovo\nb\n', false])
+    await page.type('X')
+    await page.run(() => { window.reply.ReadFile = () => ({ updated: 3, lines: [] }); window.reply.EditFile = () => 'c\n'; return openFile('main.go', 0, 2) })
+    same('warned', await page.run(`[edited.box.text(), $('editfault').hidden]`), ['Xa\nnovo\nb\n', false])
+    await page.click('#editdrop'); await page.until(`!edited.dirty`)
+    same('dropped', await page.run(`[edited.box.text(), $('editfault').hidden, $('editsave').hidden]`), ['c\n', true, true])
+    await page.close()
+  },
+  async 'the editor knows the language, the line and the selection'() {
     const page = await open()
     await page.run(() => { window.reply.EditFile = () => 'export const env = {\n    url: "a",\n}\n'; return openFile('src/environment.ts') })
-    await page.click('#editopen'); await page.until(`$('editorbox').querySelector('.t-key')?.textContent === 'export'`)
-    same('string', await page.run(`$('editorbox').querySelector('.t-str').textContent`), '"a"')
+    await page.until(`$('doc').querySelector('.t-key')?.textContent === 'export'`)
     await page.key('Tab'); same('Tab', await page.run(`edited.box.text().slice(0, 10)`), '    export')
     await page.key('End'); await page.key('Enter'); await page.type('b')
-    same('Enter', await page.run(`edited.box.text().split('\n')[1]`.replace('\n', '\\n')), '        b')
-    await page.key('Escape'); await page.key('Tab')
-    same('Esc and Tab leave the text', await page.run(`document.activeElement.id`), 'editorno')
+    same('Enter', await page.run(`edited.box.text().split('\\n')[1]`), '        b')
     await page.shot('editor-code')
+    await page.key('Escape'); same('Esc stays', await page.run(`doc`), 'src/environment.ts')
+    await page.key('Tab'); same('Esc and Tab leave the text', await page.run(`document.activeElement.id`), 'editsave')
+    await page.run(`openPath('src/environment.ts', 3)`)
+    await page.run(`document.execCommand('selectAll')`); await page.until(`edited.box.lines()`)
+    await page.click('#askdoc')
+    same('asked', await page.run(`$('text').value`), 'Sobre o arquivo src/environment.ts, linhas 1 a 5: ')
+    await page.close()
+  },
+  async 'a file that can not be edited says why'() {
+    const page = await open()
+    await page.run(() => { window.reply.EditFile = () => { throw 'este arquivo é só para leitura' }; return openFile('main.go') })
+    same('reason', await page.run(`[$('doc').textContent.includes('só para leitura'), $('doc').textContent.includes('package main'), !!edited]`), [true, true, false])
+    await page.close()
+  },
+  async 'a document is read first, then edited'() {
+    const page = await open()
+    await page.run(`openPath('README.md')`); await page.until(`$('doc').querySelector('h1')`)
+    await page.click('#editopen'); await page.until(`edited?.path === 'README.md' && $('editopen').textContent === 'Ver formatado'`)
+    await page.click('#editopen'); await page.until(`!edited && $('doc').querySelector('h1')`)
+    await page.close()
+  },
+  async 'files and folders are created, renamed and removed'() {
+    const page = await open()
+    await page.run(() => { $('tree').open = true; window.reply.Folders = () => ['vazia/'] })
+    await page.click('#treerefresh'); await page.until(`$('treelist').querySelector('[data-path="vazia/"]')`)
+    await page.run(() => { window.reply.Files = () => ['main.go', 'src/novo.ts'] })
+    await page.click('#newfile'); await page.type('src/novo.ts'); await page.key('Enter')
+    await page.until(`!$('pathbox').open && edited?.path === 'src/novo.ts' && $('treelist').querySelector('[data-path="src/novo.ts"]')`)
+    same('created', (await page.calls('Create'))[0].slice(1), ['src/novo.ts', false])
+    await page.type('x'); await page.run(`askRename('src/')`)
+    same('not with something unsaved inside', await page.run(`[$('pathbox').open, $('error').textContent.includes('src/novo.ts')]`), [false, true])
+    await page.click('#editdrop'); await page.until(`!edited.dirty`)
+    await page.run(() => { window.reply.Files = () => ['lib/novo.ts', 'main.go'] })
+    await page.run(`askRename('src/')`); same('selected', await page.run(`getSelection().toString()`), 'src')
+    await page.type('lib'); await page.key('Enter'); await page.until(`!$('pathbox').open && edited?.path === 'lib/novo.ts'`)
+    same('renamed', (await page.calls('Rename'))[0].slice(1), ['src', 'lib'])
+    await page.run(() => { window.reply.Remove = () => { throw 'sem permissão' }; $('treelist').querySelector('[data-path="lib/novo.ts"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })) })
+    await page.run(`[...$('treemenu').children].at(-1).click()`)
+    await page.click('#discardyes'); await page.until(`$('discardfault').textContent === 'sem permissão'`)
+    await page.run(() => { window.reply.Remove = () => null })
+    await page.click('#discardyes'); await page.until(`!$('discard').open && doc === ''`)
+    same('removed', (await page.calls('Remove'))[0].slice(1), ['lib/novo.ts'])
     await page.close()
   },
   async 'the list of files is refreshed'() {

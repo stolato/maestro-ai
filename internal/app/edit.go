@@ -19,15 +19,18 @@ func (a *App) EditFile(dir, name string) (string, error) {
 	if dir != a.Project() {
 		return "", errors.New("o projeto aberto mudou")
 	}
-	root, _, err := openListed(dir, name)
+	root, st, err := openListed(dir, name)
 	if err != nil {
 		return "", err
 	}
 	defer root.Close()
-	return editable(root, name)
+	return editable(root, st, name)
 }
 
-func editable(root *os.Root, name string) (string, error) {
+func editable(root *os.Root, st os.FileInfo, name string) (string, error) {
+	if st.Mode().Perm()&0o200 == 0 {
+		return "", errors.New("este arquivo é só para leitura")
+	}
 	f, err := root.Open(name)
 	if err != nil {
 		return "", err
@@ -49,25 +52,22 @@ func editable(root *os.Root, name string) (string, error) {
 	return string(src), nil
 }
 
-// SaveFile replaces the text of a file. before is what EditFile returned: if an agent changed the file since, nothing is written.
-func (a *App) SaveFile(dir, name, before, text string) error {
+// SaveFile replaces the text of a file and returns what is now in it. before is what EditFile returned: if an agent changed the file since, nothing is written.
+func (a *App) SaveFile(dir, name, before, text string) (string, error) {
 	if dir != a.Project() {
-		return errors.New("o projeto aberto mudou")
+		return "", errors.New("o projeto aberto mudou")
 	}
 	root, st, err := openListed(dir, name)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer root.Close()
-	if st.Mode().Perm()&0o200 == 0 {
-		return errors.New("este arquivo é só para leitura")
-	}
-	now, err := editable(root, name)
+	now, err := editable(root, st, name)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if now != before {
-		return errors.New("o arquivo mudou no disco depois que você abriu, e nada foi salvo. Copie o que você mudou, cancele e abra de novo")
+		return "", errors.New("o arquivo mudou no disco depois que você começou a editar, e nada foi salvo. Copie o que você mudou, descarte e refaça")
 	}
 	text = strings.ReplaceAll(text, "\r\n", "\n")
 	if strings.Contains(before, "\r\n") {
@@ -77,7 +77,7 @@ func (a *App) SaveFile(dir, name, before, text string) error {
 	fresh := fmt.Sprintf("%s.%d.tmp", name, time.Now().UnixNano())
 	f, err := root.OpenFile(fresh, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
-		return err
+		return "", err
 	}
 	_, err = f.WriteString(text)
 	err = errors.Join(err, f.Chmod(st.Mode().Perm()), f.Sync(), f.Close())
@@ -87,7 +87,7 @@ func (a *App) SaveFile(dir, name, before, text string) error {
 	if err != nil {
 		root.Remove(fresh)
 	}
-	return err
+	return text, err
 }
 
 // SetEditing is called by the page when there is something typed and not saved, and when there no longer is.
@@ -106,7 +106,7 @@ func (a *App) keepEditing(ctx context.Context) bool {
 		return false
 	}
 	answer, err := runtime.MessageDialog(ctx, runtime.MessageDialogOptions{
-		Type: runtime.QuestionDialog, Title: "Sair sem salvar?", Message: "O arquivo que você está editando tem mudanças não salvas.",
+		Type: runtime.QuestionDialog, Title: "Sair sem salvar?", Message: "Há arquivos com mudanças não salvas.",
 		Buttons: []string{"Sair", "Continuar editando"}, DefaultButton: "Continuar editando", CancelButton: "Continuar editando",
 	})
 	return err == nil && answer != "Sair" && answer != "Yes" // Linux has its own buttons

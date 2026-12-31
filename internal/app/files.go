@@ -105,7 +105,7 @@ func (a *App) ReadFile(name string, since int64) (*FileView, error) {
 	}
 	defer root.Close()
 	if envFile(name) && secret(name) {
-		return &FileView{Hidden: true}, nil
+		return &FileView{Hidden: true, Updated: st.ModTime().UnixMilli()}, nil
 	}
 	view := &FileView{Updated: st.ModTime().UnixMilli()}
 	if view.Updated == since {

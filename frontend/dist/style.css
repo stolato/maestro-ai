@@ -91,13 +91,13 @@ nav small { display: block; padding-left: 16px; font-size: 12px; color: var(--mu
 /* The colors of an editor. The background still tells what was added or removed. */
 .file pre i { font-style: normal; }
 .file pre :is(.add, .del) { color: var(--text); }
-:is(.file pre, #treelist, #editorbox) .t-key { color: light-dark(#a3158a, #d79bea); }
-:is(.file pre, #treelist, #editorbox) .t-str { color: light-dark(#0a5c34, #a5d6a0); }
-:is(.file pre, #treelist, #editorbox) .t-num { color: light-dark(#0a51b0, #8fc4ff); }
-:is(.file pre, #editorbox) .t-com { color: light-dark(#5a6270, #a3abb7); font-style: italic; }
-:is(.file pre, #treelist, #editorbox) .t-fn { color: light-dark(#5b3cc4, #e6d58a); }
-:is(.file pre, #treelist, #editorbox) .t-type { color: light-dark(#7d4a00, #6fd3c7); }
-:is(.file pre, #treelist, #editorbox) .t-attr { color: light-dark(#9c2f1b, #f2ab86); }
+:is(.file pre, #treelist, #doc .editorbox) .t-key { color: light-dark(#a3158a, #d79bea); }
+:is(.file pre, #treelist, #doc .editorbox) .t-str { color: light-dark(#0a5c34, #a5d6a0); }
+:is(.file pre, #treelist, #doc .editorbox) .t-num { color: light-dark(#0a51b0, #8fc4ff); }
+:is(.file pre, #doc .editorbox) .t-com { color: light-dark(#5a6270, #a3abb7); font-style: italic; }
+:is(.file pre, #treelist, #doc .editorbox) .t-fn { color: light-dark(#5b3cc4, #e6d58a); }
+:is(.file pre, #treelist, #doc .editorbox) .t-type { color: light-dark(#7d4a00, #6fd3c7); }
+:is(.file pre, #treelist, #doc .editorbox) .t-attr { color: light-dark(#9c2f1b, #f2ab86); }
 .file pre .hunk { color: var(--muted); }
 #docs { border-top: 1px solid var(--line); padding-top: 8px; max-height: 36%; min-height: 34px; overflow-y: auto; }
 #docs summary { padding: 3px 5px; border-radius: 6px; cursor: default; color: var(--muted); }
@@ -419,35 +419,44 @@ button.quiet { border-color: transparent; background: none; color: var(--muted);
 #branchfault { margin-top: 8px; }
 #pushlist { margin: 6px 0 0; padding-left: 20px; color: var(--muted); font-size: 13px; }
 #pushfault { margin-top: 8px; }
-#askdoc, #editopen { margin-top: 12px; }
-#editor { width: min(1000px, 94vw); }
-#editor h2 { overflow-wrap: anywhere; }
-#editorbox { height: 60vh; margin: 12px 0 8px; overflow: hidden; border: 1px solid var(--field); border-radius: 6px; background: var(--side); }
-#editorbox:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
-/* #editorbox comes first to win over the style CodeMirror adds to the page. */
-#editorbox .cm-editor { height: 100%; outline: 0; }
-#editorbox .cm-scroller { font: 12.5px/1.5 ui-monospace, monospace; overscroll-behavior: none; }
-#editorbox .cm-content { caret-color: var(--text); }
-#editorbox .cm-cursor { border-left-color: var(--text); }
-#editorbox .cm-gutters { background: var(--side); color: var(--muted); border: 0; }
-#editorbox :is(.cm-activeLine, .cm-activeLineGutter) { background: color-mix(in srgb, var(--text) 5%, transparent); }
-#editorbox .cm-selectionBackground { background: color-mix(in srgb, var(--accent) 35%, transparent); }
-#editorbox :is(.cm-selectionMatch, .cm-searchMatch, .cm-matchingBracket) { background: color-mix(in srgb, var(--warn) 28%, transparent); }
-#editorbox .cm-searchMatch-selected { background: color-mix(in srgb, var(--warn) 60%, transparent); }
-#editorbox .cm-nonmatchingBracket { background: color-mix(in srgb, var(--bad) 30%, transparent); }
-#editorbox .cm-panels { background: var(--bg); color: var(--text); border-color: var(--line); }
-#editorbox .cm-panel { font-size: 13px; padding: 6px 28px 6px 8px; }
-#editorbox .cm-panel :is(input, button) { font: inherit; font-size: 12.5px; }
-#editorbox .cm-textfield { background: var(--bg); color: var(--text); border: 1px solid var(--field); border-radius: 6px; padding: 3px 8px; }
-#editorbox .cm-button { background: var(--bg); color: var(--text); border: 1px solid var(--field); border-radius: 6px; padding: 3px 9px; }
-#editorbox .cm-button:hover { background: var(--hover); }
-#editor footer { justify-content: flex-end; gap: 8px; margin-top: 10px; }
+#askdoc, #editopen, #editsave, #editdrop { margin-top: 12px; }
+#editfault, #edithint { margin-block: 12px 0; }
+/* The editor fills the page and scrolls by itself. It does not work well with zoom, so its font grows instead. */
+#doc.editing { zoom: 1; padding: 0; overflow: hidden; }
+#doc.editing > .editorbox { height: 100%; max-width: none; background: var(--side); }
+/* #doc comes first to win over the style CodeMirror adds to the page. */
+#doc .editorbox .cm-editor { height: 100%; outline: 0; }
+#doc .editorbox .cm-scroller { font: calc(12.5px * var(--text-zoom, 1))/1.5 ui-monospace, monospace; overscroll-behavior: none; }
+#doc .editorbox .cm-content { caret-color: var(--text); }
+#doc .editorbox .cm-cursor { border-left-color: var(--text); }
+#doc .editorbox .cm-gutters { background: var(--side); color: var(--muted); border: 0; }
+#doc .editorbox :is(.cm-activeLine, .cm-activeLineGutter) { background: color-mix(in srgb, var(--text) 5%, transparent); }
+#doc .editorbox .cm-selectionBackground { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+#doc .editorbox :is(.cm-selectionMatch, .cm-searchMatch, .cm-matchingBracket) { background: color-mix(in srgb, var(--warn) 28%, transparent); }
+#doc .editorbox .cm-searchMatch-selected { background: color-mix(in srgb, var(--warn) 60%, transparent); }
+#doc .editorbox .cm-nonmatchingBracket { background: color-mix(in srgb, var(--bad) 30%, transparent); }
+#doc .editorbox .cm-panels { background: var(--bg); color: var(--text); border-color: var(--line); }
+#doc .editorbox .cm-panel { font-size: 13px; padding: 6px 28px 6px 8px; }
+#doc .editorbox .cm-panel :is(input, button) { font: inherit; font-size: 12.5px; }
+#doc .editorbox .cm-textfield { background: var(--bg); color: var(--text); border: 1px solid var(--field); border-radius: 6px; padding: 3px 8px; }
+#doc .editorbox .cm-button { background: var(--bg); color: var(--text); border: 1px solid var(--field); border-radius: 6px; padding: 3px 9px; }
+#doc .editorbox .cm-button:hover { background: var(--hover); }
 
 #tree { flex-shrink: 2; border-top: 1px solid var(--line); padding-top: 8px; max-height: 40%; min-height: 34px; overflow-y: auto; }
 #tree summary { padding: 3px 5px; border-radius: 6px; cursor: default; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #tree > summary { font-weight: 600; font-size: 12px; }
 #tree summary:hover { background: var(--hover); }
-#treerefresh { float: right; padding: 1px 5px; line-height: 0; }
+#tree > summary button { padding: 1px 5px; line-height: 0; vertical-align: -2px; }
+#tree > summary > span { display: inline-block; width: calc(100% - 95px); }
+#treelist .leaf, #treelist summary { position: relative; }
+#treelist .more { position: absolute; right: 8px; top: 50%; translate: 0 -50%; width: auto; padding: 0 7px; line-height: 18px; border-color: transparent; background: var(--side); color: var(--muted); opacity: 0; }
+#treelist :is(.leaf, summary):is(:hover, :focus-within) > .more, #treelist .more:focus-visible { opacity: 1; }
+#treelist .more:hover { color: var(--text); background: var(--hover); }
+#treemenu { position: fixed; inset: auto; margin: 0; padding: 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); box-shadow: 0 6px 24px #0003; }
+#treemenu button { display: block; width: 100%; padding: 4px 12px; border-color: transparent; text-align: left; font-size: 13px; }
+#pathtext { display: block; width: 100%; margin: 14px 0 8px; font-family: ui-monospace, monospace; }
+#pathfault { margin-top: 8px; }
+#pathbox footer { justify-content: flex-end; gap: 8px; }
 #treerefresh[aria-busy=true] svg { animation: spin .8s linear infinite; }
 #treelist { gap: 0; font-size: 13px; }
 #treelist button { display: flex; align-items: center; gap: 6px; width: 100%; padding: 3px 9px 3px 19px; font-size: 13px; }
@@ -456,6 +465,7 @@ button.quiet { border-color: transparent; background: none; color: var(--muted);
 #treelist .icon:not([class*="t-"]) { color: var(--muted); }
 #treelist summary > .icon:not([class*="t-"]) { margin-right: 5px; vertical-align: -3px; color: var(--accent); }
 #treelist details > :not(summary) { margin-left: 12px; width: calc(100% - 12px); }
+#treelist button.draft::before { content: "✎" / "não salvo"; order: 1; color: var(--accent); }
 #treelist button.changed::after, #treelist details.changed > summary::after { content: " ●" / " alterado"; color: var(--warn); font-size: 9px; vertical-align: 1px; }
 #doc > .source { max-width: 1100px; }
 .md .source pre { max-height: none; padding: 8px 0; border-radius: 7px; overflow: visible; white-space: pre-wrap; overflow-wrap: anywhere; font: 12.5px/1.5 ui-monospace, monospace; }

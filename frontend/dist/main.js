@@ -125,7 +125,7 @@ function appendTool(text) {
 
 function open(id) {
   closeMenu()
-  agent = id; doc = ''; leaveFile(); offset = 0; loaded = false; view++; lastTool = ''
+  agent = id; doc = ''; leaveFile(); stow(); offset = 0; loaded = false; view++; lastTool = ''
   closeFind()
   $('log').replaceChildren()
   render()
@@ -336,8 +336,7 @@ function render() {
   $('send').disabled = !sid || state.owner === 'outside' || uploading > 0 || (!$('text').value.trim() && !attached.length)
   $('composer').hidden = !!doc
   $('askdoc').hidden = !doc || doc === CHANGES
-  $('editopen').hidden = $('askdoc').hidden || IMAGE.test(doc) || (isFile() && shown.cut)
-  $('editopen').textContent = isFile() && shown.hidden ? 'Mostrar e editar' : 'Editar'
+  renderEdit()
   $('askdoc').textContent = `Perguntar ao ${boss()} sobre este ${isFile() ? 'arquivo' : 'documento'}`
   renderQueue(); renderReview()
   const error = sendError || state.error || ''
@@ -513,11 +512,12 @@ async function loadProject(dir, id = '', title = '') {
     $('text').value = kept?.text || ''; attached = kept?.attached || []; renderAttached()
   }
   // No conversation until the list arrives: the old one must not be read, or written to, in the new project.
+  stow()
   sid = ''; agent = ''; doc = ''; echoes = []; sendError = ''; state = { agents: [], pending: [] }; view++
   $('log').replaceChildren(); $('sessions').replaceChildren(); $('away').hidden = true
   closeFind()
   $('project').textContent = dir ? dir.split('/').pop() : 'Escolher projeto…'
-  projectDir = dir; docs = []; setFiles([]); openDirs.clear()
+  projectDir = dir; docs = []; setFiles([], []); openDirs.clear()
   loadReview(); loadPrompts().catch(fail)
   remoteWork = {}; branchNames = []; pushFault.hidden = true; closeBranchForm(); renderPush(); renderBranches()
   check = {}; checkEditing = false; renderCheck(); refreshCheck().catch(fail)
@@ -816,7 +816,7 @@ async function openDoc(path) {
   try {
     const html = await api.ReadDoc(path)
     if (call !== fileCall) return
-    shown.path = ''
+    shown.path = ''; stow()
     const top = path === doc ? $('doc').scrollTop : 0
     doc = path; $('bottom').hidden = true
     $('doc').replaceChildren(richText(html, path))
@@ -833,7 +833,7 @@ async function refreshDocs() {
   const changed = doc && updated(doc) && updated(doc) !== docs.find(d => d.path === doc)?.updated
   docs = list
   renderDocs()
-  if (changed) openDoc(doc) // an agent edited what is on screen
+  if (changed && !isFile()) openDoc(doc) // an agent edited what is on screen
 }
 
 // --- The project's files, shown in the same place as a document
@@ -851,15 +851,17 @@ const openDirs = new Set()
 const isFile = () => !!doc && doc === shown.path
 const IMAGE = /\.(png|jpe?g|gif|webp|svg)$/i
 
-function setFiles(list) {
-  files = list
+let folders = [] // the empty ones, which no file shows
+function setFiles(list, empty) {
+  files = list; folders = empty
   byName = Map.groupBy(list, p => p.split('/').pop())
   renderTree()
 }
 async function refreshFiles() {
-  const dir = projectDir, list = dir ? await api.Files() : []
-  if (dir !== projectDir || (list.length === files.length && list.every((p, i) => p === files[i]))) return
-  setFiles(list)
+  const dir = projectDir, [list, empty] = dir ? await Promise.all([api.Files(), api.Folders()]) : [[], []]
+  const same = (a, b) => a.length === b.length && a.every((p, i) => p === b[i])
+  if (dir !== projectDir || (same(list, files) && same(empty, folders))) return
+  setFiles(list, empty)
   linkFiles($('log')) // what was said before the list arrived, or before the file existed
 }
 
@@ -882,22 +884,41 @@ function linkFiles(root) {
   }
 }
 
-const openPath = (path, line = 0) => docs.some(d => d.path === path) ? openDoc(path) : openFile(path, line)
-async function openFile(path, line = 0, since = 0) {
-  const call = since ? ++fileCall : leaveFile(), dir = projectDir
+// A document opens as it is read; the other files, and what was left without saving, open in the editor.
+const openPath = (path, line = 0) => docs.some(d => d.path === path) && !unsavedFiles.has(draftKey(projectDir, path)) ? openDoc(path) : openFile(path, line)
+// since: the time of the version on screen, to only look for a newer one. reveal: show an .env.
+async function openFile(path, line = 0, since = 0, reveal = false) {
+  const call = since ? fileCall : leaveFile(), dir = projectDir
+  const open = unsavedFiles.get(draftKey(dir, path)) || (isFile() && edited?.path === path ? edited : null)
+  if (open && !since) return showEditor(open, line)
+  const late = () => call !== fileCall || dir !== projectDir || (since && doc !== path)
   try {
     const image = IMAGE.test(path), file = image ? { updated: 0 } : await api.ReadFile(path, since)
-    if (call !== fileCall || dir !== projectDir || (since && (doc !== path || !file.lines))) return
+    if (late() || (since && file.updated === since)) return
+    let why = '', before = null, openEditor
+    if (!image && !file.cut && (!file.hidden || reveal || (since && edited))) {
+      try { [{ openEditor }, before] = await Promise.all([import('./editor.js'), api.EditFile(dir, path)]) } catch (e) { why = String(e) }
+      if (late()) return
+    }
+    if (since && edited) {
+      shown.updated = edited.updated = file.updated
+      if (before === null || before === edited.before || edited.saving) return
+      if (edited.dirty) edited.stale = true
+      else { edited.before = before; edited.box.reset(before, false) }
+      return render()
+    }
+    if (before !== null) return showEditor({ dir, path, before, updated: file.updated, dirty: false, openEditor }, line)
     const top = since ? $('doc').scrollTop : 0
-    doc = path; shown = { path, updated: file.updated, cut: file.cut, hidden: file.hidden }; $('bottom').hidden = true
-    $('doc').replaceChildren(...(image ? [el('img', { src: '/project/' + path.split('/').map(encodeURIComponent).join('/'), alt: path, tabIndex: 0, role: 'button', title: 'Ampliar' })] : fileLines(file)))
+    stow()
+    doc = path; shown = { path, updated: file.updated, hidden: file.hidden }; $('bottom').hidden = true
+    $('doc').replaceChildren(...(image ? [el('img', { src: '/project/' + path.split('/').map(encodeURIComponent).join('/'), alt: path, tabIndex: 0, role: 'button', title: 'Ampliar' })] : fileLines(file, why)))
     render(); renderDocs()
     $('doc').scrollTop = top
     const at = line && $('doc').querySelector(`[data-n="${line}"]`)
     if (at) { at.classList.add('now'); at.scrollIntoView({ block: 'center' }) }
   } catch (e) { if (!since) { fail(e); fileFault = sendError } }
 }
-function fileLines({ lines, cut, hidden }) {
+function fileLines({ lines, cut, hidden }, why) {
   if (hidden) return [el('p', { textContent: 'Este arquivo pode ter senhas, então o conteúdo fica escondido até você pedir.' })]
   if (!lines.length) return [el('p', { textContent: 'Arquivo vazio.' })]
   const pre = el('pre'), size = 200
@@ -911,59 +932,79 @@ function fileLines({ lines, cut, hidden }) {
   }
   const text = () => lines.map(parts => parts.map(p => p.text).join('')).join('\n')
   return [el('div', { className: 'code file source' }, pre, copyButton(cut ? 'Copiar o trecho mostrado' : 'Copiar arquivo', text)),
-    ...(cut ? [el('p', { className: 'hint', textContent: 'Arquivo muito grande: só o começo aparece aqui.' })] : [])]
+    ...(cut ? [el('p', { className: 'hint', textContent: 'Arquivo muito grande: só o começo aparece aqui, sem editar.' })] : []),
+    ...(why ? [el('p', { className: 'hint', textContent: 'Aberto só para ler: ' + why })] : [])]
 }
 // An agent may edit what is on screen.
 setInterval(() => { if (isFile() && shown.updated) openFile(doc, 0, shown.updated) }, 5000)
 
-// --- The editor, in a dialog: nothing behind it can replace what is being typed. It comes from src/editor.ts.
-const editor = $('editor')
-let edited = null // { dir, path, before, dirty, box }
-$('editopen').onclick = async () => {
-  const dir = projectDir, path = doc
+// --- The editor, from src/editor.ts. What was typed and not saved stays in memory while the user is elsewhere.
+let edited = null // the file in the editor: { dir, path, before, updated, dirty, stale, saving, fault, host, box }
+const unsavedFiles = new Map() // the ones not saved, of every project
+const draftKey = (dir, path) => dir + '\n' + path
+
+function showEditor(file, line) {
+  stow(file)
+  edited = file
+  doc = file.path; shown = { path: file.path, updated: file.updated }; $('bottom').hidden = true
+  file.host ||= el('div', { className: 'editorbox' })
+  $('doc').classList.add('editing')
+  $('doc').replaceChildren(file.host)
+  file.box ||= file.openEditor(file.host, file.path, file.before, () => setDirty(file, file.box.changed()))
+  closeMenu(); render(); renderDocs()
+  line ? file.box.goTo(line) : file.box.focus()
+}
+// stow comes before showing anything else: the editor goes away, unless there is something to save. An .env may have passwords.
+function stow(next = null) {
+  if (edited && edited !== next && !edited.dirty && !edited.saving) edited.box.close()
+  if (edited !== next) edited = null
+  $('doc').classList.remove('editing')
+}
+function setDirty(file, dirty) {
+  if (dirty === file.dirty) return
+  file.dirty = dirty
+  if (!dirty) file.stale = false
+  if (!dirty) file.fault = ''
+  dirty ? unsavedFiles.set(draftKey(file.dir, file.path), file) : unsavedFiles.delete(draftKey(file.dir, file.path))
+  api.SetEditing(unsavedFiles.size > 0)
+  render(); markTree()
+}
+async function saveFile() {
+  const file = edited
+  if (!file?.dirty || file.saving) return
+  file.saving = true; file.fault = ''; file.box.lock(true); render()
   try {
-    const [{ openEditor }, before] = await Promise.all([import('./editor.js'), api.EditFile(dir, path)])
-    if (dir !== projectDir || path !== doc || document.querySelector('dialog[open]')) return
-    $('editortitle').textContent = path
-    editorFault('')
-    editor.showModal()
-    edited = { dir, path, before, dirty: false }
-    edited.box = openEditor($('editorbox'), path, before, () => {
-      const dirty = edited.box.changed()
-      if (dirty !== edited.dirty) api.SetEditing(edited.dirty = dirty)
-      if ($('editorno').textContent === 'Descartar') editorFault('')
-    })
-  } catch (e) { fail(e) }
+    file.before = await api.SaveFile(file.dir, file.path, file.before, file.box.text())
+    file.box.saved()
+    setDirty(file, false)
+  } catch (e) { file.fault = String(e) }
+  file.saving = false; file.box.lock(false); render()
+  if (file !== edited && !file.dirty) file.box.close()
+  refreshChanges().catch(() => {})
 }
-function editorFault(text, losing = false) {
-  $('editorfault').textContent = text
-  $('editorfault').hidden = !text
-  $('editorno').textContent = losing ? 'Descartar' : 'Cancelar'
+// Not asked first: ⌘Z brings it back.
+async function dropDraft() {
+  const file = edited
+  try { file.before = await api.EditFile(file.dir, file.path) } catch {} // it may have changed, or be gone
+  if (file === edited) file.box.reset(file.before, true)
 }
-$('editorno').onclick = () => {
-  if (edited.dirty && $('editorno').textContent !== 'Descartar') return editorFault('Você mudou este arquivo e não salvou.', true)
-  editor.close()
+const isMarkdown = () => docs.some(d => d.path === doc)
+function renderEdit() {
+  const file = edited, env = isFile() && /(^|\/)\.env[^/]*$|\.env$/i.test(doc)
+  $('editsave').hidden = $('editdrop').hidden = !file?.dirty
+  $('editsave').disabled = $('editdrop').disabled = !!file?.saving
+  $('editopen').hidden = !(isFile() ? shown.hidden || (file && isMarkdown()) : isMarkdown())
+  $('editopen').textContent = !isFile() ? 'Editar' : shown.hidden ? 'Mostrar e editar' : 'Ver formatado'
+  const fault = file?.fault || (file?.stale ? 'Este arquivo mudou no disco enquanto você editava. Para não apagar a mudança do outro, salvar será recusado: copie o que você escreveu, descarte e refaça.' : '')
+  if ($('editfault').textContent !== fault) $('editfault').textContent = fault
+  $('editfault').hidden = !fault
+  const hint = [file?.dirty && `Não salvo: o ${boss()} ainda vê a versão antiga.`, env && `Para responder sobre este arquivo, o ${boss()} pode ler os valores dele.`].filter(Boolean).join(' ')
+  if ($('edithint').textContent !== hint) $('edithint').textContent = hint
+  $('edithint').hidden = !hint
 }
-$('editoryes').onclick = async () => {
-  if ($('editoryes').disabled) return
-  const { dir, path, before, dirty, box } = edited
-  if (!dirty) return editor.close()
-  const lock = on => { $('editoryes').disabled = $('editorno').disabled = on; box.lock(on) }
-  lock(true)
-  try {
-    await api.SaveFile(dir, path, before, box.text())
-    lock(false)
-    editor.close()
-    if (dir === projectDir && doc === path) openPath(path)
-    refreshChanges().catch(() => {})
-  } catch (e) { lock(false); editorFault(String(e)) }
-}
-editor.onkeydown = e => {
-  // Handled already: Esc closed the search or left only one cursor.
-  if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); if (!$('editorno').disabled && $('editorno').textContent !== 'Descartar') $('editorno').click() }
-  if (mod(e) && e.key === 's') { e.preventDefault(); $('editoryes').click() }
-}
-editor.onclose = () => { edited.box.close(); edited = null; api.SetEditing(false) } // the text, which may have passwords, goes away too
+$('editsave').onclick = saveFile
+$('editdrop').onclick = dropDraft
+$('editopen').onclick = () => isFile() && !shown.hidden ? openDoc(doc) : openFile(doc, 0, 0, true)
 
 // Languages show their letters, the other files a drawing. The colors are the ones of the code, in style.css.
 const LETTERS = Object.fromEntries(Object.entries({
@@ -987,17 +1028,17 @@ function fileIcon(name) {
 
 // Each folder is filled only when opened: a project may have thousands of files.
 function renderTree() {
-  $('tree').hidden = !files.length
+  $('tree').hidden = !files.length && !folders.length
   placeFiles()
   const list = $('treelist')
   if (!$('tree').open) return list.replaceChildren()
   const top = $('tree').scrollTop, focused = list.contains(document.activeElement) ? document.activeElement.closest('[data-path]')?.dataset.path : ''
   const root = new Map()
-  for (const p of files) {
+  for (const p of [...files, ...folders]) {
     let at = root
-    const parts = p.split('/'), name = parts.pop()
+    const parts = p.split('/'), name = parts.pop() // no name: an empty folder
     for (const d of parts) { if (!at.has(d + '/')) at.set(d + '/', new Map()); at = at.get(d + '/') }
-    at.set(name, p)
+    if (name) at.set(name, p)
   }
   list.replaceChildren(...branch(root, ''))
   markTree()
@@ -1011,9 +1052,9 @@ function branch(map, prefix) {
     if (typeof x === 'string') {
       const b = el('button', { type: 'button', title: path, onclick: () => openPath(path) }, fileIcon(name), el('span', { textContent: name }))
       b.dataset.path = path
-      return b
+      return el('div', { className: 'leaf' }, b, moreButton(path))
     }
-    const d = el('details', { open: openDirs.has(path) }, el('summary', { title: path }, el('i', { className: 'icon', ariaHidden: 'true' }, icon(FOLDER)), name.slice(0, -1)))
+    const d = el('details', { open: openDirs.has(path) }, el('summary', { title: path }, el('i', { className: 'icon', ariaHidden: 'true' }, icon(FOLDER)), name.slice(0, -1), moreButton(path)))
     d.dataset.path = path
     const fill = () => { if (d.children.length === 1) d.append(...branch(x, path)) }
     if (d.open) fill()
@@ -1029,16 +1070,110 @@ function markTree() {
   const changed = new Set(changes.flatMap(c => [c.path, ...c.path.split('/').slice(0, -1).map((_, i, dirs) => dirs.slice(0, i + 1).join('/') + '/')]))
   for (const x of $('treelist').querySelectorAll('[data-path]')) {
     x.classList.toggle('changed', changed.has(x.dataset.path))
+    x.classList.toggle('draft', unsavedFiles.has(draftKey(projectDir, x.dataset.path)))
     x.dataset.path === doc ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current')
   }
 }
+const refreshTree = () => Promise.all([refreshFiles(), refreshDocs(), refreshChanges()])
 $('treerefresh').onclick = async e => {
   e.preventDefault() // it sits in the summary, which would open or close
   const button = $('treerefresh')
   if (button.ariaBusy === 'true') return
   button.ariaBusy = 'true'
-  try { await Promise.all([refreshFiles(), refreshDocs(), refreshChanges(), new Promise(r => setTimeout(r, 400))]) } catch (e) { fail(e) } // long enough to be seen
+  try { await Promise.all([refreshTree(), new Promise(r => setTimeout(r, 400))]) } catch (e) { fail(e) } // long enough to be seen
   button.ariaBusy = 'false'
+}
+
+// --- Create, rename and remove. The path of a folder ends with /.
+const bare = path => path.replace(/\/$/, '')
+const folderOf = path => path.slice(0, path.lastIndexOf('/') + 1)
+function moreButton(path) {
+  return el('button', { type: 'button', className: 'more', title: 'Ações', ariaLabel: 'Ações de ' + bare(path), textContent: '⋯', onclick: e => {
+    e.preventDefault(); e.stopPropagation()
+    const r = e.currentTarget.getBoundingClientRect()
+    openTreeMenu(path, r.left, r.bottom)
+  } })
+}
+function openTreeMenu(path, x, y) {
+  const menu = $('treemenu'), dir = path.endsWith('/') ? path : folderOf(path)
+  const item = (textContent, go) => el('button', { type: 'button', textContent, onclick: () => { menu.hidePopover(); go() } })
+  menu.replaceChildren(item('Novo arquivo…', () => askNew(dir, false)), item('Nova pasta…', () => askNew(dir, true)), item('Renomear ou mover…', () => askRename(path)), item('Apagar…', () => askRemove(path)))
+  menu.showPopover()
+  menu.style.left = Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8)) + 'px'
+  menu.style.top = Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8)) + 'px'
+  menu.firstElementChild.focus()
+}
+addEventListener('resize', () => $('treemenu').matches(':popover-open') && $('treemenu').hidePopover())
+// What is not saved would be left with a path that no longer exists.
+function draftIn(path) {
+  return [...unsavedFiles.values()].find(d => d.dir === projectDir && (d.path === path || (path.endsWith('/') && d.path.startsWith(path))))
+}
+function askPath(title, button, value, go) {
+  const box = $('pathbox'), input = $('pathtext')
+  $('pathtitle').textContent = title; $('pathyes').textContent = button
+  $('pathfault').hidden = true
+  input.value = value
+  $('pathform').onsubmit = async e => {
+    e.preventDefault()
+    if ($('pathyes').disabled) return
+    $('pathyes').disabled = true
+    try { await go(input.value.trim().replace(/^\.?\/+|\/+$/g, '')); box.close() } catch (e) { $('pathfault').textContent = String(e); $('pathfault').hidden = false }
+    $('pathyes').disabled = false
+  }
+  box.showModal()
+  input.focus()
+  const name = value.lastIndexOf('/', value.length - 2) + 1, dot = value.lastIndexOf('.')
+  value.endsWith('/') || !value ? input.setSelectionRange(value.length, value.length) : input.setSelectionRange(name, dot > name ? dot : value.length)
+}
+async function showInTree(path) {
+  for (let at = folderOf(path); at; at = folderOf(bare(at))) openDirs.add(at)
+  $('tree').open = true
+  await refreshTree()
+  renderTree()
+}
+function askNew(dir, folder) {
+  const project = projectDir
+  askPath(folder ? 'Nova pasta' : 'Novo arquivo', 'Criar', dir, async path => {
+    await api.Create(project, path, folder)
+    if (project !== projectDir) return
+    await showInTree(folder ? path + '/' : path)
+    if (!folder) openFile(path, 0, 0, true)
+  })
+}
+function askRename(path) {
+  const project = projectDir, from = bare(path), folder = path !== from
+  if (draftIn(path)) return fail(`Salve ou descarte antes as mudanças em ${draftIn(path).path}`)
+  askPath(folder ? 'Renomear ou mover a pasta' : 'Renomear ou mover o arquivo', 'Renomear', from, async to => {
+    if (to === from) return
+    if (draftIn(path)) throw 'Salve ou descarte antes as mudanças em ' + draftIn(path).path
+    await api.Rename(project, from, to)
+    if (project !== projectDir) return
+    const here = doc === from ? to : folder && doc.startsWith(path) ? to + doc.slice(from.length) : '', revealed = !!edited
+    if (folder) for (const d of [...openDirs]) if (d.startsWith(path)) { openDirs.delete(d); openDirs.add(to + '/' + d.slice(path.length)) }
+    await showInTree(folder ? to + '/' : to)
+    if (here) docs.some(d => d.path === here) ? openDoc(here) : openFile(here, 0, 0, revealed)
+  })
+}
+function askRemove(path) {
+  const project = projectDir, name = bare(path), folder = path !== name
+  if (draftIn(path)) return fail(`Salve ou descarte antes as mudanças em ${draftIn(path).path}`)
+  askSure(folder ? 'Apagar a pasta?' : 'Apagar o arquivo?', 'Apagar', folder ? `${name} sai do projeto com tudo o que tem dentro, até o que o git ignora.` : `${name} sai do projeto.`, true, async () => {
+    await api.Remove(project, name)
+    if (project !== projectDir) return
+    if (doc === name || (folder && doc.startsWith(path))) open('')
+    refreshTree().catch(() => {})
+  })
+}
+for (const [id, folder] of [['newfile', false], ['newfolder', true]]) $(id).onclick = e => { e.preventDefault(); askNew(isFile() || isMarkdown() ? folderOf(doc) : '', folder) }
+$('pathno').onclick = () => $('pathbox').close()
+$('treelist').oncontextmenu = e => {
+  const path = e.target.closest('.leaf')?.firstChild.dataset.path || e.target.closest('details')?.dataset.path
+  if (path) { e.preventDefault(); openTreeMenu(path, e.clientX, e.clientY) }
+}
+$('treelist').onkeydown = e => {
+  const path = e.target.dataset.path || (e.target.matches('summary') && e.target.parentElement.dataset.path)
+  if (path && e.key === 'F2') { e.preventDefault(); askRename(path) }
+  if (path && mod(e) && e.key === 'Backspace') { e.preventDefault(); askRemove(path) }
 }
 $('tree').ontoggle = () => { renderTree(); if ($('tree').open) refreshFiles().catch(() => {}) }
 
@@ -1065,7 +1200,7 @@ const counts = (added, removed) => [added && el('span', { className: 'add', text
 
 function openChanges() {
   closeMenu()
-  leaveFile()
+  leaveFile(); stow()
   askRemoteIfOld(30000)
   doc = CHANGES; $('bottom').hidden = true
   $('doc').replaceChildren()
@@ -1455,15 +1590,22 @@ branchForm.onsubmit = e => { e.preventDefault(); if (branchName.value) switchBra
 $('branchcancel').onclick = () => { closeBranchForm(); branchNew.focus() }
 
 function askDiscard(c) {
-  const box = $('discard'), dir = projectDir
-  $('discardtext').textContent = c.status === 'new' ? `${c.path} é novo e será apagado.` : c.status === 'deleted' ? `${c.path} volta como estava no último commit.` : `${c.path} volta ao último commit e perde estas mudanças.`
-  $('discardcopy').hidden = c.status === 'deleted'
+  const dir = projectDir
+  const text = c.status === 'new' ? `${c.path} é novo e será apagado.` : c.status === 'deleted' ? `${c.path} volta como estava no último commit.` : `${c.path} volta ao último commit e perde estas mudanças.`
+  askSure('Descartar mudanças?', 'Descartar', text, c.status !== 'deleted', async () => {
+    try { await api.Discard(dir, c); left.delete(c.path) } finally { refreshChanges().catch(() => {}) }
+  })
+}
+function askSure(title, button, text, copied, go) {
+  const box = $('discard')
+  $('discardtitle').textContent = title; $('discardyes').textContent = button
+  $('discardtext').textContent = text
+  $('discardcopy').hidden = !copied
   $('discardfault').hidden = true
   $('discardyes').onclick = async () => {
     $('discardyes').disabled = true
-    try { await api.Discard(dir, c); left.delete(c.path); box.close() } catch (e) { $('discardfault').textContent = String(e); $('discardfault').hidden = false }
+    try { await go(); box.close() } catch (e) { $('discardfault').textContent = String(e); $('discardfault').hidden = false }
     $('discardyes').disabled = false
-    refreshChanges().catch(() => {})
   }
   box.showModal()
 }
@@ -1484,7 +1626,7 @@ function renderDocs() {
     const groups = new Map([['', []]])
     for (const { path } of docs) {
       const dir = path.includes('/') ? path.split('/')[0] : ''
-      const b = el('button', { type: 'button', title: path, onclick: () => openDoc(path) },
+      const b = el('button', { type: 'button', title: path, onclick: () => openPath(path) },
         el('span', { textContent: path.slice(dir ? dir.length + 1 : 0).replace(/\.md$/i, '') }), el('time'))
       b.dataset.path = path
       groups.has(dir) ? groups.get(dir).push(b) : groups.set(dir, [b])
@@ -1539,7 +1681,8 @@ $('bignew').onclick = newSession
 $('bigclose').onclick = () => { bigDismissed.add(sid); render() }
 $('back').onclick = () => open('')
 $('askdoc').onclick = () => {
-  const about = `Sobre o ${isFile() ? 'arquivo' : 'documento'} ${doc}: `
+  const [from, to] = edited?.box.lines() || []
+  const about = `Sobre o ${isFile() ? 'arquivo' : 'documento'} ${doc}${from ? from === to ? `, linha ${from}` : `, linhas ${from} a ${to}` : ''}: `
   open('')
   $('text').value = [$('text').value.trim(), about].filter(Boolean).join('\n\n')
   render(); $('text').focus()
@@ -1556,7 +1699,11 @@ $('log').onscroll = () => {
 // The log shrinks when the window or the message box changes size: stay at the end if we were there.
 new ResizeObserver(() => { if ($('bottom').hidden) scrollToEnd() }).observe($('log'))
 document.onkeydown = e => {
-  if (document.querySelector('dialog[open]') || $('projects').matches(':popover-open')) return
+  if (document.querySelector('dialog[open], [popover]:popover-open')) return
+  // The editor has its own keys. Esc is one: with Tab after it, leaves the text.
+  if (e.target.closest?.('.cm-editor') && (e.defaultPrevented || e.key === 'Escape')) return
+  if (edited && mod(e) && !e.shiftKey && e.key === 's') { e.preventDefault(); return saveFile() }
+  if (edited && mod(e) && !e.shiftKey && e.key === 'f') { e.preventDefault(); return edited.box.find() }
   if (e.key === 'Escape' && $('main').inert) return closeMenu()
   if (e.key === 'Escape' && !$('find').hidden) return closeFind()
   // No Close item in the Window menu: ⌘W does what the red button does.
@@ -1592,7 +1739,7 @@ function openPalette() {
       ...promptsHere().map(p => ({ kind: 'Prompt', name: '/' + p.name, go: () => usePrompt(p) })),
       { kind: 'Tela', name: 'Mudanças: commit, branch, pull, push e verificação', go: openChanges },
       { kind: 'Tela', name: 'Buscar nas conversas', go: () => openSearch() },
-      ...docs.map(d => ({ kind: 'Documento', name: d.path, go: () => openDoc(d.path) })),
+      ...docs.map(d => ({ kind: 'Documento', name: d.path, go: () => openPath(d.path) })),
       ...Object.entries(others).flatMap(([dir, sessions]) => sessions.map(s => ({ kind: 'Conversa', name: s.title, note: base(dir), go: () => visit(dir, s.id) }))),
     ]
     filterPalette()

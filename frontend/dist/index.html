@@ -33,7 +33,7 @@
     <nav id="doclist" aria-label="Documentos"></nav>
   </details>
   <details id="tree" hidden>
-    <summary>Arquivos<button id="treerefresh" type="button" class="quiet" title="Atualizar a lista" aria-label="Atualizar a lista de arquivos"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg></button></summary>
+    <summary><span>Arquivos</span><button id="newfile" type="button" class="quiet" title="Novo arquivo" aria-label="Novo arquivo"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M13 3v5h5v3M18 15v6M15 18h6"/></svg></button><button id="newfolder" type="button" class="quiet" title="Nova pasta" aria-label="Nova pasta"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V12M18 15v6M15 18h6"/></svg></button><button id="treerefresh" type="button" class="quiet" title="Atualizar a lista" aria-label="Atualizar a lista de arquivos"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg></button></summary>
     <nav id="treelist" aria-label="Arquivos do projeto"></nav>
   </details>
   <p id="update" hidden><span></span> <button id="updateyes">Atualizar</button></p>
@@ -76,6 +76,10 @@
     <form id="request" class="request" aria-label="Pedido do agente" hidden></form>
     <section id="queue" aria-label="Fila de mensagens" hidden><header><span role="status"></span><button type="button">Continuar</button></header><ol></ol></section>
     <section id="review" aria-label="Comentários da revisão" hidden><header><span role="status"></span><button id="reviewqueue" type="button" title="Envia quando o trabalho atual terminar">Pôr na fila</button><button id="reviewsend" type="button" class="primary">Enviar ao PM</button></header><ol></ol></section>
+    <p id="editfault" class="fault" role="alert" hidden></p>
+    <p id="edithint" class="hint" hidden></p>
+    <button id="editsave" type="button" class="primary" title="Salvar (⌘S)" hidden>Salvar</button>
+    <button id="editdrop" type="button" title="Volta ao que está salvo. ⌘Z desfaz." hidden>Descartar</button>
     <button id="editopen" type="button" hidden></button>
     <button id="askdoc" type="button" hidden></button>
     <form id="composer">
@@ -153,12 +157,16 @@
   <p id="searchstatus" class="hint" role="status"></p>
   <div id="searchlist" role="listbox" aria-label="Mensagens encontradas"></div>
 </dialog>
-<dialog id="editor" aria-labelledby="editortitle">
-  <h2 id="editortitle"></h2>
-  <div id="editorbox"></div>
-  <p id="editorfault" class="fault" role="alert" hidden></p>
-  <footer><button id="editorno" type="button">Cancelar</button><button id="editoryes" type="button" class="primary">Salvar</button></footer>
+<dialog id="pathbox" aria-labelledby="pathtitle">
+  <form id="pathform">
+    <h2 id="pathtitle"></h2>
+    <input id="pathtext" type="text" aria-labelledby="pathtitle" aria-describedby="pathhint" placeholder="src/app/novo.ts" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <p id="pathhint" class="hint">Caminho a partir da pasta do projeto. As pastas que faltarem são criadas.</p>
+    <p id="pathfault" class="fault" role="alert" hidden></p>
+    <footer><button id="pathno" type="button">Cancelar</button><button id="pathyes" class="primary"></button></footer>
+  </form>
 </dialog>
+<div id="treemenu" popover role="group" aria-label="Ações"></div>
 <dialog id="discard" aria-labelledby="discardtitle" aria-describedby="discardtext">
   <h2 id="discardtitle">Descartar mudanças?</h2>
   <p id="discardtext"></p>

@@ -69,10 +69,11 @@ Veja as mudanças não commitadas por pasta, com o código colorido como em um e
 Leia qualquer arquivo e faça mudanças rápidas sem abrir uma IDE. O que o git ignora e arquivos de senhas e chaves não aparecem, menos os `.env`, que ficam com o conteúdo escondido até você pedir.
 
 - Clicar no caminho que o agente citou: `run.go:42` abre na linha.
-- Editar arquivos de texto, como um `.env` ou `environment.ts`, com cores, recuo automático, busca e troca (⌘F) e vários cursores. Se um agente mudou o arquivo enquanto isso, o app avisa em vez de salvar por cima.
+- Editar ao abrir, com cores, recuo automático, busca e troca (⌘F) e vários cursores. ⌘S salva. O que não foi salvo fica guardado enquanto você vai a outra tela, e se um agente mudou o arquivo, o app avisa em vez de salvar por cima.
+- Criar, renomear, mover e apagar arquivos e pastas, pelo **⋯** ou pelo botão direito. O que é apagado vai para a pasta `discarded`.
 - Abrir a árvore **Arquivos**, com um ícone por tipo e uma marca nos alterados.
 - Ler os documentos `.md` já formatados. Cada item aberto do `BACKLOG.md` tem um botão para pedir ao PM.
-- Perguntar ao PM sobre o arquivo ou documento aberto.
+- Perguntar ao PM sobre o arquivo aberto, ou só sobre as linhas selecionadas.
 - Ampliar imagens com um clique, a roda do mouse ou o trackpad.
 - Deixar as listas de documentos e arquivos à esquerda ou à direita.
 

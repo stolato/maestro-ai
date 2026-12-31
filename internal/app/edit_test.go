@@ -47,30 +47,30 @@ func TestEditFile(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := a.SaveFile(dir, c.name, before, c.text); err != nil {
-			t.Fatal(err)
+		if got, err := a.SaveFile(dir, c.name, before, c.text); err != nil || got != c.want {
+			t.Fatal(got, err)
 		}
 		f := filepath.Join(dir, c.name)
 		b, _ := os.ReadFile(f)
 		if st, _ := os.Stat(f); string(b) != c.want || st.Mode().Perm() != c.mode {
 			t.Errorf("%s: %q %v", c.name, b, st.Mode())
 		}
-		if err := a.SaveFile(dir, c.name, before, "lost"); err == nil {
+		if _, err := a.SaveFile(dir, c.name, before, "lost"); err == nil {
 			t.Errorf("%s: saved over a change made by someone else", c.name)
 		}
 		if b, _ := os.ReadFile(f); string(b) != c.want {
 			t.Errorf("%s: a refused save wrote %q", c.name, b)
 		}
 	}
-	for _, name := range []string{"mixed", "latin", "ignored", "server.key", "link", "../x", "src", ".git/config"} {
+	for _, name := range []string{"mixed", "latin", "readonly", "ignored", "server.key", "link", "../x", "src", ".git/config"} {
 		if _, err := a.EditFile(dir, name); err == nil {
 			t.Errorf("%s must not be editable", name)
 		}
 	}
-	if err := a.SaveFile(dir, "readonly", "a", "b"); err == nil {
+	if _, err := a.SaveFile(dir, "readonly", "a", "b"); err == nil {
 		t.Error("saved a read-only file")
 	}
-	if err := a.SaveFile(t.TempDir(), ".env", "URL=c\n", "b"); err == nil {
+	if _, err := a.SaveFile(t.TempDir(), ".env", "URL=c\n", "b"); err == nil {
 		t.Error("saved in a project that is not open")
 	}
 	if left, _ := filepath.Glob(filepath.Join(dir, "*.tmp")); len(left) > 0 {
