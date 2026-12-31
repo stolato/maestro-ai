@@ -7,6 +7,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/stolato/maestro-ai/internal/claude"
 )
 
 func editorProject(t *testing.T, files map[string]string) (*App, string) {
@@ -119,5 +122,28 @@ func TestCommitted(t *testing.T) {
 	}
 	if (&App{project: t.TempDir()}).Folders() != nil {
 		t.Error("not a repository")
+	}
+}
+
+func TestSessionStatus(t *testing.T) {
+	home, dir := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	files := claude.TranscriptDir(dir)
+	os.MkdirAll(files, 0o700)
+	a := &App{project: dir, procs: map[string]*proc{
+		"asks": {sid: "asks", busy: true, pending: []Request{{}}}, "works": {sid: "works", busy: true}, "idle": {sid: "idle"},
+	}, news: map[string]News{"done": {at: time.Now()}}}
+	want := map[string]string{"asks": "waiting", "works": "running", "idle": "", "done": "news", "old": ""}
+	for sid := range want {
+		os.WriteFile(filepath.Join(files, sid+".jsonl"), []byte("{}\n"), 0o600)
+	}
+	got := a.Sessions()
+	if len(got) != len(want) {
+		t.Fatalf("got %d conversations", len(got))
+	}
+	for _, s := range got {
+		if s.Status != want[s.ID] {
+			t.Errorf("%s: %q, want %q", s.ID, s.Status, want[s.ID])
+		}
 	}
 }

@@ -21,7 +21,7 @@ export function stub(o) {
       limited: o.busy ? now + 1e6 : 0, held: o.busy ? 'o limite acabou' : '', queue: o.busy ? [{ id: '1', text: 'Mensagem na fila que é bem comprida para caber' }] : [],
       agents: o.busy ? [{ id: 'a', type: 'desenvolvedor-frontend', description: 'Ajustar o layout', status: 'running', cost: 1, context: 10, updated: now }] : [],
     },
-    Sessions: [{ id: 's1', title: 'Atualização e instalação do app' }, { id: 's2', title: 'Outra' }], OtherSessions: {}, Since: { finished: [], commits: [] },
+    Sessions: [{ id: 's1', title: 'Atualização e instalação do app', updated: now, status: '' }, { id: 's2', title: 'Outra', updated: now - 9e7, status: 'running' }], OtherSessions: {}, Since: { finished: [], commits: [] },
     Projects: [{ dir: project, sid: 's1', status: '', count: 0 }, { dir: '/home/x/b', sid: 's9', status: 'waiting', count: 2 }],
     Docs: ['README.md', 'BACKLOG.md', 'docs/a.md'].map(path => ({ path, updated: now })), Files: ['main.go', 'internal/app/run.go'],
     Changes: o.clean ? [] : [{ path: 'internal/app/um_nome_de_arquivo_bem_comprido.go', status: 'new', added: 120, removed: 33 }, { path: 'main.go', status: 'changed', added: 1, removed: 2 }],

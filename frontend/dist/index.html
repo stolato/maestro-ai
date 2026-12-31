@@ -16,7 +16,7 @@
     <button id="settings" class="quiet" title="Ajustes (⌘,)" aria-label="Ajustes"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
   </div>
   <div class="row">
-    <select id="sessions" aria-label="Conversa"></select>
+    <button id="sessions" type="button" popovertarget="sessionmenu"><span></span></button>
     <button id="new" class="icon" title="Nova conversa (⌘N)" aria-label="Nova conversa"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2.1 2.1 0 0 1 3 3L12.4 14.6a2 2 0 0 1-.85.5l-2.9.85.85-2.9a2 2 0 0 1 .5-.85z"/></svg></button>
   </div>
   <button id="inboxopen" title="Tudo que espera por você, em todos os projetos (⌘I)" hidden><b>Pendências</b> <span></span></button>
@@ -78,7 +78,8 @@
     <div id="big" role="status" hidden><span></span><button id="bignew">Nova conversa</button><button id="bigclose" class="quiet" aria-label="Dispensar aviso">×</button></div>
     <form id="request" class="request" aria-label="Pedido do agente" hidden></form>
     <section id="queue" aria-label="Fila de mensagens" hidden><header><span role="status"></span><button id="queueauto" type="button" hidden>Continuar sozinho</button><button id="queuego" type="button">Continuar</button></header><ol></ol></section>
-    <section id="review" aria-label="Comentários da revisão" hidden><header><span role="status"></span><button id="reviewqueue" type="button" title="Envia quando o trabalho atual terminar">Pôr na fila</button><button id="reviewsend" type="button" class="primary">Enviar ao PM</button></header><ol></ol></section>
+    <p id="blocked" hidden>O envio está parado: esta conversa está aberta no terminal ou na IDE. Feche-a lá para continuar por aqui.</p>
+    <section id="review" aria-label="Comentários da revisão" hidden><header><span role="status"></span><button id="reviewqueue" type="button" title="Envia quando o trabalho atual terminar">Pôr na fila</button><button id="reviewsend" type="button" aria-describedby="blocked" class="primary">Enviar ao PM</button></header><ol></ol></section>
     <div id="commitarea" hidden>
       <p id="commitdone" role="status" hidden></p>
       <form id="commit">
@@ -95,7 +96,6 @@
     <button id="editopen" type="button" hidden></button>
     <button id="askdoc" type="button" hidden></button>
     <form id="composer">
-      <p id="blocked" hidden>Esta conversa está aberta no terminal ou na IDE. Feche-a lá para continuar por aqui.</p>
       <div id="slash" role="listbox" aria-label="Prompts salvos e comandos" hidden></div>
       <div class="box">
         <ul id="attached" class="files" aria-label="Anexos" hidden></ul>
@@ -133,7 +133,7 @@
 <!-- Moved into the page of changes, above the files -->
 <div hidden>
   <section id="check" aria-label="Verificação">
-    <div class="row"><span id="checktext" role="status"></span><button id="checkfix" type="button" class="primary"></button><button id="checkrun" type="button"></button><button id="checkedit" type="button" class="quiet"></button></div>
+    <div class="row"><span id="checktext" role="status"></span><button id="checkfix" type="button" aria-describedby="blocked" class="primary"></button><button id="checkrun" type="button"></button><button id="checkedit" type="button" class="quiet"></button></div>
     <form id="checkform" hidden>
       <div class="row"><input id="checkcommand" type="text" aria-label="Comando da verificação" placeholder="go test ./..." autocomplete="off" spellcheck="false"><button class="primary">Salvar</button><button id="checkcancel" type="button" class="quiet">Cancelar</button></div>
       <p class="hint">Roda na pasta do projeto quando uma resposta termina e algo mudou. Deixe vazio para desligar.</p>
@@ -143,7 +143,7 @@
   </section>
   <label id="pickall"><input type="checkbox" id="commitall"> arquivos</label>
   <section id="push" aria-label="Receber e enviar commits" hidden>
-    <div class="row"><span id="pushtext" role="status"></span><button id="pullgo" type="button" class="primary"></button><button id="pullask" type="button" class="primary"></button><button id="pushgo" type="button" class="primary"></button><button id="pushrequest" type="button" title="Abre a página no navegador, para você revisar e criar">Abrir pull request</button><button id="fetchgo" type="button" class="quiet" title="Consulta o que há de novo no remoto">Verificar</button></div>
+    <div class="row"><span id="pushtext" role="status"></span><button id="pullgo" type="button" class="primary"></button><button id="pullask" type="button" aria-describedby="blocked" class="primary"></button><button id="pushgo" type="button" class="primary"></button><button id="pushrequest" type="button" title="Abre a página no navegador, para você revisar e criar">Abrir pull request</button><button id="fetchgo" type="button" class="quiet" title="Consulta o que há de novo no remoto">Verificar</button></div>
     <details id="pushmore" hidden><summary>Commits</summary><ul id="pushlist"></ul></details>
     <p id="pushfault" class="fault" role="alert" hidden></p>
   </section>
@@ -199,6 +199,12 @@
     <div class="row"><button id="promptsave" class="primary">Salvar prompt</button><button id="promptcancel" type="button" class="quiet">Cancelar edição</button></div>
   </form>
 </dialog>
+<div id="sessionmenu" popover role="group" aria-label="Conversas do projeto">
+  <input id="sessionfind" type="text" aria-label="Buscar uma conversa pelo título" placeholder="Buscar pelo título" autocomplete="off" spellcheck="false">
+  <nav id="sessionlist" aria-label="Conversas"></nav>
+  <p id="sessionnone" class="hint" hidden>Nenhuma das conversas recentes tem esse título.</p>
+  <button id="sessionsearch" type="button"></button>
+</div>
 <div id="projects" popover>
   <nav id="projectlist" aria-label="Projetos"></nav>
   <button id="pick" type="button">Escolher pasta…</button>

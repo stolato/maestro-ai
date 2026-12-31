@@ -166,8 +166,29 @@ func (a *App) Project() string {
 	return a.project
 }
 
-func (a *App) Sessions() []claude.Session {
-	return claude.ListSessions(claude.TranscriptDir(a.Project()), 20)
+type SessionItem struct {
+	claude.Session
+	Status string `json:"status"` // waiting | news | running | ""
+}
+
+func (a *App) Sessions() []SessionItem {
+	list := claude.ListSessions(claude.TranscriptDir(a.Project()), 20)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	out := make([]SessionItem, len(list))
+	for i, s := range list {
+		out[i].Session = s
+		p, news := a.procs[s.ID], a.news[s.ID]
+		switch {
+		case p != nil && len(p.pending) > 0:
+			out[i].Status = "waiting"
+		case p != nil && a.working(p):
+			out[i].Status = "running"
+		case !news.at.IsZero():
+			out[i].Status = "news"
+		}
+	}
+	return out
 }
 
 // Thread reads the PM conversation (agentID empty) or one subagent's.

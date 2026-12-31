@@ -137,7 +137,7 @@ function openSession(id) {
   $('away').hidden = true
   if (notice?.sid === id) showNotice(null)
   sid = id; echoes = unread.get(id) || []; unread.set(id, echoes); sendError = ''; state = { agents: [], pending: [] }
-  open('')
+  renderSessions(); open('')
 }
 
 function threads() {
@@ -340,7 +340,8 @@ function render() {
   $('working').hidden = !!doc || cur.status !== 'running'
   $('working').lastChild.textContent = `${cur.type}${cur.model ? ` (${modelName(cur.model)})` : ''} está trabalhando${lastTool ? ' · ' + lastTool : '…'}`
   $('empty').hidden = !sid || !!doc || !!agent || offset > 0 || echoes.length > 0
-  $('blocked').hidden = state.owner !== 'outside'
+  $('blocked').hidden = state.owner !== 'outside' || (!!doc && doc !== CHANGES && !notes.length)
+  checkFix.disabled = !sid || state.owner === 'outside'
   $('send').disabled = !sid || state.owner === 'outside' || uploading > 0 || (!$('text').value.trim() && !attached.length)
   $('composer').hidden = !!doc
   $('commitarea').hidden = doc !== CHANGES
@@ -508,12 +509,56 @@ async function refresh() {
 // A new conversation is listed as "Nova conversa" until its transcript can name it.
 let lastNaming = 0
 async function nameNewSession() {
-  const opt = [...$('sessions').options].find(o => o.value === sid)
-  if (!opt || opt.text !== 'Nova conversa' || Date.now() - lastNaming < 10000) return
+  const now = sessions.find(s => s.id === sid)
+  if (!now || now.title !== NEW || Date.now() - lastNaming < 10000) return
   lastNaming = Date.now()
   const found = (await api.Sessions()).find(x => x.id === sid)
-  if (found) opt.text = found.title
+  if (found) { Object.assign(now, found); renderSessions() }
 }
+
+// --- The conversations of this project: the button has the name of the one on screen, and its menu the others
+const NEW = 'Nova conversa', sessionMenu = $('sessionmenu')
+let sessions = [] // { id, title, updated, status }, the latest first
+async function refreshSessions() {
+  const dir = projectDir, list = await api.Sessions()
+  if (dir !== projectDir) return
+  // Not listed: older than the latest ones, or too new to have a transcript.
+  sessions = [...sessions.filter(s => !list.some(l => l.id === s.id) && (s.id === sid || s.title !== NEW)), ...list]
+  renderSessions()
+}
+function renderSessions() {
+  const title = sessions.find(s => s.id === sid)?.title || NEW
+  if ($('sessions').firstChild.textContent !== title) $('sessions').firstChild.textContent = title
+  $('sessions').title = title; $('sessions').ariaLabel = `Conversa: ${title}. Clique para trocar`
+  if (!sessionMenu.matches(':popover-open')) return
+  const typed = $('sessionfind').value.trim(), focused = document.activeElement.dataset.sid
+  const list = sessions.filter(s => s.title.toLowerCase().includes(typed.toLowerCase()))
+  $('sessionlist').replaceChildren(...list.map(s => {
+    const b = el('button', { type: 'button', onclick: () => { sessionMenu.hidePopover(); visit(projectDir, s.id).catch(fail) } },
+      el('b', {}, el('i', { className: 'dot ' + (s.status || '') }), el('span', { textContent: s.title }), el('span', { className: s.status || '', textContent: PROJECT[s.status] || '' })),
+      el('small', { textContent: s.updated ? ago(s.updated) : '' }))
+    b.dataset.sid = s.id
+    if (s.id === sid) b.setAttribute('aria-current', 'true')
+    return b
+  }))
+  $('sessionnone').hidden = list.length > 0
+  $('sessionsearch').textContent = typed ? `Buscar “${typed}” dentro das conversas` : 'Buscar dentro das conversas'
+  if (focused) [...$('sessionlist').children].find(b => b.dataset.sid === focused)?.focus()
+}
+sessionMenu.onbeforetoggle = e => {
+  if (e.newState !== 'open') return
+  const r = $('sessions').getBoundingClientRect()
+  sessionMenu.style.left = r.left + 'px'; sessionMenu.style.top = r.bottom + 4 + 'px'
+  $('sessionfind').value = ''
+}
+sessionMenu.ontoggle = e => {
+  if (e.newState !== 'open') return
+  renderSessions(); $('sessionfind').focus()
+  refreshSessions().catch(fail)
+}
+$('sessionfind').oninput = renderSessions
+$('sessionfind').onkeydown = e => { if (e.key === 'Enter' && $('sessionfind').value.trim()) { e.preventDefault(); ($('sessionlist').firstElementChild || $('sessionsearch')).click() } }
+$('sessionsearch').onclick = () => { const typed = $('sessionfind').value.trim(); sessionMenu.hidePopover(); openSearch(typed) }
 
 // id is the conversation to open, the latest one if empty.
 async function loadProject(dir, id = '', title = '') {
@@ -526,7 +571,7 @@ async function loadProject(dir, id = '', title = '') {
   // No conversation until the list arrives: the old one must not be read, or written to, in the new project.
   stow()
   sid = ''; agent = ''; doc = ''; echoes = []; sendError = ''; state = { agents: [], pending: [] }; view++
-  $('log').replaceChildren(); $('sessions').replaceChildren(); $('away').hidden = true
+  $('log').replaceChildren(); sessions = []; renderSessions(); $('away').hidden = true
   closeFind()
   $('project').textContent = dir ? dir.split('/').pop() : 'Escolher projeto…'
   projectDir = dir; docs = []; setFiles([], null); openDirs.clear()
@@ -541,15 +586,13 @@ async function loadProject(dir, id = '', title = '') {
   refreshDocs(); refreshChanges(); refreshBranch().catch(() => {}); askRemoteIfOld(60000)
   const list = await api.Sessions()
   if (dir !== projectDir) return
-  $('sessions').replaceChildren(...list.map(s => new Option(s.title, s.id)))
+  sessions = list
   id ? showSession(id, title) : list.length ? openSession(list[0].id) : newSession()
   showAway().catch(() => {})
 }
 
 function showSession(id, title = '') {
-  // Not listed: older than the latest ones, or too new to have a transcript.
-  if (![...$('sessions').options].some(o => o.value === id)) $('sessions').prepend(new Option(title || 'Nova conversa', id))
-  $('sessions').value = id
+  if (!sessions.some(s => s.id === id)) sessions.unshift({ id, title: title || NEW })
   openSession(id)
 }
 
@@ -777,8 +820,7 @@ window.runtime.EventsOn('notice', n => {
 
 function newSession() {
   const id = crypto.randomUUID()
-  $('sessions').prepend(new Option('Nova conversa', id))
-  $('sessions').value = id
+  sessions.unshift({ id, title: NEW })
   openSession(id)
   $('text').focus()
 }
@@ -1587,7 +1629,6 @@ function renderCheck() {
   checkRun.hidden = !command; checkRun.textContent = running ? 'Parar' : 'Rodar agora'
   checkFix.hidden = status !== 'failed'
   checkFix.textContent = 'Enviar erro ao ' + boss()
-  checkFix.disabled = !sid || state.owner === 'outside'
   checkEdit.textContent = command ? 'Editar' : 'Configurar'
   checkEdit.hidden = checkEditing; checkForm.hidden = !checkEditing
   checkOutput.hidden = !output
@@ -1886,7 +1927,6 @@ $('pick').onclick = () => {
   $('projects').hidePopover()
   api.PickProject().then(dir => { if (dir !== projectDir) return loadProject(dir) }).catch(fail)
 }
-$('sessions').onchange = e => openSession(e.target.value)
 $('new').onclick = newSession
 $('bignew').onclick = newSession
 $('bigclose').onclick = () => { bigDismissed.add(sid); render() }
@@ -1953,7 +1993,7 @@ function openPalette() {
     places = [
       ...threads().filter(a => a.id !== agent || doc).map(a => ({ kind: 'Agente', name: a.id ? `${a.type}: ${a.description}` : a.type, go: () => open(a.id) })),
       ...list.filter(p => p.dir !== here).map(p => ({ kind: 'Projeto', name: base(p.dir), note: PROJECT[p.status], go: () => visit(p.dir, p.sid) })),
-      ...[...$('sessions').options].filter(o => o.value !== sid).map(o => ({ kind: 'Conversa', name: o.text, go: () => visit(here, o.value) })),
+      ...sessions.filter(s => s.id !== sid).map(s => ({ kind: 'Conversa', name: s.title, note: PROJECT[s.status], go: () => visit(here, s.id) })),
       { kind: 'Tela', name: 'Pendências', go: openInbox },
       { kind: 'Tela', name: 'Prompts salvos', go: openPrompts },
       ...promptsHere().map(p => ({ kind: 'Prompt', name: '/' + p.name, go: () => usePrompt(p) })),

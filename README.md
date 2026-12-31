@@ -39,6 +39,7 @@ Os atalhos abaixo são os do macOS. No Linux, use `Ctrl` no lugar de `⌘`.
 Troque de projeto pelo menu no nome dele, e os agentes do anterior continuam. O menu mostra onde alguém trabalha, terminou ou precisa de você, e a notificação leva direto à conversa.
 
 - **Pendências** (`⌘I`) junta as decisões e respostas que esperam por você em todos os projetos, para responder num lugar só.
+- **Trocar de conversa** pelo nome dela, na lateral: a lista tem busca, data e o que está trabalhando ou esperando você.
 - **Ir para** (`⌘K`) abre um projeto, conversa, agente, documento ou arquivo.
 - **Buscar** (`⇧⌘F`) procura o que foi dito nas conversas de todos os projetos e abre na mensagem.
 

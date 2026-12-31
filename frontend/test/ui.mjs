@@ -111,7 +111,7 @@ const SIZES = [[320, 640], [390, 800], [480, 700], [598, 1392], [719, 700], [720
 const BUSY = { busy: true }
 const SCREENS = {
   chat: [{}], busy: [BUSY], request: [{ request: 'question' }], permission: [{ request: 'tool' }], welcome: [{ welcome: true }],
-  changes: [BUSY, 'openChanges()'], branch: [BUSY, `(openChanges(), $('branchhere').click())`], document: [{}, `openDoc('README.md')`], file: [{}, `openFile('main.go')`], tree: [{}, `openFile('main.go').then(() => { $('tree').open = true; openTreeMenu('main.go', 9999, 9999) })`], grep: [{}, `openGrep('x')`], tabs: [{}, `openFile('main.go').then(() => openFile('src/um_nome_de_arquivo_bem_comprido_mesmo_para_caber.ts')).then(() => openFile('a.ts'))`], newfile: [{}, `askNew('src/', false)`], find: [{}, 'openFind()'],
+  changes: [BUSY, 'openChanges()'], branch: [BUSY, `(openChanges(), $('branchhere').click())`], document: [{}, `openDoc('README.md')`], file: [{}, `openFile('main.go')`], tree: [{}, `openFile('main.go').then(() => { $('tree').open = true; openTreeMenu('main.go', 9999, 9999) })`], grep: [{}, `openGrep('x')`], sessions: [{}, `(document.body.classList.add('menu'), $('sessionmenu').showPopover())`], tabs: [{}, `openFile('main.go').then(() => openFile('src/um_nome_de_arquivo_bem_comprido_mesmo_para_caber.ts')).then(() => openFile('a.ts'))`], newfile: [{}, `askNew('src/', false)`], find: [{}, 'openFind()'],
   settings: [BUSY, 'openSettings()'], inbox: [{}, 'openInbox()'], prompts: [{}, 'openPrompts()'], palette: [{}, 'openPalette()'],
   mac: [{ ...BUSY, mac: true }], right: [{ storage: { fileside: 'right' } }],
 }
@@ -467,6 +467,25 @@ const ACTIONS = {
     same('file in view', await page.run(`$('doc').querySelector('.file').getBoundingClientRect().top < innerHeight / 2`), true)
     same('commit below, always', await page.run(`[$('foot').contains($('commit')), $('commitarea').hidden, $('commit').hidden]`), [true, false, false])
     await page.run(`open('')`); same('only there', await page.run(`$('commitarea').hidden`), true)
+    await page.close()
+  },
+  async 'a conversation is found by its name'() {
+    const page = await open()
+    same('on screen', await page.run(`$('sessions').textContent`), 'Atualização e instalação do app')
+    await page.click('#sessions'); await page.until(`$('sessionlist').children.length === 2`)
+    await page.shot('sessions')
+    same('running', await page.run(`$('sessionlist').lastChild.querySelector('.running:last-child').textContent`), 'trabalhando')
+    await page.type('nada disso'); same('none', await page.run(`[$('sessionnone').hidden, $('sessionsearch').textContent]`), [false, 'Buscar “nada disso” dentro das conversas'])
+    await page.run(`$('sessionfind').select()`); await page.type('outr'); await page.key('Enter')
+    await page.until(`sid === 's2' && $('sessions').textContent === 'Outra' && !sessionMenu.matches(':popover-open')`)
+    await page.run('newSession()'); same('new', await page.run(`[$('sessions').textContent, sessions.length]`), ['Nova conversa', 3])
+    await page.run(`openSession('s1')`); await page.run('refreshSessions()'); same('unused is forgotten', await page.run('sessions.length'), 2)
+    await page.close()
+  },
+  async 'why nothing can be sent is said in the changes too'() {
+    const page = await open()
+    await page.run(() => { openChanges(); state = { ...state, owner: 'outside' }; render() })
+    same('said', await page.run(`[$('blocked').hidden, $('blocked').offsetHeight > 0, checkFix.disabled]`), [false, true, true])
     await page.close()
   },
   async 'the limit and the queue are one notice'() {
