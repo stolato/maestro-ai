@@ -47,7 +47,7 @@ func (a *App) Pull(dir string, shown Branch) error {
 	if a.busyIn(dir) {
 		return errors.New("há alguém trabalhando neste projeto. Espere terminar para não trocar os arquivos no meio")
 	}
-	err := gitWrite(dir, "", "-c", "merge.autoStash=false", "merge", "-q", "--ff-only", now.There)
+	err := gitWrite(dir, "", "-c", "merge.autoStash=false", "merge", "-q", "--ff-only", "--no-overwrite-ignore", now.There)
 	if err != nil && strings.Contains(err.Error(), "would be overwritten") {
 		return errors.New("os commits novos mudam arquivos que você ainda não commitou. Faça o commit ou descarte antes. Nada foi alterado.\n\n" + err.Error())
 	}

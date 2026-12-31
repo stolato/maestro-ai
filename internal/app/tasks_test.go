@@ -222,6 +222,32 @@ func TestJoinTask(t *testing.T) {
 	}
 	write("b", "projeto\n")
 
+	// A file git ignores here is not written over by one the task brings.
+	write(".git/info/exclude", "seg\npasta\n")
+	write("seg", "meu")
+	write("pasta", "meu")
+	for _, name := range []string{"seg", "pasta/x"} {
+		os.MkdirAll(filepath.Join(task, "pasta"), 0o755)
+		os.WriteFile(filepath.Join(task, name), []byte("da tarefa"), 0o600)
+		exec.Command("git", "-C", task, "add", "-f", name).Run()
+		in(task, name, "da tarefa")
+		shown, before = a.JoinState(task), head()
+		refused("an ignored file in the way")
+		if name == "seg" {
+			git("branch", "traz", "x")
+			if err := a.SwitchBranch(dir, "traz", false); err == nil {
+				t.Error("changed the branch over an ignored file")
+			}
+		}
+		exec.Command("git", "-C", task, "rm", "-qf", name).Run()
+		exec.Command("git", "-C", task, "commit", "-qm", "tira").Run()
+	}
+	for _, name := range []string{"seg", "pasta"} {
+		if b, _ := os.ReadFile(filepath.Join(dir, name)); string(b) != "meu" {
+			t.Errorf("%s was lost: %q", name, b)
+		}
+	}
+
 	in(dir, "a", "projeto\n")
 	in(task, "a", "outra\n")
 	shown, before = a.JoinState(task), head()
@@ -231,5 +257,25 @@ func TestJoinTask(t *testing.T) {
 	}
 	if a.JoinState(dir) != (Join{}) {
 		t.Error("the project joins itself")
+	}
+}
+
+func TestNameTask(t *testing.T) {
+	dir, git, _ := hostile(t)
+	git("commit", "-q", "--allow-empty", "-m", "um")
+	git("branch", "cupom-no-checkout")
+	bin := t.TempDir()
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	a := &App{project: dir}
+	for answer, want := range map[string]string{
+		"echo 'Cupom no Checkout'":                          "cupom-no-checkout-2",
+		"echo '`x; rm -rf ~`'":                              "x-rm-rf",
+		"echo 'Claro! Aqui está um bom nome para a tarefa'": "aceite-cupons-de-10-na-seducao",
+		"exit 1": "aceite-cupons-de-10-na-seducao",
+	} {
+		os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\ncat >/dev/null\n"+answer+"\n"), 0o755)
+		if got, err := a.NameTask(dir, "Aceite cupons de 10% na sedução!"); err != nil || got != want {
+			t.Errorf("%s: %q %v", answer, got, err)
+		}
 	}
 }

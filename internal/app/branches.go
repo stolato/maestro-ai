@@ -67,16 +67,16 @@ func (a *App) switchTo(dir, name string, create bool, from string) error {
 			known = &b
 		}
 	}
-	args := []string{"switch", "-q", "--no-guess", name}
+	args := []string{"switch", "-q", "--no-overwrite-ignore", "--no-guess", name}
 	switch {
 	case create && known != nil:
 		return fmt.Errorf("a branch %s já existe", name)
 	case create:
-		args = []string{"switch", "-q", "--no-track", "-c", name, from}
+		args = []string{"switch", "-q", "--no-overwrite-ignore", "--no-track", "-c", name, from}
 	case known == nil:
 		return fmt.Errorf("a branch %s não existe mais", name)
 	case known.Remote != "":
-		args = []string{"switch", "-q", "-c", name, "--track", known.Remote + "/" + name}
+		args = []string{"switch", "-q", "--no-overwrite-ignore", "-c", name, "--track", known.Remote + "/" + name}
 	}
 	err := gitWrite(dir, "", args...)
 	if err != nil && strings.Contains(err.Error(), "would be overwritten") {

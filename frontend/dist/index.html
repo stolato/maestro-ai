@@ -199,13 +199,14 @@
   <form id="taskform">
     <h2 id="tasktitle">Nova tarefa em paralelo</h2>
     <p>Cria uma pasta e uma branch só para ela, com conversa própria. Os agentes trabalham lá sem mexer nos arquivos daqui.</p>
-    <label for="taskname">Nome da branch</label>
-    <input id="taskname" type="text" placeholder="cupom-de-desconto" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+    <label for="tasktext">O que deve ser feito?</label>
+    <textarea id="tasktext" rows="4" placeholder="Aceitar cupom de desconto no checkout"></textarea>
+    <details id="taskmore"><summary>Escolher o nome da branch</summary><input id="taskname" type="text" aria-label="Nome da branch" placeholder="Em branco, sai do pedido" autocomplete="off" autocapitalize="off" spellcheck="false"></details>
     <p class="hint" id="taskfrom"></p>
     <label class="check" id="taskenvrow"><input type="checkbox" id="taskenv"> <span></span></label>
     <p class="hint" id="taskprepare"></p>
     <p id="taskfault" class="fault" role="alert" hidden></p>
-    <footer><button id="taskno" type="button">Cancelar</button><button id="taskyes" class="primary">Criar tarefa</button></footer>
+    <footer><button id="taskno" type="button">Cancelar</button><button id="taskyes" class="primary">Criar e começar</button></footer>
   </form>
 </dialog>
 <dialog id="discard" aria-labelledby="discardtitle" aria-describedby="discardtext">
