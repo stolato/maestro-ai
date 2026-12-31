@@ -180,9 +180,17 @@ func TestJoinTask(t *testing.T) {
 	}
 	head := func() string { return gitText(dir, "rev-parse", "HEAD") }
 	in(task, "a", "tarefa\n")
+	// The project went to another branch, and the one the task came from already has the work.
+	git("switch", "-qc", "outra")
+	git("branch", "-f", "main", "x")
+	if j := a.JoinState(task); j.Into != "outra" || j.From != "main" || !j.InFrom || j.Commits != 2 {
+		t.Errorf("another branch: %+v", j)
+	}
+	git("branch", "-f", "main", "outra")
+	git("switch", "-q", "main")
 	in(dir, "b", "projeto\n")
 	shown := a.JoinState(task)
-	if shown != (Join{"main", "x", 2, 1}) {
+	if shown != (Join{"main", "x", 2, 1, "main", false, true}) {
 		t.Fatal(shown)
 	}
 	before := head()
@@ -192,7 +200,7 @@ func TestJoinTask(t *testing.T) {
 			t.Fatal("joined with", what, err)
 		}
 	}
-	if _, err := a.JoinTask(task, Join{"main", "x", 1, 1}); err == nil {
+	if _, err := a.JoinTask(task, Join{"main", "x", 1, 1, "main", false, true}); err == nil {
 		t.Error("joined what was not shown")
 	}
 	a.procs["s"] = &proc{sid: "s", project: dir, busy: true}

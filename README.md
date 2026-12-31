@@ -50,12 +50,12 @@ Troque de projeto pelo menu no nome dele, e os agentes do anterior continuam. O 
 
 Ao lado do botão de nova conversa, **Nova tarefa em paralelo** pede só o que deve ser feito. O app dá o nome, cria uma pasta e uma branch só para ela (um *worktree* do git) e o PM começa, em uma conversa própria. Ninguém mexe nos arquivos do outro.
 
-<img src="docs/tarefas.png" width="760" alt="Projeto com duas tarefas em paralelo na lateral, uma trabalhando e outra esperando uma decisão, e o botão para juntar a tarefa aberta na branch main">
+<img src="docs/tarefas.png" width="760" alt="Projeto com duas tarefas em paralelo na lateral, uma trabalhando e outra esperando uma decisão, e a barra que diz onde está o trabalho da tarefa aberta">
 
 - As tarefas aparecem na lateral, com o que cada uma está fazendo. Um clique troca de uma para outra.
 - A tarefa parte do último commit da branch atual. O `.env` só é copiado se você marcar.
 - Um comando seu, como `npm install`, pode preparar cada tarefa nova. Você escolhe em **Ajustes → Automação**.
-- Para juntar o trabalho, use **Juntar em main** na página do **Git** da tarefa, ou envie a branch e abra o pull request. Se houver conflito, nada é alterado, e um botão pede ao PM para resolver dentro da tarefa.
+- Uma barra na conversa diz onde está o trabalho: só na tarefa, ou já no projeto. **Concluir…** faz o commit, com a mensagem sugerida, e junta na branch do projeto, só no seu computador. Se houver conflito, nada muda no projeto, e um botão pede ao PM para resolver dentro da tarefa. Se preferir, envie a branch e abra o pull request.
 - Encerrar apaga a pasta, mas só se não houver nada por commitar, salvar, responder ou na fila. A branch fica se tiver commits que o projeto ainda não tem.
 
 ### Decidir passo a passo

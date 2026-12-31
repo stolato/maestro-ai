@@ -18,8 +18,8 @@
   <nav id="tasks" aria-label="Tarefas em paralelo" hidden></nav>
   <div class="row">
     <button id="sessions" type="button" popovertarget="sessionmenu"><span></span></button>
-    <button id="new" class="icon" title="Nova conversa (⌘N)" aria-label="Nova conversa"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2.1 2.1 0 0 1 3 3L12.4 14.6a2 2 0 0 1-.85.5l-2.9.85.85-2.9a2 2 0 0 1 .5-.85z"/></svg></button>
-    <button id="newtask" type="button" class="icon" title="Nova tarefa em paralelo, em uma pasta e uma branch só dela" aria-label="Nova tarefa em paralelo" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><path d="M6 7.5v9M6 13c0-3 3-4 6-4M17 5v8M13 9h8"/></svg></button>
+    <button id="new" class="icon" title="Nova conversa: outro assunto, nos mesmos arquivos (⌘N)" aria-label="Nova conversa"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2.1 2.1 0 0 1 3 3L12.4 14.6a2 2 0 0 1-.85.5l-2.9.85.85-2.9a2 2 0 0 1 .5-.85z"/></svg></button>
+    <button id="newtask" type="button" class="icon" title="Nova tarefa em paralelo: uma cópia separada, que depois você junta" aria-label="Nova tarefa em paralelo" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><path d="M6 7.5v9M6 13c0-3 3-4 6-4M17 5v8M13 9h8"/></svg></button>
   </div>
   <button id="inboxopen" title="Tudo que espera por você, em todos os projetos (⌘I)" hidden><b data-icon="inbox">Pendências</b> <span></span></button>
   <div id="agents">
@@ -154,10 +154,7 @@
     <p id="checkfault" class="fault" role="alert" hidden></p>
   </section>
   <label id="pickall"><input type="checkbox" id="commitall"> arquivos</label>
-  <section id="join" aria-label="Juntar a tarefa ao projeto" hidden>
-    <div class="row"><span id="jointext" role="status"></span><button id="joingo" data-icon="git" type="button" class="primary"></button><button id="joinask" data-icon="chat" type="button"></button><button id="joinend" type="button">Encerrar tarefa…</button></div>
-    <p id="joinfault" class="fault" role="alert" hidden></p>
-  </section>
+  <section id="join" aria-label="Onde está o trabalho desta tarefa" hidden><span id="jointext" role="status"></span><button id="joinsee" class="quiet" data-icon="diff" type="button">Ver mudanças</button><button id="joingo" data-icon="git" type="button"></button><button id="joinend" type="button">Encerrar tarefa…</button></section>
   <section id="push" aria-label="Receber e enviar commits" hidden>
     <div class="row"><span id="pushtext" role="status"></span><button id="pullgo" data-icon="down" type="button" class="primary"></button><button id="pullask" data-icon="chat" type="button" aria-describedby="blocked" class="primary"></button><button id="pushgo" data-icon="up" type="button" class="primary"></button><button id="pushrequest" data-icon="out" type="button" title="Abre a página no navegador, para você revisar e criar">Abrir pull request</button><button id="fetchgo" data-icon="refresh" type="button" class="quiet" title="Consulta o que há de novo no remoto">Verificar</button></div>
     <details id="pushmore" hidden><summary>Commits</summary><ul id="pushlist"></ul></details>
@@ -197,10 +194,24 @@
 </div>
 <div id="blamecard" popover="manual" role="dialog" aria-label="Quem mudou esta linha"></div>
 <div id="treemenu" popover="manual" role="group" aria-label="Ações"></div>
+<dialog id="finish" aria-labelledby="finishtitle">
+  <form id="finishform">
+    <h2 id="finishtitle">Concluir a tarefa</h2>
+    <p id="finishtext"></p>
+    <div id="finishwork">
+      <ul id="finishfiles" tabindex="0" aria-label="Arquivos do commit"></ul>
+      <label for="finishmsg">Mensagem do commit</label>
+      <textarea id="finishmsg" rows="3"></textarea>
+    </div>
+    <div id="finishother"><p></p><label class="check"><input type="checkbox" id="finishsure"> <span></span></label></div>
+    <p id="finishfault" class="fault" role="alert" hidden></p>
+    <footer><button id="finishno" type="button">Cancelar</button><button id="finishask" type="button" data-icon="chat" hidden></button><button id="finishyes" class="primary"></button></footer>
+  </form>
+</dialog>
 <dialog id="taskbox" aria-labelledby="tasktitle">
   <form id="taskform">
     <h2 id="tasktitle">Nova tarefa em paralelo</h2>
-    <p>Cria uma pasta e uma branch só para ela, com conversa própria. Os agentes trabalham lá sem mexer nos arquivos daqui.</p>
+    <p>Uma cópia separada do projeto, com conversa própria. Nada muda nos arquivos daqui até você concluir a tarefa. Para outro assunto nos mesmos arquivos, basta uma nova conversa.</p>
     <label for="tasktext">O que deve ser feito?</label>
     <textarea id="tasktext" rows="4" placeholder="Aceitar cupom de desconto no checkout"></textarea>
     <details id="taskmore"><summary>Escolher o nome da branch</summary><input id="taskname" type="text" aria-label="Nome da branch" placeholder="Em branco, sai do pedido" autocomplete="off" autocapitalize="off" spellcheck="false"></details>

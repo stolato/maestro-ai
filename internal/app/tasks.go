@@ -20,6 +20,8 @@ type Task struct {
 	Root    string `json:"root"` // the worktree; Dir is inside it when the project is a folder of a larger repository
 	Project string `json:"project"`
 	Branch  string `json:"branch"` // the one made for it
+	From    string `json:"from"`   // the branch the project was in
+	Start   string `json:"start"`  // the commit it came from
 }
 
 func tasksFile() string { return filepath.Join(configDir(), "tasks.json") }
@@ -85,7 +87,8 @@ func (a *App) NewTask(dir, name string, env bool) (string, error) {
 	if _, err := os.Lstat(root); err == nil {
 		return "", errors.New("já existe uma pasta para esta tarefa: " + root)
 	}
-	t := Task{Dir: filepath.Join(root, gitText(dir, "rev-parse", "--show-prefix")), Root: root, Project: of.Project, Branch: name}
+	t := Task{Dir: filepath.Join(root, gitText(dir, "rev-parse", "--show-prefix")), Root: root, Project: of.Project, Branch: name,
+		From: gitText(of.Project, "symbolic-ref", "-q", "--short", "HEAD"), Start: gitText(dir, "rev-parse", "HEAD")}
 	if err := gitWrite(dir, "", "worktree", "add", "-q", "--no-track", "-b", name, root, "HEAD"); err != nil {
 		// Neither was here before, so nothing of the user is lost.
 		gitWrite(dir, "", "worktree", "remove", "--force", root)
@@ -276,6 +279,9 @@ type Join struct {
 	Branch  string `json:"branch"`  // the one of the task now
 	Commits int    `json:"commits"` // only in the task
 	Behind  int    `json:"behind"`  // only in the project
+	From    string `json:"from"`    // the branch of the project when the task was made: it may be in another one now
+	InFrom  bool   `json:"inFrom"`  // that one has all the commits
+	Worked  bool   `json:"worked"`  // there were commits here, joined or not
 }
 
 func (a *App) JoinState(dir string) Join {
@@ -288,6 +294,12 @@ func (a *App) JoinState(dir string) Join {
 		return Join{}
 	}
 	fmt.Sscan(gitText(t.Project, "rev-list", "--left-right", "--count", "HEAD...refs/heads/"+j.Branch), &j.Behind, &j.Commits)
+	tip := gitText(t.Root, "rev-parse", "HEAD")
+	j.From, j.Worked = t.From, tip != t.Start
+	if t.From != "" {
+		_, err := gitIn(t.Project, "merge-base", "--is-ancestor", tip, "refs/heads/"+t.From)
+		j.InFrom = err == nil
+	}
 	return j
 }
 
