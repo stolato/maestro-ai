@@ -16,7 +16,7 @@ if (shots) mkdirSync(shots, { recursive: true })
 const names = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']
 const chrome = process.env.CHROME || [...process.env.PATH.split(delimiter).flatMap(d => names.map(n => join(d, n))), '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync)
 if (!chrome) { console.error('Chrome or Chromium not found: give its path in CHROME'); process.exit(1) }
-const TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript', png: 'image/png' }
+const TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript', png: 'image/png', svg: 'image/svg+xml' }
 const server = createServer((req, res) => {
   const path = req.url === '/' ? '/index.html' : req.url
   try { res.setHeader('content-type', TYPES[path.split('.').pop()] || 'text/plain'); res.end(readFileSync(dist + path)) } catch { res.statusCode = 404; res.end() }
@@ -526,6 +526,19 @@ const ACTIONS = {
     await page.until(`doc === HISTORY && window.calls.some(c => c[0] === 'History' && c[2].path === 'main.go')`)
     same('of the file', await page.run(`$('historyfile').textContent.includes('Só main.go')`), true)
     await page.click('#historyfile button'); await page.until(`window.calls.findLast(c => c[0] === 'History')[2].path === '' && $('historyfile').hidden`)
+    await page.close()
+  },
+  async 'every icon has its drawing'() {
+    const page = await open()
+    await page.run(`openCommit('a')`); await page.until(`doc === COMMIT`); await page.run(`openPalette()`); await page.until(`$('palettelist').children.length > 5`)
+    same('without one', await page.run(async () => {
+      const missing = []
+      for (const b of document.querySelectorAll('[data-icon]')) {
+        const url = /url\("(.+)"\)/.exec(getComputedStyle(b, '::before').webkitMaskImage)?.[1]
+        if (!url || !(await fetch(url)).ok) missing.push(b.dataset.icon + ': ' + b.textContent)
+      }
+      return missing
+    }), [])
     await page.close()
   },
   async 'another project opens after each page of git was left'() {

@@ -509,6 +509,40 @@ button.ln:hover, .ln:focus-visible { background: var(--accent); color: var(--on-
 #pushlist { margin: 6px 0 0; padding-left: 20px; color: var(--muted); font-size: 13px; }
 #pushfault { margin-top: 8px; }
 #askdoc, #editopen, #editsave, #editdrop, #editcompare { margin-top: 12px; }
+/* An icon before the text, by the attribute: many of these buttons change their text, which would erase an <svg> inside.
+   The files are the shape only, painted with the color of the text. They are files because the page allows no data: images. */
+[data-icon]::before { content: ""; display: inline-block; flex: none; width: 15px; height: 15px; margin-right: 7px; vertical-align: -3px; background: currentColor; -webkit-mask: center / contain no-repeat; }
+[data-icon=git]::before { -webkit-mask-image: url(icons/git.svg); }
+[data-icon=branch]::before { -webkit-mask-image: url(icons/branch.svg); }
+[data-icon=inbox]::before { -webkit-mask-image: url(icons/inbox.svg); }
+[data-icon=doc]::before { -webkit-mask-image: url(icons/doc.svg); }
+[data-icon=file]::before { -webkit-mask-image: url(icons/file.svg); }
+[data-icon=folder]::before { -webkit-mask-image: url(icons/folder.svg); }
+[data-icon=newfile]::before { -webkit-mask-image: url(icons/newfile.svg); }
+[data-icon=newfolder]::before { -webkit-mask-image: url(icons/newfolder.svg); }
+[data-icon=chart]::before { -webkit-mask-image: url(icons/chart.svg); }
+[data-icon=diff]::before { -webkit-mask-image: url(icons/diff.svg); }
+[data-icon=clock]::before { -webkit-mask-image: url(icons/clock.svg); }
+[data-icon=undo]::before { -webkit-mask-image: url(icons/undo.svg); }
+[data-icon=copy]::before { -webkit-mask-image: url(icons/copy.svg); }
+[data-icon=out]::before { -webkit-mask-image: url(icons/out.svg); }
+[data-icon=up]::before { -webkit-mask-image: url(icons/up.svg); }
+[data-icon=down]::before { -webkit-mask-image: url(icons/down.svg); }
+[data-icon=check]::before { -webkit-mask-image: url(icons/check.svg); }
+[data-icon=spark]::before { -webkit-mask-image: url(icons/spark.svg); }
+[data-icon=play]::before { -webkit-mask-image: url(icons/play.svg); }
+[data-icon=stop]::before { -webkit-mask-image: url(icons/stop.svg); }
+[data-icon=pencil]::before { -webkit-mask-image: url(icons/pencil.svg); }
+[data-icon=trash]::before { -webkit-mask-image: url(icons/trash.svg); }
+[data-icon=refresh]::before { -webkit-mask-image: url(icons/refresh.svg); }
+[data-icon=chat]::before { -webkit-mask-image: url(icons/chat.svg); }
+[data-icon=search]::before { -webkit-mask-image: url(icons/search.svg); }
+[data-icon=agent]::before { -webkit-mask-image: url(icons/agent.svg); }
+[data-icon=prompt]::before { -webkit-mask-image: url(icons/prompt.svg); }
+[data-icon=code]::before { -webkit-mask-image: url(icons/code.svg); }
+#side [data-icon]::before, #palettelist [data-icon]::before, #treemenu [data-icon]::before { background: var(--muted); }
+#side [aria-current][data-icon]::before, #side [aria-current] [data-icon]::before, #gittabs [aria-current]::before { background: var(--accent); }
+:is(#doclist button, #palettelist [role=option])[data-icon]::before { margin-right: 0; align-self: center; }
 #treemenu [aria-pressed]::before { content: "✓ " / ""; }
 #treemenu [aria-pressed=false]::before { visibility: hidden; }
 #tabs { flex-direction: row; flex: none; gap: 0; margin: 0; padding: 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); }

@@ -19,7 +19,7 @@
     <button id="sessions" type="button" popovertarget="sessionmenu"><span></span></button>
     <button id="new" class="icon" title="Nova conversa (⌘N)" aria-label="Nova conversa"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2.1 2.1 0 0 1 3 3L12.4 14.6a2 2 0 0 1-.85.5l-2.9.85.85-2.9a2 2 0 0 1 .5-.85z"/></svg></button>
   </div>
-  <button id="inboxopen" title="Tudo que espera por você, em todos os projetos (⌘I)" hidden><b>Pendências</b> <span></span></button>
+  <button id="inboxopen" title="Tudo que espera por você, em todos os projetos (⌘I)" hidden><b data-icon="inbox">Pendências</b> <span></span></button>
   <div id="agents">
     <nav id="threads" aria-label="Agentes"></nav>
     <details id="finished" hidden>
@@ -27,19 +27,19 @@
       <nav id="finishedlist" aria-label="Agentes terminados"></nav>
     </details>
   </div>
-  <button id="changes" title="Commit, branch, pull e push" hidden><b>Git</b> <span></span></button>
+  <button id="changes" title="Commit, branch, pull e push" hidden><b data-icon="git">Git</b> <span></span></button>
   <details id="docs" open hidden>
-    <summary>Documentos</summary>
+    <summary data-icon="doc">Documentos</summary>
     <nav id="doclist" aria-label="Documentos"></nav>
   </details>
   <details id="tree" hidden>
-    <summary><span>Arquivos</span><button id="newfile" type="button" class="quiet" title="Novo arquivo" aria-label="Novo arquivo"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M13 3v5h5v3M18 15v6M15 18h6"/></svg></button><button id="newfolder" type="button" class="quiet" title="Nova pasta" aria-label="Nova pasta"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V12M18 15v6M15 18h6"/></svg></button><button id="grepopen" type="button" class="quiet" title="Buscar nos arquivos (⌥⌘F)" aria-label="Buscar nos arquivos"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5"/></svg></button><button id="treerefresh" type="button" class="quiet" title="Atualizar a lista" aria-label="Atualizar a lista de arquivos"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg></button></summary>
+    <summary><span data-icon="folder">Arquivos</span><button id="newfile" type="button" class="quiet" title="Novo arquivo" aria-label="Novo arquivo"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M13 3v5h5v3M18 15v6M15 18h6"/></svg></button><button id="newfolder" type="button" class="quiet" title="Nova pasta" aria-label="Nova pasta"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V12M18 15v6M15 18h6"/></svg></button><button id="grepopen" type="button" class="quiet" title="Buscar nos arquivos (⌥⌘F)" aria-label="Buscar nos arquivos"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5"/></svg></button><button id="treerefresh" type="button" class="quiet" title="Atualizar a lista" aria-label="Atualizar a lista de arquivos"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7"/></svg></button></summary>
     <nav id="treelist" aria-label="Arquivos do projeto"></nav>
   </details>
   <p id="update" hidden><span></span> <button id="updateyes">Atualizar</button></p>
   <section id="usage" aria-label="Uso">
     <div id="limits"></div>
-    <details id="share" hidden><summary></summary><dl></dl></details>
+    <details id="share" hidden><summary data-icon="chart"></summary><dl></dl></details>
     <p id="muted" hidden>Notificações desligadas. Permita em Ajustes do Sistema → Notificações.</p>
   </section>
 </aside>
@@ -84,17 +84,17 @@
       <p id="commitdone" role="status" hidden></p>
       <form id="commit">
         <p id="commitfault" class="fault" role="alert" hidden></p>
-        <div class="row"><textarea id="commitmsg" rows="1" aria-label="Mensagem do commit" aria-describedby="commithint" placeholder="Mensagem do commit"></textarea><button id="commitsuggest" type="button" title="O Haiku lê o diff dos arquivos marcados. Gasta um pouco do seu limite.">Sugerir mensagem</button><button id="commitgo" class="primary" title="Guarda os arquivos marcados no histórico do git. Fica só neste computador até você enviar (push).">Commitar</button></div>
+        <div class="row"><textarea id="commitmsg" rows="1" aria-label="Mensagem do commit" aria-describedby="commithint" placeholder="Mensagem do commit"></textarea><button id="commitsuggest" data-icon="spark" type="button" title="O Haiku lê o diff dos arquivos marcados. Gasta um pouco do seu limite.">Sugerir mensagem</button><button id="commitgo" data-icon="check" class="primary" title="Guarda os arquivos marcados no histórico do git. Fica só neste computador até você enviar (push).">Commitar</button></div>
         <p id="commithint" class="hint" role="status"></p>
       </form>
     </div>
     <p id="editfault" class="fault" role="alert" hidden></p>
     <p id="edithint" class="hint" hidden></p>
-    <button id="editsave" type="button" class="primary" title="Salvar (⌘S)" hidden>Salvar</button>
-    <button id="editdrop" type="button" title="Volta ao que está salvo. ⌘Z desfaz." hidden>Descartar</button>
-    <button id="editcompare" type="button" class="primary" hidden>Comparar as versões</button>
+    <button id="editsave" data-icon="check" type="button" class="primary" title="Salvar (⌘S)" hidden>Salvar</button>
+    <button id="editdrop" data-icon="undo" type="button" title="Volta ao que está salvo. ⌘Z desfaz." hidden>Descartar</button>
+    <button id="editcompare" data-icon="diff" type="button" class="primary" hidden>Comparar as versões</button>
     <button id="editopen" type="button" hidden></button>
-    <button id="askdoc" type="button" hidden></button>
+    <button id="askdoc" data-icon="chat" type="button" hidden></button>
     <form id="composer">
       <div id="slash" role="listbox" aria-label="Prompts salvos e comandos" hidden></div>
       <div class="box">
@@ -132,7 +132,7 @@
 </dialog>
 <!-- Moved into the page of changes, above the files -->
 <div hidden>
-  <nav id="gittabs" aria-label="Git"><button type="button">Mudanças</button><button type="button">Histórico</button></nav>
+  <nav id="gittabs" aria-label="Git"><button type="button" data-icon="diff">Mudanças</button><button type="button" data-icon="clock">Histórico</button></nav>
   <section id="historybox" aria-label="Histórico de commits">
     <div class="row"><input id="historytext" type="text" aria-label="Buscar commits" placeholder="Buscar por mensagem, autor ou código" autocomplete="off" spellcheck="false"><select id="historyall" aria-label="Quais branches"><option value="all">Todas as branches</option><option value="here">Só esta branch</option></select></div>
     <p id="historyfile" hidden><span></span><button type="button" class="quiet" aria-label="Mostrar todos os arquivos">✕</button></p>
@@ -142,7 +142,7 @@
   </section>
   <section id="commitview" aria-label="Commit"></section>
   <section id="check" aria-label="Verificação">
-    <div class="row"><span id="checktext" role="status"></span><button id="checkfix" type="button" aria-describedby="blocked" class="primary"></button><button id="checkrun" type="button"></button><button id="checkedit" type="button" class="quiet"></button></div>
+    <div class="row"><span id="checktext" role="status"></span><button id="checkfix" data-icon="chat" type="button" aria-describedby="blocked" class="primary"></button><button id="checkrun" data-icon="play" type="button"></button><button id="checkedit" data-icon="pencil" type="button" class="quiet"></button></div>
     <form id="checkform" hidden>
       <div class="row"><input id="checkcommand" type="text" aria-label="Comando da verificação" placeholder="go test ./..." autocomplete="off" spellcheck="false"><button class="primary">Salvar</button><button id="checkcancel" type="button" class="quiet">Cancelar</button></div>
       <p class="hint">Roda na pasta do projeto quando uma resposta termina e algo mudou. Deixe vazio para desligar.</p>
@@ -152,7 +152,7 @@
   </section>
   <label id="pickall"><input type="checkbox" id="commitall"> arquivos</label>
   <section id="push" aria-label="Receber e enviar commits" hidden>
-    <div class="row"><span id="pushtext" role="status"></span><button id="pullgo" type="button" class="primary"></button><button id="pullask" type="button" aria-describedby="blocked" class="primary"></button><button id="pushgo" type="button" class="primary"></button><button id="pushrequest" type="button" title="Abre a página no navegador, para você revisar e criar">Abrir pull request</button><button id="fetchgo" type="button" class="quiet" title="Consulta o que há de novo no remoto">Verificar</button></div>
+    <div class="row"><span id="pushtext" role="status"></span><button id="pullgo" data-icon="down" type="button" class="primary"></button><button id="pullask" data-icon="chat" type="button" aria-describedby="blocked" class="primary"></button><button id="pushgo" data-icon="up" type="button" class="primary"></button><button id="pushrequest" data-icon="out" type="button" title="Abre a página no navegador, para você revisar e criar">Abrir pull request</button><button id="fetchgo" data-icon="refresh" type="button" class="quiet" title="Consulta o que há de novo no remoto">Verificar</button></div>
     <details id="pushmore" hidden><summary>Commits</summary><ul id="pushlist"></ul></details>
     <p id="pushfault" class="fault" role="alert" hidden></p>
   </section>

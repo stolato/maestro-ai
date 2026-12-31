@@ -63,6 +63,7 @@ function append(entries) {
   if (atEnd) scrollToEnd()
 }
 
+const withIcon = (name, node) => { node.dataset.icon = name; return node } // the names are in style.css
 const icon = d => { const t = el('template', { innerHTML: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>` }); return t.content }
 const COPY = '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16a2 2 0 0 1-1-1.7V5a2 2 0 0 1 2-2h9.3a2 2 0 0 1 1.7 1"/>', COPIED = '<path d="m5 12.5 4.5 4.5L19 7.5"/>'
 function copyButton(label, text) {
@@ -1251,8 +1252,8 @@ $('editopen').onclick = () => {
 // What is not done all the time, in the ⋯ of the header: [name, what it does, on or off]
 function fileActions() {
   const file = edited, dir = projectDir, path = doc, list = []
-  if ((isFile() || isMarkdown()) && !IMAGE.test(doc)) for (const name of ides || []) list.push(['Abrir no ' + name, () => api.OpenInIDE(dir, path, file?.box.line() || 1, name).catch(fail)])
-  if (remoteWork.head && files.includes(path)) list.push(['Histórico do arquivo', () => openHistory(path)])
+  if ((isFile() || isMarkdown()) && !IMAGE.test(doc)) for (const name of ides || []) list.push(['Abrir no ' + name, () => api.OpenInIDE(dir, path, file?.box.line() || 1, name).catch(fail), 'code'])
+  if (remoteWork.head && files.includes(path)) list.push(['Histórico do arquivo', () => openHistory(path), 'clock'])
   const wrap = wraps(), format = formats()
   if (file) list.push(['Quebrar linhas compridas', () => setWrap(!wrap), wrap])
   if (file?.formatter) list.push([`Formatar ao salvar, neste projeto (${file.formatter})`, () => localStorage.setItem('format:' + dir, format ? '0' : '1'), format])
@@ -1353,11 +1354,16 @@ function moreButton(path) {
 }
 function openTreeMenu(path, x, y) {
   const dir = path.endsWith('/') ? path : folderOf(path)
-  popMenu([['Novo arquivo…', () => askNew(dir, false)], ['Nova pasta…', () => askNew(dir, true)], ['Renomear ou mover…', () => askRename(path)], ['Apagar…', () => askRemove(path)]], x, y)
+  popMenu([['Novo arquivo…', () => askNew(dir, false), 'newfile'], ['Nova pasta…', () => askNew(dir, true), 'newfolder'], ['Renomear ou mover…', () => askRename(path), 'pencil'], ['Apagar…', () => askRemove(path), 'trash']], x, y)
 }
+// Each item: its text, what it does, and its icon or, if it can be on or off, how it is.
 function popMenu(items, x, y) {
   const menu = $('treemenu')
-  menu.replaceChildren(...items.map(([textContent, go, on]) => el('button', { type: 'button', textContent, ...(on === undefined ? {} : { ariaPressed: String(on) }), onclick: () => { menu.hidePopover(); go() } })))
+  menu.replaceChildren(...items.map(([textContent, go, look]) => {
+    const b = el('button', { type: 'button', textContent, onclick: () => { menu.hidePopover(); go() } })
+    typeof look === 'string' ? withIcon(look, b) : b.ariaPressed = String(look)
+    return b
+  }))
   menu.showPopover()
   menu.style.left = Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8)) + 'px'
   menu.style.top = Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8)) + 'px'
@@ -1659,16 +1665,16 @@ async function openCommit(hash) {
   } catch (e) { fail(e); fileFault = sendError }
 }
 function commitActions(dir, c) {
-  const button = (textContent, title, onclick) => el('button', { type: 'button', textContent, title, onclick })
+  const button = (icon, textContent, title, onclick) => withIcon(icon, el('button', { type: 'button', textContent, title, onclick }))
   const site = c.page && ({ 'github.com': 'GitHub', 'bitbucket.org': 'Bitbucket' }[new URL(c.page).hostname] || 'GitLab')
   return [
-    button('Criar branch aqui…', 'Começa uma branch a partir deste commit', () => askPath('Nova branch neste commit', 'Criar e ir para ela', '', async name => {
+    button('branch', 'Criar branch aqui…', 'Começa uma branch a partir deste commit', () => askPath('Nova branch neste commit', 'Criar e ir para ela', '', async name => {
       if (!name) throw 'Escreva o nome da branch.'
       if (dir !== projectDir) throw 'O projeto aberto mudou.'
       if (!await switchBranch(name, true, c.hash)) throw branchFault.textContent || 'Espere a troca de branch terminar.'
       if (doc === COMMIT) openHistory()
     }, 'O projeto vai para ela, e os arquivos voltam a como eram neste commit. A branch atual continua como está.')),
-    ...(c.here ? [button('Desfazer este commit…', 'Cria um commit novo que faz o contrário deste', () => askSure('Desfazer este commit?', 'Desfazer',
+    ...(c.here ? [button('undo', 'Desfazer este commit…', 'Cria um commit novo que faz o contrário deste', () => askSure('Desfazer este commit?', 'Desfazer',
       `Um commit novo vai fazer o contrário de “${c.subject}”. O histórico continua inteiro, e nada é enviado.${c.parents.length > 1 ? ' Como é um merge, juntar a mesma branch de novo depois não traz estas mudanças de volta sozinho.' : ''}`, false, async () => {
         await api.Revert(dir, c.hash)
         if (dir !== projectDir) return
@@ -1676,12 +1682,12 @@ function commitActions(dir, c) {
         refreshChanges().catch(() => {}); refreshFiles().catch(() => {}); refreshDocs().catch(() => {})
         if (doc === COMMIT) { seen = null; openHistory(); $('doc').scrollTop = 0 }
       }))] : []),
-    button('Copiar código', c.hash, async e => {
+    button('copy', 'Copiar código', c.hash, async e => {
       const b = e.currentTarget
       try { if (!await window.runtime.ClipboardSetText(c.hash)) throw 'Não consegui copiar.' } catch (e) { return fail(e) }
-      b.textContent = '✓ Copiado'; setTimeout(() => b.textContent = 'Copiar código', 1500)
+      b.textContent = 'Copiado'; withIcon('check', b); setTimeout(() => { b.textContent = 'Copiar código'; withIcon('copy', b) }, 1500)
     }),
-    ...(site ? [button('Abrir no ' + site, c.page, () => window.runtime.BrowserOpenURL(c.page))] : []),
+    ...(site ? [button('out', 'Abrir no ' + site, c.page, () => window.runtime.BrowserOpenURL(c.page))] : []),
   ]
 }
 function commitFile(dir, c, f) {
@@ -1833,7 +1839,7 @@ function renderCheck() {
   if (checkText.textContent !== full) checkText.textContent = full
   checkText.className = running ? '' : stale && status === 'ok' ? 'stale' : status || ''
   checkText.title = command || ''
-  checkRun.hidden = !command; checkRun.textContent = running ? 'Parar' : 'Rodar agora'
+  checkRun.hidden = !command; checkRun.dataset.icon = running ? 'stop' : 'play'; checkRun.textContent = running ? 'Parar' : 'Rodar agora'
   checkFix.hidden = status !== 'failed'
   checkFix.textContent = 'Enviar erro ao ' + boss()
   checkEdit.textContent = command ? 'Editar' : 'Configurar'
@@ -2086,13 +2092,13 @@ function renderDocs() {
     const groups = new Map([['', []]])
     for (const { path } of docs) {
       const dir = path.includes('/') ? path.split('/')[0] : ''
-      const b = el('button', { type: 'button', title: path, onclick: () => openPath(path) },
-        el('span', { textContent: path.slice(dir ? dir.length + 1 : 0).replace(/\.md$/i, '') }), el('time'))
+      const b = withIcon('doc', el('button', { type: 'button', title: path, onclick: () => openPath(path) },
+        el('span', { textContent: path.slice(dir ? dir.length + 1 : 0).replace(/\.md$/i, '') }), el('time')))
       b.dataset.path = path
       groups.has(dir) ? groups.get(dir).push(b) : groups.set(dir, [b])
     }
     nav.replaceChildren(...groups.get(''), ...[...groups].filter(([dir]) => dir).sort(([a], [b]) => a.localeCompare(b)).map(([dir, files]) => {
-      const d = el('details', { open: opened.has(dir) }, el('summary', { textContent: `${dir} (${files.length})` }), ...files)
+      const d = el('details', { open: opened.has(dir) }, withIcon('folder', el('summary', { textContent: `${dir} (${files.length})` })), ...files)
       d.dataset.dir = dir
       return d
     }))
@@ -2195,6 +2201,7 @@ let places = [], found = [], picked = 0
 const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 const base = dir => dir.split('/').pop()
 
+const KINDS = { Agente: 'agent', Projeto: 'folder', Conversa: 'chat', Prompt: 'prompt', Tela: 'search', Busca: 'search', Documento: 'doc', Arquivo: 'file' }
 function openPalette() {
   closeMenu()
   const here = projectDir
@@ -2203,11 +2210,11 @@ function openPalette() {
       ...threads().filter(a => a.id !== agent || doc).map(a => ({ kind: 'Agente', name: a.id ? `${a.type}: ${a.description}` : a.type, go: () => open(a.id) })),
       ...list.filter(p => p.dir !== here).map(p => ({ kind: 'Projeto', name: base(p.dir), note: PROJECT[p.status], go: () => visit(p.dir, p.sid) })),
       ...sessions.filter(s => s.id !== sid).map(s => ({ kind: 'Conversa', name: s.title, note: PROJECT[s.status], go: () => visit(here, s.id) })),
-      { kind: 'Tela', name: 'Pendências', go: openInbox },
-      { kind: 'Tela', name: 'Prompts salvos', go: openPrompts },
+      { kind: 'Tela', name: 'Pendências', icon: 'inbox', go: openInbox },
+      { kind: 'Tela', name: 'Prompts salvos', icon: 'prompt', go: openPrompts },
       ...promptsHere().map(p => ({ kind: 'Prompt', name: '/' + p.name, go: () => usePrompt(p) })),
-      { kind: 'Tela', name: 'Git: mudanças, commit, pull, push e verificação', go: openChanges },
-      { kind: 'Tela', name: 'Git: histórico de commits', go: () => openHistory() },
+      { kind: 'Tela', name: 'Git: mudanças, commit, pull, push e verificação', icon: 'git', go: openChanges },
+      { kind: 'Tela', name: 'Git: histórico de commits', icon: 'clock', go: () => openHistory() },
       { kind: 'Tela', name: 'Buscar nas conversas', go: () => openSearch() },
       { kind: 'Tela', name: 'Buscar nos arquivos', go: () => openGrep() },
       ...docs.map(d => ({ kind: 'Documento', name: d.path, go: () => openPath(d.path) })),
@@ -2230,8 +2237,8 @@ function filterPalette() {
   const typed = $('palettetext').value.trim()
   if (typed.length > 2) found.push({ kind: 'Busca', name: `Buscar “${typed}” nas conversas`, go: () => openSearch(typed) }, { kind: 'Busca', name: `Buscar “${typed}” nos arquivos`, go: () => openGrep(typed) })
   picked = Math.max(0, Math.min(picked, found.length - 1))
-  $('palettelist').replaceChildren(...found.map((p, i) => el('div', { id: 'place' + i, role: 'option', onclick: () => goPlace(i) },
-    el('b', { textContent: p.name, title: p.name }), el('small', { textContent: [p.note, p.kind].filter(Boolean).join(' · ') }))),
+  $('palettelist').replaceChildren(...found.map((p, i) => withIcon(p.icon || KINDS[p.kind], el('div', { id: 'place' + i, role: 'option', onclick: () => goPlace(i) },
+    el('b', { textContent: p.name, title: p.name }), el('small', { textContent: [p.note, p.kind].filter(Boolean).join(' · ') })))),
     ...(found.length ? [] : [el('p', { textContent: 'Nada encontrado' })]))
   markPlace()
 }
