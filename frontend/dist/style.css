@@ -495,6 +495,9 @@ body:has(> #right:not([hidden])) { grid-template-columns: 272px minmax(0, 1fr) 2
 #right #tree { max-height: none; flex: 0 1 auto; }
 #right #docs[hidden] + #tree { border-top: 0; padding-top: 0; }
 
+/* The title and its buttons stay while the list scrolls. -8px is the padding of the list, which #right takes out. */
+:is(#docs, #tree) > summary { position: sticky; top: -8px; z-index: 1; background: var(--side); }
+#right #docs > summary, #right #docs[hidden] + #tree > summary { top: 0; }
 #docs, #tree { overflow-x: hidden; } /* their lists are a little wider, for the focus outline */
 
 /* Narrow windows. What is inside the conversation follows its own width (@container), which depends on the sidebar. */

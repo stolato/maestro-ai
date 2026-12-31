@@ -361,6 +361,21 @@ const ACTIONS = {
     same('Linux has its own', await zooms('main > header'), 3)
     await page.close()
   },
+  async 'the title of a list stays while it scrolls'() {
+    const page = await open()
+    await page.run(() => { window.reply.Files = () => Array.from({ length: 90 }, (_, i) => `f${i}.go`); window.reply.Docs = () => Array.from({ length: 60 }, (_, i) => ({ path: `d${i}.md`, updated: 1 })); $('tree').open = true; return refreshTree() })
+    for (const side of ['left', 'right']) {
+      await page.run(side => { localStorage.setItem('fileside', side); placeFiles() }, side)
+      same(side, await page.run(() => ['docs', 'tree'].map(id => {
+        const list = $(id), title = list.querySelector('summary')
+        list.scrollTop = 300
+        const r = title.getBoundingClientRect(), edge = list.getBoundingClientRect().top + list.clientTop
+        return [list.scrollTop, Math.round(r.top - edge), title.contains(document.elementFromPoint(r.left + 40, r.top + 8))]
+      })), [[300, 0, true], [300, 0, true]])
+      await page.shot('tree-title-' + side)
+    }
+    await page.close()
+  },
   async 'the list of files is refreshed'() {
     const page = await open()
     await page.run(() => { $('tree').open = true })
