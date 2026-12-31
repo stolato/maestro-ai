@@ -30,7 +30,15 @@ export function stub(o) {
     CheckState: o.clean ? {} : { command: 'go test ./...', status: 'failed', at: now, output: 'FAIL x' }, Prompts: [], Commands: [],
     Usage: { updated: now, session: { percent: 57, resetsAt: now + 9e6 }, week: { percent: 87, resetsAt: now + 4e8 } },
     ReadDoc: '<h1>Título</h1>' + html, DiffLines: [{ kind: 'add', line: 1, parts: [{ text: 'x := 1 // ' + 'abc '.repeat(40) }] }],
-    EditFile: 'URL=a\r\n', Folders: [], Drafts: [], Formatter: '', IDEs: [], SearchText: { hits: [], cut: false }, ReadFile: { updated: 1, cut: false, lines: [[{ text: 'package main ' + 'x'.repeat(150) }]] },
+    EditFile: 'URL=a\r\n', History: { more: true, commits: [
+      { hash: 'a'.repeat(40), parents: ['b'.repeat(40), 'c'.repeat(40)], author: 'Ana', at: now, subject: 'Junta a branch com um assunto bem comprido para caber na linha', refs: [{ name: 'feat/um-nome-de-branch-bem-comprido-mesmo', kind: 'head' }], unsent: true },
+      { hash: 'c'.repeat(40), parents: ['d'.repeat(40)], author: 'Bia', at: now - 4e6, subject: 'No lado', refs: [{ name: 'lado', kind: 'branch' }], unsent: false },
+      { hash: 'b'.repeat(40), parents: ['d'.repeat(40)], author: 'Ana', at: now - 9e6, subject: 'Na principal', refs: [], unsent: true },
+      { hash: 'd'.repeat(40), parents: ['e'.repeat(40)], author: 'Ana', at: now - 9e8, subject: 'Primeiro', refs: [{ name: 'origin/main', kind: 'remote' }, { name: 'v1.0.0', kind: 'tag' }], unsent: false }] },
+    ShowCommit: { hash: 'a'.repeat(40), parents: ['b'.repeat(40), 'c'.repeat(40)], author: 'Ana', at: now, subject: 'Junta a branch com um assunto bem comprido para caber na linha', message: 'Por que mudou.\n\nMais uma linha.', refs: [{ name: 'main', kind: 'head' }], unsent: true,
+      files: [{ path: 'main.go', status: 'changed', added: 3, removed: 1 }, { path: 'pasta/um_nome_de_arquivo_bem_comprido_mesmo.go', status: 'new', added: 120, removed: 0 }] },
+    CommitDiff: [{ kind: 'hunk', line: 0, parts: [{ text: '@@ -1 +1 @@' }] }, { kind: 'del', line: 1, parts: [{ text: 'antes' }] }, { kind: 'add', line: 1, parts: [{ text: 'depois ' + 'x'.repeat(150) }] }],
+    Folders: [], Drafts: [], Formatter: '', IDEs: [], SearchText: { hits: [], cut: false }, ReadFile: { updated: 1, cut: false, lines: [[{ text: 'package main ' + 'x'.repeat(150) }]] },
     Inbox: [{ sid: 's9', project: '/home/x/projeto-b', title: 'Uma conversa de título comprido', at: now, news: true, boss: 'PM', html, held: 'parada', queued: 2 }],
   }
   const thread = [{ role: 'user', text: 'pode reiniciar o app', time }, { role: 'assistant', text: 'x', html, time }, { role: 'tool', text: 'Bash: Check the running app and its window with a long line' }, { role: 'assistant', text: 'y', html, time }]

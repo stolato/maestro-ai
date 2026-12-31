@@ -386,8 +386,8 @@ button.quiet { border-color: transparent; background: none; color: var(--muted);
 .ln { position: sticky; left: 0; width: 4.5em; margin-right: 10px; padding: 0 8px 0 0; border: 0; border-radius: 0; background: var(--side); color: var(--muted); font: inherit; text-align: right; user-select: none; -webkit-user-select: none; }
 .ln::before { content: attr(data-n) / ""; }
 .add > .ln, .del > .ln { background: inherit; }
-.ln:hover, .ln:focus-visible { background: var(--accent); color: var(--on-accent); outline: 0; }
-:is(.ln:hover, .ln:focus-visible)::before { content: "+ " attr(data-n) / ""; }
+button.ln:hover, .ln:focus-visible { background: var(--accent); color: var(--on-accent); outline: 0; }
+:is(button.ln:hover, .ln:focus-visible)::before { content: "+ " attr(data-n) / ""; }
 .file pre { padding-left: 0; }
 .file pre > .hunk, .file pre > span:only-child { padding-left: 13px; }
 .note-box { position: sticky; left: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: min(600px, calc(100% - 13px)); margin: 6px 0 8px 13px; padding: 8px 10px; border: 1px solid var(--accent); border-radius: 8px; background: var(--bg); font: 13px/1.5 system-ui; white-space: pre-wrap; }
@@ -402,6 +402,43 @@ button.quiet { border-color: transparent; background: none; color: var(--muted);
 #commitarea { padding-top: 12px; }
 #commitarea[hidden] { display: none; }
 #commit textarea { flex: 1 1 220px; min-width: 0; padding: 6px 10px; resize: none; field-sizing: content; max-height: 30vh; }
+#gittabs { flex-direction: row; gap: 4px; margin-bottom: 14px; padding: 0; border-bottom: 1px solid var(--line); }
+#gittabs button { padding: 6px 12px; border-radius: 6px 6px 0 0; font-size: 13px; }
+#gittabs button:hover { background: var(--hover); }
+#gittabs button[aria-current] { background: none; box-shadow: inset 0 -2px var(--accent); font-weight: 600; }
+#historytext { flex: 1 1 200px; min-width: 0; }
+#historybox .row { flex-wrap: wrap; }
+#historybox .row select { flex: 0 1 180px; }
+#historyfile { margin-top: 8px; font-size: 13px; overflow-wrap: anywhere; }
+#historyfile button { padding: 0 6px; }
+#historystatus { margin-top: 8px; }
+#historystatus:empty { display: none; }
+#historylist { margin: 10px 0; padding: 0; list-style: none; }
+#historylist button { display: flex; align-items: center; gap: 8px; width: 100%; height: 48px; padding: 0 8px 0 0; border: 0; border-radius: 6px; background: none; text-align: left; }
+#historylist button:hover { background: var(--hover); }
+#historylist button:focus-visible { outline-offset: -2px; }
+#historylist svg { flex: none; }
+#historylist button > span { flex: 1; min-width: 0; }
+#historylist .subject { display: flex; align-items: center; gap: 6px; }
+#historylist b { min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#historylist small { display: block; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ref { display: inline-block; flex: 0 1 auto; min-width: 40px; max-width: 170px; padding: 0 6px; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); font-size: 12px; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+.ref.head { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.ref.branch { color: var(--text); }
+.ref.tag { border-color: var(--warn); color: var(--warn); }
+#historylist path { fill: none; stroke-width: 2; stroke: var(--lane); }
+#historylist circle { fill: var(--lane); stroke: var(--bg); stroke-width: 1.5; }
+.lane0 { --lane: var(--accent); }
+.lane1 { --lane: var(--run); }
+.lane2 { --lane: var(--warn); }
+.lane3 { --lane: light-dark(#8a3ffc, #be95ff); }
+.lane4 { --lane: light-dark(#b02a6b, #ff8fc0); }
+.lane5 { --lane: light-dark(#0b7285, #66d9e8); }
+#commitview > button { margin-left: -10px; }
+#doc #commitview h2 { margin: 8px 0; }
+#commitview .message { white-space: pre-wrap; }
+#commitview .about { margin-top: 8px; color: var(--muted); font-size: 13px; }
+#commitview .ref { margin-right: 6px; }
 #pickall { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding-left: 14px; }
 #pickall input { margin: 0; accent-color: var(--accent); }
 #commitfault { margin-bottom: 8px; }

@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"os"
 	"os/exec"
@@ -25,9 +26,13 @@ const maxDiff = 300_000
 func (a *App) git(args ...string) ([]byte, error) { return gitIn(a.Project(), args...) }
 
 func gitIn(dir string, args ...string) ([]byte, error) {
-	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	return gitCommand(context.Background(), dir, args...).Output()
+}
+
+func gitCommand(ctx context.Context, dir string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
 	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0", "GIT_LITERAL_PATHSPECS=1")
-	return cmd.Output()
+	return cmd
 }
 
 // Changes lists what is not committed yet, including new files. The paths start at the project, which may be a folder of

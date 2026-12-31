@@ -51,7 +51,7 @@ As perguntas do PM viram múltipla escolha, com revisão antes de enviar. Pedido
 
 <img src="docs/decisoes.png" width="760" alt="PM pedindo duas decisões, com opções de múltipla escolha e uma recomendada">
 
-### Revisar o que mudou
+### Git: revisar, commitar e ver o histórico
 
 Veja as mudanças não commitadas por pasta, com o código colorido como em um editor. O commit fica sempre à mão, embaixo dos arquivos.
 
@@ -61,6 +61,8 @@ Veja as mudanças não commitadas por pasta, com o código colorido como em um e
 - Ver a branch no topo de qualquer tela e, dali mesmo, trocar para outra, daqui ou do remoto, ou criar uma, sem perder o que não foi commitado.
 - Receber os commits novos do remoto (pull), só quando dá para avançar sem merge e sem ninguém trabalhando no projeto. Se os dois lados mudaram, um botão pede ao PM para juntar.
 - Enviar os commits para o GitHub ou outro remoto (push, nunca forçado) e abrir a página do pull request no navegador.
+- Ver o **histórico** como uma árvore de commits, de todas as branches ou só da atual, com o que ainda não foi enviado marcado. Clique em um commit para ver a mensagem, os arquivos e o diff de cada um, ou para perguntar ao PM sobre ele.
+- Buscar commits por mensagem, autor ou código, e ver só os de um arquivo, pelo **⋯** no topo dele.
 - Descartar as mudanças de um arquivo. Uma cópia fica na pasta `discarded`, junto dos ajustes do app.
 
 <img src="docs/mudancas.png" width="760" alt="Mudanças não commitadas: a verificação que passou, a mensagem do commit e o diff de um arquivo com um comentário em uma linha">

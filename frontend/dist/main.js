@@ -352,10 +352,10 @@ function render() {
   const running = state.agents.filter(a => a.status === 'running').length
   $('log').hidden = !!doc
   $('doc').hidden = !doc
-  const title = doc === CHANGES ? 'Mudanças' : doc || (agent ? `${cur.type}: ${cur.description}` : boss())
+  const title = inGit() ? 'Git' : doc || (agent ? `${cur.type}: ${cur.description}` : boss())
   if ($('title').textContent !== title) {
     // In a narrow window the folders are cut, not the name of the file.
-    const at = doc && doc !== CHANGES ? doc.lastIndexOf('/') + 1 : 0
+    const at = doc && !inGit() ? doc.lastIndexOf('/') + 1 : 0
     $('title').replaceChildren(...(at ? [el('span', { className: 'folder', textContent: title.slice(0, at) }), el('span', { className: 'name', textContent: title.slice(at) })] : [title]))
     $('title').title = title
   }
@@ -376,9 +376,9 @@ function render() {
   $('composer').hidden = !!doc
   $('commitarea').hidden = doc !== CHANGES
   $('foot').classList.toggle('slim', !!doc)
-  $('askdoc').hidden = !doc || doc === CHANGES
+  $('askdoc').hidden = !doc || (inGit() && !(doc === COMMIT && seen))
   renderEdit()
-  $('askdoc').textContent = `Perguntar ao ${boss()} sobre este ${isFile() ? 'arquivo' : 'documento'}`
+  $('askdoc').textContent = `Perguntar ao ${boss()} sobre este ${doc === COMMIT ? 'commit' : isFile() ? 'arquivo' : 'documento'}`
   renderQueue(); renderReview()
   const error = sendError || state.error || ''
   $('error').hidden = !error
@@ -607,6 +607,7 @@ async function loadProject(dir, id = '', title = '') {
   projectDir = dir; docs = []; setFiles([], null); openDirs.clear()
   loadReview(); loadPrompts().catch(fail)
   remoteWork = {}; branchNames = []; pushFault.hidden = true; renderPush(); renderBranches()
+  past = null; seen = null; asking = { path: '', text: '', limit: PAGE }; $('historytext').value = ''
   check = {}; checkEditing = false; renderCheck(); refreshCheck().catch(fail)
   if (!dir) return
   render()
@@ -897,6 +898,7 @@ $('log').onclick = $('doc').onclick = e => {
 
 async function openDoc(path) {
   if (path === CHANGES) return openChanges()
+  if (path === HISTORY || path === COMMIT) return openHistory()
   const call = leaveFile()
   try {
     const html = await api.ReadDoc(path)
@@ -1250,6 +1252,7 @@ $('editopen').onclick = () => {
 function fileActions() {
   const file = edited, dir = projectDir, path = doc, list = []
   if ((isFile() || isMarkdown()) && !IMAGE.test(doc)) for (const name of ides || []) list.push(['Abrir no ' + name, () => api.OpenInIDE(dir, path, file?.box.line() || 1, name).catch(fail)])
+  if (remoteWork.head && files.includes(path)) list.push(['Histórico do arquivo', () => openHistory(path)])
   const wrap = wraps(), format = formats()
   if (file) list.push(['Quebrar linhas compridas', () => setWrap(!wrap), wrap])
   if (file?.formatter) list.push([`Formatar ao salvar, neste projeto (${file.formatter})`, () => localStorage.setItem('format:' + dir, format ? '0' : '1'), format])
@@ -1456,6 +1459,7 @@ async function refreshChanges() {
   if (doc === CHANGES) renderChanges()
 }
 
+const changeKind = c => c.status === 'new' ? [el('span', { className: 'add', textContent: 'novo' })] : c.status === 'deleted' ? [el('span', { className: 'del', textContent: 'removido' })] : []
 const counts = (added, removed) => [added && el('span', { className: 'add', textContent: `+${added} ` }), removed && el('span', { className: 'del', textContent: `−${removed}` })].filter(Boolean)
 
 function openChanges() {
@@ -1495,30 +1499,168 @@ function renderChanges() {
     const d = el('details', { className: 'file', open: !!before?.open },
       el('summary', {}, el('input', { type: 'checkbox', className: 'pick', checked: !left.has(c.path), ariaLabel: 'Incluir no commit: ' + c.path, onchange: e => { e.target.checked ? left.delete(c.path) : left.add(c.path); renderCommit() } }),
         el('span', { textContent: name }),
-        ...(c.status === 'new' ? [el('span', { className: 'add', textContent: 'novo' })] : c.status === 'deleted' ? [el('span', { className: 'del', textContent: 'removido' })] : []),
+        ...changeKind(c),
         ...counts(c.added, c.removed),
         el('button', { type: 'button', className: 'quiet', textContent: 'Descartar', ariaLabel: 'Descartar: ' + c.path, onclick: e => { e.preventDefault(); askDiscard(c) } })), pre)
     d.dataset.path = c.path; d.dataset.key = key
     d.ontoggle = () => { if (d.open && !pre.childNodes.length) load() }
     return d
   })])
-  sync($('doc'), [checkBox, pushBox, ...(nodes.length ? [pickAll, ...nodes] : [el('p', { textContent: 'Tudo commitado.' })])])
-  renderCommit(); renderPush()
+  sync($('doc'), [gitTabs, checkBox, pushBox, ...(nodes.length ? [pickAll, ...nodes] : [el('p', { textContent: 'Tudo commitado.' })])])
+  renderCommit(); renderPush(); renderGitTabs()
   $('doc').scrollTop = top
 }
 
-function diffLines(lines) {
+function diffLines(lines, comments = true) {
   if (!lines.length) return [el('span', { textContent: 'Sem texto para comparar (arquivo binário, vazio ou já commitado).' })]
   return lines.map(l => {
     const s = el('span', { className: l.kind }, ...l.parts.map(p => p.class ? el('i', { className: p.class, textContent: p.text }) : p.text))
     if (!l.line) return s
     s.dataset.line = l.line; s.dataset.code = l.parts.map(p => p.text).join('')
     // The number is drawn by the style sheet, so it is neither searched nor copied with the code.
-    const b = el('button', { type: 'button', className: 'ln', tabIndex: -1, title: 'Comentar esta linha', ariaLabel: `Comentar a linha ${l.line}` })
+    const b = comments ? el('button', { type: 'button', className: 'ln', tabIndex: -1, title: 'Comentar esta linha', ariaLabel: `Comentar a linha ${l.line}` }) : el('span', { className: 'ln' })
     b.dataset.n = l.line
     s.prepend(b)
     return s
   })
+}
+
+// --- The history: the tree of commits, and what each one changed
+const HISTORY = ':history', COMMIT = ':commit', PAGE = 100, inGit = () => doc === CHANGES || doc === HISTORY || doc === COMMIT
+const gitTabs = $('gittabs'), historyBox = $('historybox'), historyList = $('historylist'), commitView = $('commitview')
+let past = null, asking = { path: '', text: '', limit: PAGE } // the commits on screen, and what was asked for
+let seen = null // the commit that is open
+let historyTop = 0, historyCall = 0
+const everyBranch = () => localStorage.getItem('history') !== 'here'
+function renderGitTabs() {
+  const [now, before] = gitTabs.children
+  now.textContent = changes.length ? `Mudanças (${changes.length})` : 'Mudanças'
+  for (const [b, on] of [[now, doc === CHANGES], [before, doc !== CHANGES]]) on ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')
+}
+gitTabs.children[0].onclick = openChanges
+gitTabs.children[1].onclick = () => openHistory()
+
+// path: only the commits of this file. Empty takes that away; without it, stays as it was.
+function openHistory(path) {
+  closeMenu()
+  const back = doc === COMMIT && path === undefined
+  leaveFile(); stow()
+  if (path !== undefined && path !== asking.path) { asking = { ...asking, path, limit: PAGE }; past = null }
+  doc = HISTORY; $('bottom').hidden = true
+  $('doc').replaceChildren(gitTabs, historyBox)
+  renderGitTabs(); drawHistory(); render(); renderDocs()
+  $('doc').scrollTop = back ? historyTop : 0
+  if (back && seen) historyList.querySelector(`[data-hash="${seen.hash}"]`)?.focus({ preventScroll: true })
+  loadHistory().catch(fail)
+}
+async function loadHistory() {
+  const dir = projectDir, call = ++historyCall
+  const found = await api.History(dir, { ...asking, all: everyBranch() })
+  if (call !== historyCall || dir !== projectDir) return
+  if (JSON.stringify(found) === JSON.stringify(past)) return // rebuilding would drop keyboard focus
+  past = found
+  if (doc === HISTORY) drawHistory()
+}
+function askHistory(change) {
+  asking = { ...asking, ...change }
+  $('historystatus').textContent = 'Buscando…'
+  loadHistory().then(drawHistory, fail)
+}
+
+// graph gives each commit a column. A line goes down from it to each parent, in the column where the parent is expected.
+function graph(commits) {
+  const lanes = [] // the hash each column waits for
+  const free = () => { const i = lanes.indexOf(null); return i < 0 ? lanes.length : i }
+  return commits.map(c => {
+    const top = [...lanes]
+    let at = lanes.indexOf(c.hash)
+    if (at < 0) at = free()
+    for (let i = 0; i < lanes.length; i++) if (lanes[i] === c.hash) lanes[i] = null
+    const through = lanes.map((h, i) => h ? i : -1).filter(i => i >= 0)
+    const down = c.parents.map((p, n) => {
+      // The first parent stays in the column, so the branch is a straight line. The others join where they can.
+      let to = n ? lanes.indexOf(p) : at
+      if (to < 0) to = free()
+      lanes[to] = p
+      return to
+    })
+    while (lanes.length && !lanes.at(-1)) lanes.pop()
+    return { at, up: top.map((h, i) => h === c.hash ? i : -1).filter(i => i >= 0), through, down }
+  })
+}
+const LANES = 10, GAP = 14, ROW = 48 // more columns than these are cut
+function drawLane(row, width) {
+  const svg = (tag, props) => { const x = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in props) x.setAttribute(k, props[k]); return x }
+  const box = svg('svg', { width, height: ROW, 'aria-hidden': 'true' }), x = i => 8 + i * GAP, mid = ROW / 2
+  const line = (from, y1, to, y2, lane) => box.append(svg('path', { class: 'lane' + lane % 6, d: from === to ? `M${x(from)} ${y1}V${y2}` : `M${x(from)} ${y1}C${x(from)} ${(y1 + y2) / 2} ${x(to)} ${(y1 + y2) / 2} ${x(to)} ${y2}` }))
+  for (const i of row.through) line(i, 0, i, ROW, i)
+  for (const i of row.up) line(i, 0, row.at, mid, i)
+  for (const i of row.down) line(row.at, mid, i, ROW, i)
+  box.append(svg('circle', { class: 'lane' + row.at % 6, cx: x(row.at), cy: mid, r: 4 }))
+  return box
+}
+const exactly = ms => new Date(ms).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+const refsOf = c => c.refs.map(r => el('span', { className: 'ref ' + r.kind, textContent: r.name, title: { head: 'Você está aqui', branch: 'Branch', remote: 'Branch no remoto', tag: 'Versão (tag)' }[r.kind] }))
+function drawHistory() {
+  const list = past?.commits || [], some = asking.text || asking.path
+  // With commits missing between them there are no lines to draw.
+  const rows = some ? list.map(() => ({ at: 0, up: [], through: [], down: [] })) : graph(list)
+  const width = 16 + GAP * (Math.min(LANES, Math.max(1, ...rows.map(r => Math.max(r.at, ...r.up, ...r.through, ...r.down) + 1))) - 1)
+  const focused = document.activeElement?.dataset?.hash
+  $('historyall').value = everyBranch() ? 'all' : 'here'
+  $('historyall').disabled = !!asking.path
+  $('historyfile').hidden = !asking.path
+  $('historyfile').firstChild.textContent = `Só ${asking.path} `
+  historyList.replaceChildren(...list.map((c, i) => {
+    const b = el('button', { type: 'button', onclick: () => openCommit(c.hash) }, drawLane(rows[i], width),
+      el('span', {}, el('span', { className: 'subject' }, ...refsOf(c), el('b', { textContent: c.subject || '(sem mensagem)', title: c.subject })),
+        el('small', { textContent: [c.author, ago(c.at), c.hash.slice(0, 7), c.unsent && 'não enviado'].filter(Boolean).join(' · '), title: exactly(c.at) })))
+    b.dataset.hash = c.hash
+    return el('li', {}, b)
+  }))
+  if (focused) historyList.querySelector(`[data-hash="${focused}"]`)?.focus({ preventScroll: true })
+  $('historymore').hidden = !past?.more
+  $('historystatus').textContent = !past ? 'Lendo o histórico…' : list.length ? '' : some ? 'Nenhum commit encontrado.' : 'Ainda não há commits.'
+}
+$('historyall').onchange = e => { localStorage.setItem('history', e.target.value); askHistory({ limit: PAGE }) }
+$('historymore').onclick = () => askHistory({ limit: asking.limit + PAGE })
+$('historyfile').lastChild.onclick = () => { askHistory({ path: '', limit: PAGE }); $('historytext').focus() }
+let historyTimer = 0
+$('historytext').oninput = () => { clearTimeout(historyTimer); historyTimer = setTimeout(() => askHistory({ text: $('historytext').value.trim(), limit: PAGE }), 300) }
+
+async function openCommit(hash) {
+  if (doc === HISTORY) historyTop = $('doc').scrollTop
+  const call = leaveFile(), dir = projectDir
+  try {
+    const c = await api.ShowCommit(dir, hash)
+    if (call !== fileCall || dir !== projectDir) return
+    stow()
+    seen = c; doc = COMMIT; $('bottom').hidden = true
+    const sum = k => c.files.reduce((n, f) => n + f[k], 0), most = 300
+    commitView.replaceChildren(
+      el('button', { type: 'button', className: 'quiet', textContent: '← Histórico', title: 'Voltar ao histórico (Esc)', onclick: () => openHistory() }),
+      el('h2', { textContent: c.subject || '(sem mensagem)' }),
+      ...(c.message ? [el('p', { className: 'message', textContent: c.message })] : []),
+      el('p', { className: 'about' }, ...refsOf(c), `${c.author} · ${exactly(c.at)} · `, el('code', { textContent: c.hash.slice(0, 10), title: c.hash }), c.unsent ? ' · não enviado' : '', c.parents.length > 1 ? ' · merge, comparado com a branch que recebeu' : ''),
+      el('p', { className: 'about' }, `${c.files.length} ${c.files.length === 1 ? 'arquivo' : 'arquivos'} `, ...counts(sum('added'), sum('removed'))),
+      ...c.files.slice(0, most).map(f => commitFile(dir, c, f)),
+      ...(c.files.length > most ? [el('p', { className: 'about', textContent: `e mais ${c.files.length - most} arquivos` })] : []))
+    $('doc').replaceChildren(gitTabs, commitView)
+    renderGitTabs(); render(); renderDocs()
+    $('doc').scrollTop = 0
+    commitView.firstChild.focus()
+  } catch (e) { fail(e); fileFault = sendError }
+}
+function commitFile(dir, c, f) {
+  const pre = el('pre', { tabIndex: 0, ariaLabel: 'O que o commit mudou em ' + f.path })
+  const d = el('details', { className: 'file', open: c.files.length === 1 }, el('summary', {}, el('span', { textContent: f.path }), ...changeKind(f), ...counts(f.added, f.removed),
+    ...(files.includes(f.path) ? [el('button', { type: 'button', className: 'quiet', textContent: 'Abrir', title: 'Abre o arquivo como está agora', ariaLabel: 'Abrir: ' + f.path, onclick: e => { e.preventDefault(); openPath(f.path) } })] : [])), pre)
+  d.dataset.path = f.path
+  d.ontoggle = () => {
+    if (!d.open || pre.childNodes.length) return
+    api.CommitDiff(dir, c.hash, f.path).then(lines => pre.replaceChildren(...diffLines(lines, false)), e => pre.replaceChildren(el('span', { textContent: String(e) })))
+  }
+  return d
 }
 
 // --- Comments on the lines of a diff, sent to the PM together. They stay with the project until sent.
@@ -1638,7 +1780,7 @@ const checkBox = $('check'), [checkText, checkRun, checkFix, checkEdit, checkFor
 let check = {}, checkEditing = false
 function showChangesButton() {
   const sum = k => changes.reduce((n, c) => n + c[k], 0), { ahead = 0, behind = 0, head } = remoteWork
-  $('changes').hidden = !head && !changes.length && doc !== CHANGES && !['running', 'failed'].includes(check.status)
+  $('changes').hidden = !head && !changes.length && !inGit() && !['running', 'failed'].includes(check.status)
   $('changes').lastElementChild.replaceChildren(...(changes.length ? [`${changes.length} ${changes.length === 1 ? 'arquivo' : 'arquivos'} `, ...counts(sum('added'), sum('removed')), ...(behind ? [el('span', { textContent: ` ↓${behind}`, title: `${behind} para receber`, ariaLabel: `, ${behind} para receber` })] : [])]
     : [[ahead && `${ahead} para enviar`, behind && `${behind} para receber`].filter(Boolean).join(' · ') || 'em dia']))
 }
@@ -1753,6 +1895,7 @@ async function refreshBranch() {
   if (dir !== projectDir) return
   remoteWork = b; if (list) branchNames = list
   showChangesButton(); renderPush(); renderBranches(); markCommitted()
+  if (doc === HISTORY) loadHistory().catch(() => {})
 }
 function renderPush() {
   const { name, remote, ahead, behind, commits, incoming, request } = remoteWork, both = ahead > 0 && behind > 0
@@ -1899,7 +2042,7 @@ $('changes').onclick = openChanges
 setInterval(() => refreshChanges().catch(() => {}), 5000)
 
 function renderDocs() {
-  doc === CHANGES ? $('changes').setAttribute('aria-current', 'true') : $('changes').removeAttribute('aria-current')
+  inGit() ? $('changes').setAttribute('aria-current', 'true') : $('changes').removeAttribute('aria-current')
   $('docs').hidden = !docs.length
   placeFiles()
   markTree()
@@ -1965,7 +2108,7 @@ $('bigclose').onclick = () => { bigDismissed.add(sid); render() }
 $('back').onclick = () => open('')
 $('askdoc').onclick = () => {
   const [from, to] = edited?.box.lines() || []
-  const about = `Sobre o ${isFile() ? 'arquivo' : 'documento'} ${doc}${from ? from === to ? `, linha ${from}` : `, linhas ${from} a ${to}` : ''}: `
+  const about = doc === COMMIT ? `Sobre o commit ${seen.hash.slice(0, 10)} (${seen.subject}): ` : `Sobre o ${isFile() ? 'arquivo' : 'documento'} ${doc}${from ? from === to ? `, linha ${from}` : `, linhas ${from} a ${to}` : ''}: `
   open('')
   $('text').value = [$('text').value.trim(), about].filter(Boolean).join('\n\n')
   render(); $('text').focus()
@@ -2005,6 +2148,7 @@ document.onkeydown = e => {
   if (mod(e) && e.key === 'k' && projectDir) { e.preventDefault(); return openPalette() }
   if (mod(e) && e.key === 'i' && projectDir) { e.preventDefault(); return openInbox() }
   if (mod(e) && e.key === ',') { e.preventDefault(); return openSettings().catch(fail) }
+  if (e.key === 'Escape' && doc === COMMIT) return openHistory()
   if (e.key === 'Escape' && (agent || doc)) open('')
   if (!mod(e) || !sid) return
   if (e.key === 'n') { e.preventDefault(); newSession() }
@@ -2029,7 +2173,8 @@ function openPalette() {
       { kind: 'Tela', name: 'Pendências', go: openInbox },
       { kind: 'Tela', name: 'Prompts salvos', go: openPrompts },
       ...promptsHere().map(p => ({ kind: 'Prompt', name: '/' + p.name, go: () => usePrompt(p) })),
-      { kind: 'Tela', name: 'Mudanças: commit, branch, pull, push e verificação', go: openChanges },
+      { kind: 'Tela', name: 'Git: mudanças, commit, pull, push e verificação', go: openChanges },
+      { kind: 'Tela', name: 'Git: histórico de commits', go: () => openHistory() },
       { kind: 'Tela', name: 'Buscar nas conversas', go: () => openSearch() },
       { kind: 'Tela', name: 'Buscar nos arquivos', go: () => openGrep() },
       ...docs.map(d => ({ kind: 'Documento', name: d.path, go: () => openPath(d.path) })),

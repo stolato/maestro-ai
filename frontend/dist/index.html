@@ -27,7 +27,7 @@
       <nav id="finishedlist" aria-label="Agentes terminados"></nav>
     </details>
   </div>
-  <button id="changes" title="Commit, branch, pull e push" hidden><b>Mudanças</b> <span></span></button>
+  <button id="changes" title="Commit, branch, pull e push" hidden><b>Git</b> <span></span></button>
   <details id="docs" open hidden>
     <summary>Documentos</summary>
     <nav id="doclist" aria-label="Documentos"></nav>
@@ -132,6 +132,15 @@
 </dialog>
 <!-- Moved into the page of changes, above the files -->
 <div hidden>
+  <nav id="gittabs" aria-label="Git"><button type="button">Mudanças</button><button type="button">Histórico</button></nav>
+  <section id="historybox" aria-label="Histórico de commits">
+    <div class="row"><input id="historytext" type="text" aria-label="Buscar commits" placeholder="Buscar por mensagem, autor ou código" autocomplete="off" spellcheck="false"><select id="historyall" aria-label="Quais branches"><option value="all">Todas as branches</option><option value="here">Só esta branch</option></select></div>
+    <p id="historyfile" hidden><span></span><button type="button" class="quiet" aria-label="Mostrar todos os arquivos">✕</button></p>
+    <p id="historystatus" class="hint" role="status"></p>
+    <ol id="historylist"></ol>
+    <button id="historymore" type="button" hidden>Carregar mais</button>
+  </section>
+  <section id="commitview" aria-label="Commit"></section>
   <section id="check" aria-label="Verificação">
     <div class="row"><span id="checktext" role="status"></span><button id="checkfix" type="button" aria-describedby="blocked" class="primary"></button><button id="checkrun" type="button"></button><button id="checkedit" type="button" class="quiet"></button></div>
     <form id="checkform" hidden>

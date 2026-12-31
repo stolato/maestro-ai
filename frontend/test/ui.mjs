@@ -111,7 +111,7 @@ const SIZES = [[320, 640], [390, 800], [480, 700], [598, 1392], [719, 700], [720
 const BUSY = { busy: true }
 const SCREENS = {
   chat: [{}], busy: [BUSY], request: [{ request: 'question' }], permission: [{ request: 'tool' }], welcome: [{ welcome: true }],
-  changes: [BUSY, 'openChanges()'], branch: [BUSY, `(openChanges(), $('branchhere').click())`], document: [{}, `openDoc('README.md')`], file: [{}, `openFile('main.go')`], tree: [{}, `openFile('main.go').then(() => { $('tree').open = true; openTreeMenu('main.go', 9999, 9999) })`], grep: [{}, `openGrep('x')`], sessions: [{}, `(document.body.classList.add('menu'), $('sessionmenu').showPopover())`], tabs: [{}, `openFile('main.go').then(() => openFile('src/um_nome_de_arquivo_bem_comprido_mesmo_para_caber.ts')).then(() => openFile('a.ts'))`], newfile: [{}, `askNew('src/', false)`], find: [{}, 'openFind()'],
+  changes: [BUSY, 'openChanges()'], history: [{}, 'openHistory()'], commit: [{}, `openCommit('a').then(() => { $('commitview').querySelector('details').open = true })`], branch: [BUSY, `(openChanges(), $('branchhere').click())`], document: [{}, `openDoc('README.md')`], file: [{}, `openFile('main.go')`], tree: [{}, `openFile('main.go').then(() => { $('tree').open = true; openTreeMenu('main.go', 9999, 9999) })`], grep: [{}, `openGrep('x')`], sessions: [{}, `(document.body.classList.add('menu'), $('sessionmenu').showPopover())`], tabs: [{}, `openFile('main.go').then(() => openFile('src/um_nome_de_arquivo_bem_comprido_mesmo_para_caber.ts')).then(() => openFile('a.ts'))`], newfile: [{}, `askNew('src/', false)`], find: [{}, 'openFind()'],
   settings: [BUSY, 'openSettings()'], looks: [{}, `openSettings().then(() => showPane('looks'))`], team: [BUSY, `openSettings().then(() => showPane('team'))`], auto: [{}, `openSettings().then(() => showPane('auto'))`], inbox: [{}, 'openInbox()'], prompts: [{}, 'openPrompts()'], palette: [{}, 'openPalette()'],
   mac: [{ ...BUSY, mac: true }], right: [{ storage: { fileside: 'right' } }],
 }
@@ -450,7 +450,7 @@ const ACTIONS = {
     await page.until(`edited?.formatter && !$('editmore').hidden`); await page.type('x'); await page.click('#editsave'); await page.until(`!edited.dirty && !edited.saving`)
     same('off', (await page.calls('SaveFile')).at(-1)[3], 'xabc\n')
     await page.click('#editmore'); await page.shot('editmore')
-    same('off or on', await page.run(`[...$('treemenu').children].map(b => b.ariaPressed)`), ['false', 'false'])
+    same('off or on', await page.run(`[...$('treemenu').children].map(b => b.ariaPressed)`), [null, 'false', 'false'])
     await page.click('#treemenu button:last-child'); await page.run(`edited.box.focus()`); await page.type('y'); await page.click('#editsave'); await page.until(`!edited.dirty && !edited.saving`)
     same('on', (await page.calls('SaveFile')).at(-1)[3], 'XYABC\n')
     await page.run(() => { window.reply.Format = () => { throw 'Prettier: erro' }; edited.box.focus() }); await page.type('z'); await page.click('#editsave'); await page.until(`!edited.dirty && !edited.saving`)
@@ -503,6 +503,29 @@ const ACTIONS = {
     const page = await open()
     await page.run(() => { openChanges(); state = { ...state, owner: 'outside' }; render() })
     same('said', await page.run(`[$('blocked').hidden, $('blocked').offsetHeight > 0, checkFix.disabled]`), [false, true, true])
+    await page.close()
+  },
+  async 'the history is a tree of commits'() {
+    const page = await open()
+    await page.click('#changes'); await page.click('#gittabs button:last-child'); await page.until(`$('historylist').children.length === 4`)
+    same('columns', await page.run(`graph(past.commits).map(r => [r.at, r.up, r.through, r.down])`), [[0, [], [], [0, 1]], [1, [1], [0], [1]], [0, [0], [1], [0]], [0, [0, 1], [], [0]]])
+    await page.shot('history')
+    await page.click('#historymore'); await page.until(`window.calls.some(c => c[0] === 'History' && c[2].limit === 200)`)
+    await page.run(`$('historytext').focus()`); await page.type('lado'); await page.until(`window.calls.some(c => c[0] === 'History' && c[2].text === 'lado' && c[2].limit === 100)`)
+    same('no lines in a search', await page.run(`$('historylist').querySelectorAll('path').length`), 0)
+    await page.click('#historylist button'); await page.until(`doc === COMMIT`)
+    same('files', await page.run(`[...$('commitview').querySelectorAll('.file')].map(d => d.dataset.path)`), ['main.go', 'pasta/um_nome_de_arquivo_bem_comprido_mesmo.go'])
+    await page.click('#commitview summary'); await page.until(`$('commitview').querySelector('.add > .ln')`)
+    same('no comments here', await page.run(`$('commitview').querySelectorAll('button.ln').length`), 0)
+    await page.shot('commit')
+    await page.key('Escape'); await page.until(`doc === HISTORY`)
+    same('back to the same', await page.run(`[document.activeElement.dataset.hash?.[0], $('historytext').value]`), ['a', 'lado'])
+    await page.run(`openCommit('a')`); await page.until(`doc === COMMIT`); await page.click('#askdoc')
+    same('asked', await page.run(`$('text').value.startsWith('Sobre o commit aaaaaaaaaa (Junta')`), true)
+    await page.run(`openFile('main.go')`); await page.until(`edited && !$('editmore').hidden`); await page.click('#editmore'); await page.click('#treemenu button')
+    await page.until(`doc === HISTORY && window.calls.some(c => c[0] === 'History' && c[2].path === 'main.go')`)
+    same('of the file', await page.run(`$('historyfile').textContent.includes('Só main.go')`), true)
+    await page.click('#historyfile button'); await page.until(`window.calls.findLast(c => c[0] === 'History')[2].path === '' && $('historyfile').hidden`)
     await page.close()
   },
   async 'the limit and the queue are one notice'() {
