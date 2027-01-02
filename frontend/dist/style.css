@@ -200,8 +200,8 @@ dialog footer { display: flex; align-items: center; justify-content: space-betwe
 .choice span, #settingspanes :is(#models, #pmmodel) label span { flex: 1 1 130px; min-width: 0; overflow-wrap: anywhere; }
 #settingspanes select { flex: 0 1 190px; min-width: 0; }
 #settingspanes label small { color: var(--muted); }
-#setcheck .row { margin-top: 6px; }
-#setcheckcommand { flex: 1; min-width: 0; font-family: ui-monospace, monospace; font-size: 13px; }
+#setcheck .row, #setprepare .row { margin-top: 6px; }
+#setcheckcommand, #setpreparecommand { flex: 1; min-width: 0; font-family: ui-monospace, monospace; font-size: 13px; }
 #setchecksaved:empty { display: none; }
 #settingserror { margin-bottom: 12px; color: var(--bad); overflow-wrap: anywhere; }
 #propose { margin-top: 10px; }

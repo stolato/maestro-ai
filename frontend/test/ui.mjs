@@ -864,4 +864,5 @@ await Promise.race([new Promise(ok => { browser.once('exit', ok); send('Browser.
 browser.kill('SIGKILL'); server.close()
 rmSync(profile, { recursive: true, force: true, maxRetries: 5 })
 console.log(failed.length ? 'FAILED\n' + failed.join('\n') : 'ok', `\n${tests} tests, ${failed.length} failures`)
+if (process.env.GITHUB_ACTIONS) for (const f of failed) console.log('::error::' + f.replaceAll('%', '%25').replaceAll('\n', '%0A')) // shown in the page of the run, without opening the log
 process.exit(failed.length ? 1 : 0)
