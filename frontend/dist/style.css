@@ -99,10 +99,10 @@ nav small { display: block; padding-left: 16px; font-size: 12px; color: var(--mu
   @keyframes spin { to { rotate: 1turn; } }
 }
 
-#changes, #inboxopen { display: flex; justify-content: space-between; gap: 8px; border: 0; border-radius: 6px; background: none; padding: 6px 9px; font-size: 13px; }
-#changes:hover, #inboxopen:hover { background: var(--hover); }
+#changes, #inboxopen, #marketopen { display: flex; justify-content: space-between; gap: 8px; border: 0; border-radius: 6px; background: none; padding: 6px 9px; font-size: 13px; }
+#changes:hover, #inboxopen:hover, #marketopen:hover { background: var(--hover); }
 #changes[aria-current] { background: var(--mine); }
-#changes b, #inboxopen b { font-weight: 600; }
+#changes b, #inboxopen b, #marketopen b { font-weight: 600; }
 #changes span { color: var(--muted); font-size: 12px; }
 .add { color: var(--run); }
 .del { color: var(--bad); }
@@ -424,10 +424,10 @@ button.ln:hover, .ln:focus-visible { background: var(--accent); color: var(--on-
 #commitarea { padding-top: 12px; }
 #commitarea[hidden] { display: none; }
 #commit textarea { flex: 1 1 220px; min-width: 0; padding: 6px 10px; resize: none; field-sizing: content; max-height: 30vh; }
-#gittabs { flex-direction: row; gap: 4px; margin-bottom: 14px; padding: 0; border-bottom: 1px solid var(--line); }
-#gittabs button { padding: 6px 12px; border-radius: 6px 6px 0 0; font-size: 13px; }
-#gittabs button:hover { background: var(--hover); }
-#gittabs button[aria-current] { background: none; box-shadow: inset 0 -2px var(--accent); font-weight: 600; }
+:is(#gittabs, #markettabs) { flex-direction: row; gap: 4px; margin-bottom: 14px; padding: 0; border-bottom: 1px solid var(--line); }
+:is(#gittabs, #markettabs) button { padding: 6px 12px; border-radius: 6px 6px 0 0; font-size: 13px; }
+:is(#gittabs, #markettabs) button:hover { background: var(--hover); }
+:is(#gittabs, #markettabs) button[aria-current] { background: none; box-shadow: inset 0 -2px var(--accent); font-weight: 600; }
 #historytext { flex: 1 1 200px; min-width: 0; }
 #historybox .row { flex-wrap: wrap; }
 #historybox .row select { flex: 0 1 180px; }
@@ -476,6 +476,28 @@ button.ln:hover, .ln:focus-visible { background: var(--accent); color: var(--on-
 #slash b { font-weight: 600; white-space: nowrap; }
 #slash small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; line-height: 1.7; }
 #promptsopen { height: 30px; padding: 0 8px; border-color: transparent; font-size: 13px; color: var(--muted); white-space: nowrap; }
+/* A fixed height: it does not jump while a search is typed. */
+#marketbox { width: min(760px, 94vw); height: min(680px, 90vh); }
+#marketbox[open] { display: flex; flex-direction: column; }
+#marketbox [hidden] { display: none; }
+#marketbox > :not(#marketlist) { flex: none; }
+#marketbox > header { height: auto; padding: 0; border: 0; justify-content: space-between; }
+#markettabs { margin: 8px 0 12px; }
+#marketfilters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+#marketfilters input[type=text] { flex: 1 1 200px; min-width: 0; }
+#marketfilters select { min-width: 0; max-width: 100%; }
+#marketbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; margin-top: 8px; color: var(--muted); font-size: 13px; }
+#marketcount { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#marketbox > .fault { max-height: 20vh; }
+#storeform input { flex: 1; min-width: 0; }
+#storeform label { display: block; margin-bottom: 6px; }
+#marketlist { flex: 1 1 0; min-height: 0; margin: 8px 0 0; padding: 0; overflow-y: auto; list-style: none; border-top: 1px solid var(--line); }
+#marketlist li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 4px 10px 0; border-bottom: 1px solid var(--line); }
+#marketlist div { flex: 1 1 150px; min-width: 0; overflow-wrap: anywhere; }
+#marketlist small { margin-left: 8px; color: var(--muted); }
+#marketlist p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--muted); font-size: 13px; }
+#marketlist .doing { display: flex; align-items: center; gap: 8px; padding: 5px 4px; color: var(--muted); font-size: 13px; }
+#marketpages { margin-top: 12px; font-size: 13px; }
 #promptsbox { width: min(600px, 92vw); }
 #promptsbox header { height: auto; padding: 0; border: 0; justify-content: space-between; }
 #promptlist { max-height: 36vh; margin: 12px 0; padding: 0; overflow-y: auto; list-style: none; }

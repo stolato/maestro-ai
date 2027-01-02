@@ -130,6 +130,12 @@ Read any file and make quick changes without opening an IDE. What git ignores an
 
 In a project without agents, Maestro is a regular chat with Claude. It can analyze the project, say if agents are worth it and propose a team for you to choose.
 
+### Install skills
+
+In **Skills**, on the sidebar, search the catalog of Claude Code, filter by store and install, update or remove. What you install works in all projects. In **Stores** you can add a GitHub repository with other skills.
+
+Skills come inside plugins, which may also bring agents, MCP servers and commands that run on your computer. Maestro shows where the code comes from and asks before installing.
+
 ### Reuse prompts and commands
 
 Save what you often ask in **Prompts**, for all projects or just one. Then type `/` and the name in the message: the text goes into the box and you can change it before sending.

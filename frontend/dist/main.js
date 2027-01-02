@@ -2557,6 +2557,7 @@ function openPalette(justFiles = false) {
       ...sessions.filter(s => s.id !== sid).map(s => ({ kind: 'Conversa', name: s.title, note: PROJECT[s.status], go: () => visit(here, s.id) })),
       { kind: 'Tela', name: tr`Pendências`, icon: 'inbox', go: openInbox },
       { kind: 'Tela', name: tr`Prompts salvos`, icon: 'prompt', go: openPrompts },
+      { kind: 'Tela', name: tr`Skills: catálogo, instalar e atualizar`, icon: 'spark', go: openMarket },
       ...promptsHere().map(p => ({ kind: 'Prompt', name: '/' + p.name, go: () => usePrompt(p) })),
       { kind: 'Tela', name: tr`Git: mudanças, commit, pull, push e verificação`, icon: 'git', go: openChanges },
       { kind: 'Tela', name: tr`Git: histórico de commits`, icon: 'clock', go: () => openHistory() },
@@ -2850,6 +2851,130 @@ $('promptform').onsubmit = async e => {
 $('promptcancel').onclick = () => editPrompt(null)
 $('promptsclose').onclick = () => $('promptsbox').close()
 $('promptsopen').onclick = () => openPrompts().catch(fail)
+
+// --- Skills: the plugins of the stores of Claude Code. One change at a time: they all write the same files.
+const PER_PAGE = 25, STORES = { 'claude-plugins-official': tr`Loja oficial`, 'anthropic-plugin-directory': tr`Diretório aberto` }
+let marketChecked = 0 // when the stores were last asked for new versions
+let market = null, marketTab = 'catalog', marketPage = 0, marketBusy = '' // what is being done now, shown in place of the count
+let marketDoing = {} // the plugin it is done to, by id, and what its row says in place of the buttons
+const storeName = name => STORES[name] || name
+async function openMarket() {
+  closeMenu()
+  drawMarket()
+  $('marketbox').showModal()
+  $('markettext').focus()
+  if (!marketBusy) await changeMarket(market ? '' : tr`Carregando…`, () => {})
+  await checkSometimes()
+}
+async function loadMarket() {
+  market = await api.Market()
+  for (const p of market.plugins) { p.find = plain(p.name + ' ' + p.text); p.skill = p.find.includes('skill') }
+  const chosen = $('marketstore').value, stores = [...new Set(market.plugins.map(p => p.store))]
+  $('marketstore').replaceChildren(el('option', { value: '', textContent: tr`Todas as lojas` }), ...stores.map(s => el('option', { value: s, textContent: storeName(s) })))
+  $('marketstore').value = stores.includes(chosen) ? chosen : ''
+}
+// changeMarket does something and reads the list again, also after a failure: part of it may be done. go may return what to say.
+async function changeMarket(text, go, doing = {}) {
+  marketBusy = text || ' '; marketDoing = doing
+  $('marketfault').hidden = true
+  drawMarket()
+  const faults = []
+  let said = ''
+  try { said = await go() || '' } catch (e) { faults.push(String(e)) }
+  try { await loadMarket() } catch (e) { faults.push(String(e)) }
+  marketBusy = ''; marketDoing = {}
+  commands.clear() // the list of / has the skills
+  drawMarket()
+  if (said) $('marketcount').textContent = said
+  $('marketfault').textContent = faults.join('\n'); $('marketfault').hidden = !faults.length
+  return !faults.length
+}
+// The ones with the words in their name come first.
+function marketFound() {
+  const words = plain($('markettext').value).split(/\s+/).filter(Boolean), store = $('marketstore').value, skill = $('marketskills').checked
+  const list = (market?.plugins || []).filter(p => (marketTab === 'catalog' || p.installed) && (!store || p.store === store) && (!skill || p.skill) && words.every(w => p.find.includes(w)))
+  if (!words.length) return list
+  const named = new Set(list.filter(p => words.every(w => plain(p.name).includes(w))))
+  return [...named, ...list.filter(p => !named.has(p))]
+}
+function drawMarket() {
+  const stores = marketTab === 'stores', found = marketFound(), pages = Math.max(1, Math.ceil(found.length / PER_PAGE))
+  marketPage = Math.min(marketPage, pages - 1)
+  for (const b of $('markettabs').children) b.dataset.tab === marketTab ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')
+  $('marketfilters').hidden = stores; $('storeform').hidden = !stores
+  $('marketupdate').hidden = marketTab !== 'installed'
+  $('marketupdate').textContent = outdated().length ? tr`Atualizar tudo` : tr`Procurar atualizações`
+  $('marketupdate').disabled = $('storeadd').disabled = !!marketBusy
+  $('marketspin').hidden = !marketBusy.trim()
+  $('marketcount').textContent = marketBusy.trim() || (stores || !market ? '' : found.length === 1 ? tr`1 item` : found.length ? tr`${found.length.toLocaleString(dates)} itens` : tr`Nada encontrado`)
+  $('marketpages').hidden = stores || pages === 1
+  $('marketpages').querySelector('span').textContent = tr`Página ${marketPage + 1} de ${pages}`
+  $('marketprev').disabled = !marketPage; $('marketnext').disabled = marketPage === pages - 1
+  $('marketlist').replaceChildren(...(stores ? (market?.stores || []).map(storeRow) : found.slice(marketPage * PER_PAGE, (marketPage + 1) * PER_PAGE).map(pluginRow)))
+}
+const marketButton = (text, name, onclick, className = '') => el('button', { type: 'button', textContent: text, ariaLabel: `${text} ${name}`, disabled: !!marketBusy, className, onclick })
+// Without the latest version there is no way to know: the button stays, and Claude Code compares.
+const isLatest = p => p.latest && p.latest === p.version
+const outdated = () => (market?.plugins || []).filter(p => p.installed && p.latest && !isLatest(p))
+const versionText = p => isLatest(p) ? tr`versão ${p.version}, a mais nova` : p.latest ? tr`versão ${p.version} → ${p.latest}` : tr`versão ${p.version}, a loja não informa a nova`
+async function checkUpdates() {
+  const ok = await changeMarket(tr`Procurando versões novas… Pode levar meio minuto.`, async () => { await api.CheckUpdates() })
+  if (ok) marketChecked = Date.now()
+}
+function pluginRow(p) {
+  const installs = p.installs === 1 ? tr`1 instalação` : p.installs ? tr`${p.installs.toLocaleString(dates)} instalações` : ''
+  return el('li', {}, el('div', {}, el('b', { textContent: p.name }), el('small', { textContent: [storeName(p.store), installs, p.installed && versionText(p)].filter(Boolean).join(' · ') }), el('p', { textContent: p.text, title: p.text })),
+    ...(marketDoing.id === p.id ? [el('span', { className: 'doing' }, el('i', { className: 'spin' }), marketDoing.text)] : p.installed ? [...(isLatest(p) ? [] : [marketButton(tr`Atualizar`, p.name, () => updatePlugins([p]), p.latest ? 'primary' : '')]), marketButton(tr`Remover`, p.name, () => removePlugin(p), 'quiet')] : [marketButton(tr`Instalar`, p.name, () => installPlugin(p))]))
+}
+function storeRow(s) {
+  return el('li', {}, el('div', {}, el('b', { textContent: storeName(s.name) }), el('p', { textContent: s.source, title: s.source })),
+    ...(s.name === 'claude-plugins-official' ? [] : [marketButton(tr`Remover`, s.name, () => removeStore(s), 'quiet')]))
+}
+// The question closes at once: an install may take minutes, and its row tells how it went.
+function installPlugin(p) {
+  const from = p.source || market.stores.find(s => s.name === p.store)?.source || storeName(p.store)
+  askSure(tr`Instalar ${p.name}?`, tr`Instalar`, tr`O código vem de ${from} e vale para todos os projetos. Além de skills, pode trazer agentes, servidores MCP e comandos que rodam sozinhos no seu computador. Instale só o que você confia.`, false,
+    () => { changeMarket(tr`Instalando ${p.name}…`, async () => { await api.InstallPlugin(p.id); return tr`${p.name} instalado. Vale a partir da próxima mensagem com o PM parado.` }, { id: p.id, text: tr`Instalando…` }) })
+}
+function removePlugin(p) {
+  askSure(tr`Remover ${p.name}?`, tr`Remover`, tr`As skills dele deixam de existir em todos os projetos, e os dados que ele guardou são apagados.`, false,
+    () => { changeMarket(tr`Removendo ${p.name}…`, async () => { await api.RemovePlugin(p.id); return tr`${p.name} removido.` }, { id: p.id, text: tr`Removendo…` }) })
+}
+function removeStore(s) {
+  const gone = market.plugins.filter(p => p.installed && p.store === s.name).map(p => p.name)
+  askSure(tr`Remover a loja ${s.name}?`, tr`Remover`, gone.length ? tr`O que veio dela também é desinstalado: ${gone.join(', ')}.` : tr`Nada do que está instalado para todos os projetos veio dela.`, false,
+    () => { changeMarket(tr`Removendo ${s.name}…`, async () => { await api.RemoveStore(s.name); return tr`${s.name} removida.` }) })
+}
+// One that fails does not stop the others.
+function updatePlugins(list) {
+  return changeMarket(tr`Atualizando…`, async () => {
+    const done = [], faults = []
+    for (const [i, p] of list.entries()) {
+      marketDoing = { id: p.id, text: tr`Atualizando…` }
+      marketBusy = list.length > 1 ? tr`Atualizando ${p.name} (${i + 1} de ${list.length})…` : tr`Atualizando ${p.name}…`
+      drawMarket()
+      try { const version = await api.UpdatePlugin(p.id); if (version) done.push(`${p.name} ${version}`) } catch (e) { faults.push(`${p.name}: ${e}`) }
+    }
+    if (faults.length) throw faults.join('\n')
+    return done.length ? tr`Atualizado: ${done.join(', ')}.` : tr`Já está na versão mais nova.`
+  })
+}
+// The lists of the stores may be weeks old. Asking takes some seconds, so only when the installed ones are seen, once an hour.
+const checkSometimes = () => { if (marketTab === 'installed' && !marketBusy && Date.now() - marketChecked > 3600e3) return checkUpdates() }
+const filterMarket = () => { marketPage = 0; drawMarket() }
+const turnMarket = by => { marketPage += by; drawMarket(); $('marketlist').scrollTop = 0; if (document.activeElement === document.body) $('marketlist').focus() }
+$('markettext').oninput = $('marketstore').onchange = $('marketskills').onchange = filterMarket
+$('markettabs').onclick = e => { const tab = e.target.dataset.tab; if (tab) { marketTab = tab; filterMarket(); checkSometimes() } }
+$('marketprev').onclick = () => turnMarket(-1)
+$('marketnext').onclick = () => turnMarket(1)
+$('marketupdate').onclick = () => outdated().length ? updatePlugins(outdated()) : checkUpdates()
+$('storeform').onsubmit = async e => {
+  e.preventDefault()
+  const source = $('storesource').value.trim()
+  if (source && !marketBusy && await changeMarket(tr`Adicionando ${source}…`, async () => { await api.AddStore(source); return tr`${source} adicionada.` })) $('storesource').value = ''
+}
+$('marketclose').onclick = () => $('marketbox').close()
+$('marketopen').onclick = () => openMarket().catch(fail)
 
 // --- ⌘F: the web view has no find of its own
 let hits = [], hit = -1

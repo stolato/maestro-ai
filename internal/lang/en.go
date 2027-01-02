@@ -59,14 +59,19 @@ var english = map[string]string{
 
 	// Conversations
 	"esta conversa está aberta em outro lugar (terminal ou IDE); feche-a lá para continuar por aqui": "this conversation is open somewhere else (terminal or IDE); close it there to go on here",
-	"O processo do Claude terminou.\n":                   "The Claude process ended.\n",
-	"o processo do Claude não está mais rodando":         "the Claude process is no longer running",
-	"Conversa sem título":                                "Untitled conversation",
-	"Agente terminou uma tarefa":                         "An agent finished a task",
-	"Conversa anterior resumida":                         "Earlier conversation summarized",
-	"não consegui listar os comandos do Claude Code: %w": "could not list the commands of Claude Code: %w",
-	"o Claude Code não informou os comandos":             "Claude Code did not give its commands",
-	"%q passa de 20 MB":                                  "%q is over 20 MB",
+	"O processo do Claude terminou.\n":                     "The Claude process ended.\n",
+	"o processo do Claude não está mais rodando":           "the Claude process is no longer running",
+	"Conversa sem título":                                  "Untitled conversation",
+	"Agente terminou uma tarefa":                           "An agent finished a task",
+	"Conversa anterior resumida":                           "Earlier conversation summarized",
+	"não consegui listar os comandos do Claude Code: %w":   "could not list the commands of Claude Code: %w",
+	"não consegui ler o catálogo: %w":                      "could not read the catalog: %w",
+	"o Claude Code demorou demais para responder":          "Claude Code took too long to answer",
+	"plugin inválido":                                      "invalid plugin",
+	"loja inválida":                                        "invalid store",
+	"escreva o repositório da loja, como dono/repositório": "type the repository of the store, like owner/repository",
+	"o Claude Code não informou os comandos":               "Claude Code did not give its commands",
+	"%q passa de 20 MB":                                    "%q is over 20 MB",
 
 	// Branches, commits and history
 	"há alguém trabalhando neste projeto. Espere terminar para não mudar a branch no meio": "someone is working on this project. Wait for the end, so the branch does not change halfway",

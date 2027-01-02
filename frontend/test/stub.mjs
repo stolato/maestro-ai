@@ -29,6 +29,11 @@ export function stub(o) {
     Branch: { name: o.clean ? 'feat/x' : 'feat/um-nome-de-branch-bem-comprido-mesmo', remote: 'origin', head: 'abc', ahead: 2, behind: o.clean ? 0 : 1, commits: ['Muda a', 'Muda b'], there: 'def', incoming: o.clean ? [] : ['Uma mudança de outra pessoa com um assunto comprido'], new: false, request: '' },
     Branches: [{ name: o.clean ? 'feat/x' : 'feat/um-nome-de-branch-bem-comprido-mesmo', remote: '' }, { name: 'main', remote: '' }, { name: 'delas', remote: 'origin' }],
     CheckState: o.clean ? {} : { command: 'go test ./...', status: 'failed', at: now, output: 'FAIL x' }, Prompts: [], Commands: [],
+    Market: { stores: [{ name: 'claude-plugins-official', source: 'anthropics/claude-plugins-official' }, { name: 'outra', source: 'dono/repositorio-de-nome-bem-comprido-mesmo' }], plugins: [
+      { id: 'lazy@outra', name: 'lazy', text: 'Faz só o que precisa', store: 'outra', source: '', installs: 0, installed: true, version: '1.0.0', latest: '2.0.0' },
+      { id: 'novo@outra', name: 'novo', text: 'Já em dia', store: 'outra', source: '', installs: 0, installed: true, version: '3.1.0', latest: '3.1.0' },
+      { id: 'mudo@outra', name: 'mudo', text: 'Sem versão na loja', store: 'outra', source: '', installs: 0, installed: true, version: '0.1.0-60f1a033fb09', latest: '' },
+      ...Array.from({ length: 60 }, (_, i) => ({ id: `p${i}@claude-plugins-official`, name: i ? `p${i}` : 'um-plugin-de-nome-bem-comprido-mesmo-para-caber', text: i === 40 ? 'Skill de revisão do lazy' : 'Uma descrição comprida '.repeat(12), store: 'claude-plugins-official', source: '', installs: 900 - i, installed: false, version: '' }))] },
     Usage: { updated: now, session: { percent: 57, resetsAt: now + 9e6 }, week: { percent: 87, resetsAt: now + 4e8 } },
     ReadDoc: '<h1>Título</h1>' + html, DiffLines: [{ kind: 'add', line: 1, parts: [{ text: 'x := 1 // ' + 'abc '.repeat(40) }] }],
     EditFile: 'URL=a\r\n', History: { more: true, commits: [

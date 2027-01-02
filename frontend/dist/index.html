@@ -31,6 +31,7 @@
     </details>
   </div>
   <button id="changes" title="Commit, branch, pull e push" hidden><b data-icon="git">Git</b> <span></span></button>
+  <button id="marketopen" title="Procurar, instalar e atualizar skills"><b data-icon="spark">Skills</b></button>
   <details id="docs" open hidden>
     <summary data-icon="doc">Documentos</summary>
     <nav id="doclist" aria-label="Documentos"></nav>
@@ -241,6 +242,24 @@
     <p id="promptfault" class="fault" role="alert" hidden></p>
     <div class="row"><button id="promptsave" class="primary">Salvar prompt</button><button id="promptcancel" type="button" class="quiet">Cancelar edição</button></div>
   </form>
+</dialog>
+<dialog id="marketbox" aria-labelledby="markettitle">
+  <header><h2 id="markettitle">Skills</h2><button id="marketclose" type="button" class="quiet" aria-label="Fechar">✕</button></header>
+  <nav id="markettabs" aria-label="Skills"><button type="button" data-tab="catalog">Catálogo</button><button type="button" data-tab="installed">Instaladas</button><button type="button" data-tab="stores">Lojas</button></nav>
+  <div id="marketfilters">
+    <input id="markettext" type="text" aria-label="Buscar skills" placeholder="Buscar por nome ou descrição" autocomplete="off" spellcheck="false">
+    <select id="marketstore" aria-label="Loja"></select>
+    <label class="check"><input type="checkbox" id="marketskills"> Só os que citam skill</label>
+  </div>
+  <div id="marketbar"><i id="marketspin" class="spin" hidden></i><span id="marketcount" role="status"></span><button id="marketupdate" type="button">Atualizar tudo</button></div>
+  <p id="marketfault" class="fault" role="alert" hidden></p>
+  <form id="storeform">
+    <label for="storesource">Adicionar uma loja</label>
+    <div class="row"><input id="storesource" type="text" placeholder="dono/repositório" autocomplete="off" spellcheck="false"><button id="storeadd">Adicionar</button></div>
+    <p class="hint">Um repositório do GitHub ou um endereço. Só adicione lojas em que você confia: o que vem delas roda no seu computador.</p>
+  </form>
+  <ul id="marketlist" tabindex="-1"></ul>
+  <footer id="marketpages"><button id="marketprev" type="button">Anterior</button><span></span><button id="marketnext" type="button">Próxima</button></footer>
 </dialog>
 <div id="sessionmenu" popover role="group" aria-label="Conversas do projeto">
   <input id="sessionfind" type="text" aria-label="Buscar uma conversa pelo título" placeholder="Buscar pelo título" autocomplete="off" spellcheck="false">

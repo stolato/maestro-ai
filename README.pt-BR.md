@@ -128,6 +128,12 @@ Leia qualquer arquivo e faça mudanças rápidas sem abrir uma IDE. O que o git 
 
 Em um projeto sem agentes, o Maestro é um chat comum com o Claude. Ele pode analisar o projeto, dizer se vale a pena ter agentes e propor uma equipe para você escolher.
 
+### Instalar skills
+
+Em **Skills**, na lateral, procure no catálogo do Claude Code, filtre por loja e instale, atualize ou remova. O que você instala vale para todos os projetos. Em **Lojas** dá para adicionar um repositório do GitHub com outras skills.
+
+As skills vêm dentro de plugins, que também podem trazer agentes, servidores MCP e comandos que rodam no seu computador. O Maestro mostra de onde vem o código e pergunta antes de instalar.
+
 ### Reusar prompts e comandos
 
 Salve o que você pede sempre em **Prompts**, para todos os projetos ou só um. Depois digite `/` e o nome na mensagem: o texto entra na caixa e você pode mudar antes de enviar.

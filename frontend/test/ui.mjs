@@ -100,7 +100,7 @@ function measure() {
     const r = e.getBoundingClientRect()
     if (r.width && r.height && getComputedStyle(e).visibility !== 'hidden' && !scrolls(e) && (r.left < -1 || r.right > W + 1)) bad.push(`${e.tagName.toLowerCase()}#${e.id || e.textContent.slice(0, 20)} goes from ${Math.round(r.left)} to ${Math.round(r.right)}`)
   }
-  for (const s of ['#log', '#doc', '#foot', '#side', '#request', '#check', '#commit', '#push', '#settingsbox', '#inboxlist', '#find', 'main > header', '.bar'])
+  for (const s of ['#log', '#doc', '#foot', '#side', '#request', '#check', '#commit', '#push', '#settingsbox', '#inboxlist', '#marketbox', '#marketlist', '#find', 'main > header', '.bar'])
     for (const e of document.querySelectorAll(s)) if (e.clientWidth && e.scrollWidth > e.clientWidth + 1) bad.push(`inside ${s}: ${e.scrollWidth} in ${e.clientWidth}`)
   const send = document.querySelector('#send').getBoundingClientRect()
   if (send.height && send.bottom > H + 1) bad.push(`the send button is at ${Math.round(send.bottom)}`)
@@ -116,7 +116,7 @@ const SCREENS = {
   settings: [BUSY, 'openSettings()'], tasks: [BUSY, `(() => { const p = projectDir; window.reply.Projects = () => [{ dir: p, status: '', sid: 's1', count: 0, parent: '' }, { dir: '/home/x/b', status: '', sid: '', count: 0, parent: '' }, { dir: p + '-tarefas/cupom', status: 'running', sid: '', count: 0, parent: p }, { dir: p + '-tarefas/uma-tarefa-com-nome-bem-comprido-mesmo', status: 'waiting', sid: 's9', count: 1, parent: p }]; return refreshProjects() })()`], taskbar: [{}, `(() => { const p = projectDir; window.reply.Projects = () => [{ dir: '/h/loja', status: '', sid: '', count: 0, parent: '' }, { dir: p, status: '', sid: '', count: 0, parent: '/h/loja' }]; window.reply.JoinState = () => ({ into: 'uma-branch-de-nome-comprido', from: 'main', worked: true, branch: 'x', commits: 3, behind: 1 }); window.reply.JoinTask = () => ['pasta/um_arquivo_de_nome_bem_comprido.go', 'b.go']; window.reply.SuggestMessage = () => 'Aceita cupom'; return refreshProjects().then(refreshJoin) })()`], joined: [{}, `(() => { const p = projectDir; window.reply.Projects = () => [{ dir: '/h/loja', status: '', sid: '', count: 0, parent: '' }, { dir: p, status: '', sid: '', count: 0, parent: '/h/loja' }]; window.reply.JoinState = () => ({ into: 'uma-branch-de-nome-comprido', from: 'main', worked: true, branch: 'x', commits: 3, behind: 1 }); window.reply.JoinTask = () => ['pasta/um_arquivo_de_nome_bem_comprido.go', 'b.go']; window.reply.SuggestMessage = () => 'Aceita cupom'; return refreshProjects().then(refreshJoin).then(openChanges) })()`], finish: [{}, `(() => { const p = projectDir; window.reply.Projects = () => [{ dir: '/h/loja', status: '', sid: '', count: 0, parent: '' }, { dir: p, status: '', sid: '', count: 0, parent: '/h/loja' }]; window.reply.JoinState = () => ({ into: 'uma-branch-de-nome-comprido', from: 'main', worked: true, branch: 'x', commits: 3, behind: 1 }); window.reply.JoinTask = () => ['pasta/um_arquivo_de_nome_bem_comprido.go', 'b.go']; window.reply.SuggestMessage = () => 'Aceita cupom'; return refreshProjects().then(refreshJoin).then(() => joinGo.onclick()).then(() => { finishSure.checked = true; renderFinish(); return $('finishform').onsubmit(new Event('submit')) }) })()`],
   prepare: [{}, `(() => { const p = projectDir; window.reply.Projects = () => [{ dir: '/h/loja', status: '', sid: '', count: 0, parent: '' }, { dir: p, status: '', sid: '', count: 0, parent: '/h/loja' }]; window.reply.PrepareState = () => ({ status: 'failed', command: 'npm install --um-comando-bem-comprido', output: 'npm ERR! ' + 'x'.repeat(200), at: 5 }); return refreshProjects().then(refreshPrepare).then(() => { prepareBox.firstElementChild.open = true }) })()`],
   newtask: [{}, `refreshBranch().then(() => { files.push('.env'); $('newtask').click() })`],
-  setsedit: [{}, `openSettings().then(() => showPane('editor'))`], looks: [{}, `openSettings().then(() => showPane('looks'))`], team: [BUSY, `openSettings().then(() => showPane('team'))`], auto: [{}, `openSettings().then(() => showPane('auto'))`], inbox: [{}, 'openInbox()'], prompts: [{}, 'openPrompts()'], palette: [{}, 'openPalette()'],
+  setsedit: [{}, `openSettings().then(() => showPane('editor'))`], looks: [{}, `openSettings().then(() => showPane('looks'))`], team: [BUSY, `openSettings().then(() => showPane('team'))`], auto: [{}, `openSettings().then(() => showPane('auto'))`], inbox: [{}, 'openInbox()'], prompts: [{}, 'openPrompts()'], market: [{}, 'openMarket()'], installed: [{}, `openMarket().then(() => { $('markettabs').children[1].click() }).then(() => new Promise(r => setTimeout(r, 50)))`], updating: [{}, `openMarket().then(() => { $('markettabs').children[1].click() }).then(() => new Promise(r => setTimeout(r, 50))).then(() => { marketBusy = tr\`Atualizando \${'lazy'}…\`; marketDoing = { id: 'lazy@outra', text: tr\`Atualizando…\` }; drawMarket() })`], stores: [{}, `openMarket().then(() => $('markettabs').lastElementChild.click())`], palette: [{}, 'openPalette()'],
   english: [{ ...BUSY, storage: { lang: 'en' } }, 'openChanges()'], englishsettings: [{ storage: { lang: 'en' } }, 'openSettings()'], englishwelcome: [{ welcome: true, storage: { lang: 'en' } }],
   mac: [{ ...BUSY, mac: true }], right: [{ storage: { fileside: 'right' } }],
 }
@@ -137,6 +137,35 @@ const layout = async ([name, [options, go]]) => {
 // --- Actions: what the page asks of the app
 const ACTIONS = {
   async 'every text has a translation'() { same('missing or with other values', untranslated(), []) },
+  async 'skills are found, installed, updated and removed'() {
+    const page = await open(), names = () => page.run(`[...$('marketlist').querySelectorAll('b')].map(b => b.textContent)`), said = () => page.run(`$('marketcount').textContent`)
+    await page.click('#marketopen'); await page.until(`$('marketlist').children.length === 25`)
+    same('pages', await page.run(`[$('marketcount').textContent, $('marketpages').querySelector('span').textContent, $('marketprev').disabled]`), ['63 itens', 'Página 1 de 3', true])
+    await page.click('#marketnext'); await page.click('#marketnext'); same('the last page', [(await names()).length, await page.run(`$('marketnext').disabled`)], [13, true])
+    await page.run(`$('markettext').value = 'LAZY'; $('markettext').oninput()`); same('by name first, back on the first page', await names(), ['lazy', 'p40'])
+    await page.run(`$('marketskills').click()`); same('only skills', await names(), ['p40'])
+    await page.run(`$('marketskills').click(); $('marketstore').value = 'outra'; $('marketstore').onchange()`); same('one store', await names(), ['lazy'])
+    await page.run(`$('marketstore').value = ''; $('markettext').value = 'p40'; $('markettext').oninput()`)
+    await page.click('#marketlist button'); same('asks first', [await page.calls('InstallPlugin'), await page.run(`$('discardtext').textContent.includes('anthropics/claude-plugins-official')`)], [[], true])
+    await page.click('#discardyes'); await page.until(`!marketBusy && $('marketcount').textContent.startsWith('p40 instalado')`); same('installed', await page.calls('InstallPlugin'), [['p40@claude-plugins-official']])
+    await page.run(`$('markettext').value = ''; window.reply.UpdatePlugin = () => '2.0.0'`)
+    await page.click('#markettabs [data-tab=installed]'); await page.until(`!marketBusy`); same('looks for new versions once', [await names(), (await page.calls('CheckUpdates')).length], [['lazy', 'novo', 'mudo'], 1])
+    same('the versions', await page.run(`[...$('marketlist').children].map(li => [li.querySelector('small').textContent.split(' · ').at(-1), li.querySelectorAll('button').length])`), [['versão 1.0.0 → 2.0.0', 2], ['versão 3.1.0, a mais nova', 1], ['versão 0.1.0-60f1a033fb09, a loja não informa a nova', 2]])
+    await page.run(`window.slow = new Promise(ok => { window.finish = ok }); changeMarket = (go => (text, run, doing) => go(text, async () => { const r = run(); await slow; return r }, doing))(changeMarket)`)
+    await page.click('#marketupdate'); await page.until(`marketDoing.id`)
+    same('its row says so', await page.run(`[...$('marketlist').children].map(li => [li.querySelector('.doing .spin') ? li.querySelector('.doing').textContent : '', li.querySelectorAll('button:enabled').length])`), [['Atualizando…', 0], ['', 0], ['', 0]])
+    same('and the top', await page.run(`[$('marketspin').hidden, $('marketcount').textContent]`), [false, 'Atualizando lazy…'])
+    await page.run('finish()'); await page.until(`!marketBusy`); same('then it stops', await page.run(`[$('marketspin').hidden, document.querySelectorAll('.doing').length]`), [true, 0])
+    same('updated', [await page.calls('UpdatePlugin'), await said()], [[['lazy@outra']], 'Atualizado: lazy 2.0.0.'])
+    await page.run(`market.plugins.find(p => p.name === 'lazy').latest = '1.0.0'; drawMarket()`); same('nothing to update', await page.run(`$('marketupdate').textContent`), 'Procurar atualizações')
+    await page.run(`window.reply.RemovePlugin = () => { throw 'não deu' }`)
+    await page.click('#marketlist .quiet'); await page.click('#discardyes'); await page.until(`!$('marketfault').hidden && !marketBusy`); same('a failure shows', await page.run(`$('marketfault').textContent`), 'não deu')
+    await page.click('#markettabs [data-tab=stores]'); same('the official store stays', await page.run(`$('marketlist').querySelectorAll('button').length`), 1)
+    await page.click('#marketlist button'); same('tells what goes with it', await page.run(`$('discardtext').textContent`), 'O que veio dela também é desinstalado: lazy, novo, mudo.')
+    await page.click('#discardyes'); await page.until(`!marketBusy && $('marketcount').textContent === 'outra removida.'`); same('removed', await page.calls('RemoveStore'), [['outra']])
+    await page.run(`$('storesource').value = ' a/b '`); await page.click('#storeadd'); await page.until(`$('storesource').value === ''`); same('added', await page.calls('AddStore'), [['a/b']])
+    await page.close()
+  },
   async 'the language is chosen in the settings'() {
     const page = await open()
     await page.run(`$('text').value = 'por enviar'; unsent.set('/b', { text: 'de outro', attached: [] }); window.before = true; openSettings()`)
