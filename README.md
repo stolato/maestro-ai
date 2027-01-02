@@ -130,6 +130,8 @@ Read any file and make quick changes without opening an IDE. What git ignores an
 
 In a project without agents, Maestro is a regular chat with Claude. It can analyze the project, say if agents are worth it and propose a team for you to choose.
 
+You can also start from a goal. In **Build a team** (⌘K or Settings), type for example "launch this project": Claude looks for skills in the catalog and proposes the agents. Only what you choose is created and installed, and only in this project.
+
 ### Install skills
 
 In **Skills**, on the sidebar, search the catalog of Claude Code, filter by store and install, update or remove. What you install works in all projects. In **Stores** you can add a GitHub repository with other skills.

@@ -43,7 +43,7 @@ func setLatest(plugins []Plugin, stores []byte) {
 		}
 		if p.Store == openDirectory {
 			if directory == nil {
-				b, _ := os.ReadFile(filepath.Join(claudeDir(), "plugins", "plugin-directory-cache-v2.json"))
+				b, _ := os.ReadFile(directoryFile())
 				directory = directoryVersions(b)
 			}
 			p.Latest = directory[p.Name]
@@ -66,6 +66,10 @@ func setLatest(plugins []Plugin, stores []byte) {
 func claudeDir() string {
 	home, _ := os.UserHomeDir()
 	return cmp.Or(os.Getenv("CLAUDE_CONFIG_DIR"), filepath.Join(home, ".claude"))
+}
+
+func directoryFile() string {
+	return filepath.Join(claudeDir(), "plugins", "plugin-directory-cache-v2.json")
 }
 
 func storeEntries(folder string) map[string]entry {

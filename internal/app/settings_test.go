@@ -95,7 +95,8 @@ esac; done
 }
 
 func TestAgentsChangedAndBoss(t *testing.T) {
-	dir := t.TempDir()
+	dir, config := t.TempDir(), t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", config)
 	start := time.Now().Add(-time.Hour)
 	if agentsChanged(dir, start) || boss(dir) != "Claude" {
 		t.Error("a project without agents is a plain chat")
@@ -113,6 +114,13 @@ func TestAgentsChangedAndBoss(t *testing.T) {
 	if agentsChanged(dir, start) {
 		t.Error("nothing changed since the start")
 	}
+	skills := filepath.Join(config, "plugins", "installed_plugins.json")
+	os.Mkdir(filepath.Dir(skills), 0o700)
+	os.WriteFile(skills, []byte("{}"), 0o600)
+	if !agentsChanged(dir, start) {
+		t.Error("new skills must be noticed")
+	}
+	os.Chtimes(skills, old, old)
 	os.Chtimes(f, time.Now(), time.Now())
 	if !agentsChanged(dir, start) {
 		t.Error("an edited agent must be noticed")

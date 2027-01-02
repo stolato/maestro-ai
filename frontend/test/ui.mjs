@@ -116,7 +116,7 @@ const SCREENS = {
   settings: [BUSY, 'openSettings()'], tasks: [BUSY, `(() => { const p = projectDir; window.reply.Projects = () => [{ dir: p, status: '', sid: 's1', count: 0, parent: '' }, { dir: '/home/x/b', status: '', sid: '', count: 0, parent: '' }, { dir: p + '-tarefas/cupom', status: 'running', sid: '', count: 0, parent: p }, { dir: p + '-tarefas/uma-tarefa-com-nome-bem-comprido-mesmo', status: 'waiting', sid: 's9', count: 1, parent: p }]; return refreshProjects() })()`], taskbar: [{}, `(() => { const p = projectDir; window.reply.Projects = () => [{ dir: '/h/loja', status: '', sid: '', count: 0, parent: '' }, { dir: p, status: '', sid: '', count: 0, parent: '/h/loja' }]; window.reply.JoinState = () => ({ into: 'uma-branch-de-nome-comprido', from: 'main', worked: true, branch: 'x', commits: 3, behind: 1 }); window.reply.JoinTask = () => ['pasta/um_arquivo_de_nome_bem_comprido.go', 'b.go']; window.reply.SuggestMessage = () => 'Aceita cupom'; return refreshProjects().then(refreshJoin) })()`], joined: [{}, `(() => { const p = projectDir; window.reply.Projects = () => [{ dir: '/h/loja', status: '', sid: '', count: 0, parent: '' }, { dir: p, status: '', sid: '', count: 0, parent: '/h/loja' }]; window.reply.JoinState = () => ({ into: 'uma-branch-de-nome-comprido', from: 'main', worked: true, branch: 'x', commits: 3, behind: 1 }); window.reply.JoinTask = () => ['pasta/um_arquivo_de_nome_bem_comprido.go', 'b.go']; window.reply.SuggestMessage = () => 'Aceita cupom'; return refreshProjects().then(refreshJoin).then(openChanges) })()`], finish: [{}, `(() => { const p = projectDir; window.reply.Projects = () => [{ dir: '/h/loja', status: '', sid: '', count: 0, parent: '' }, { dir: p, status: '', sid: '', count: 0, parent: '/h/loja' }]; window.reply.JoinState = () => ({ into: 'uma-branch-de-nome-comprido', from: 'main', worked: true, branch: 'x', commits: 3, behind: 1 }); window.reply.JoinTask = () => ['pasta/um_arquivo_de_nome_bem_comprido.go', 'b.go']; window.reply.SuggestMessage = () => 'Aceita cupom'; return refreshProjects().then(refreshJoin).then(() => joinGo.onclick()).then(() => { finishSure.checked = true; renderFinish(); return $('finishform').onsubmit(new Event('submit')) }) })()`],
   prepare: [{}, `(() => { const p = projectDir; window.reply.Projects = () => [{ dir: '/h/loja', status: '', sid: '', count: 0, parent: '' }, { dir: p, status: '', sid: '', count: 0, parent: '/h/loja' }]; window.reply.PrepareState = () => ({ status: 'failed', command: 'npm install --um-comando-bem-comprido', output: 'npm ERR! ' + 'x'.repeat(200), at: 5 }); return refreshProjects().then(refreshPrepare).then(() => { prepareBox.firstElementChild.open = true }) })()`],
   newtask: [{}, `refreshBranch().then(() => { files.push('.env'); $('newtask').click() })`],
-  setsedit: [{}, `openSettings().then(() => showPane('editor'))`], looks: [{}, `openSettings().then(() => showPane('looks'))`], team: [BUSY, `openSettings().then(() => showPane('team'))`], auto: [{}, `openSettings().then(() => showPane('auto'))`], inbox: [{}, 'openInbox()'], prompts: [{}, 'openPrompts()'], market: [{}, 'openMarket()'], installed: [{}, `openMarket().then(() => { $('markettabs').children[1].click() }).then(() => new Promise(r => setTimeout(r, 50)))`], updating: [{}, `openMarket().then(() => { $('markettabs').children[1].click() }).then(() => new Promise(r => setTimeout(r, 50))).then(() => { marketBusy = tr\`Atualizando \${'lazy'}…\`; marketDoing = { id: 'lazy@outra', text: tr\`Atualizando…\` }; drawMarket() })`], stores: [{}, `openMarket().then(() => $('markettabs').lastElementChild.click())`], palette: [{}, 'openPalette()'],
+  setsedit: [{}, `openSettings().then(() => showPane('editor'))`], looks: [{}, `openSettings().then(() => showPane('looks'))`], team: [BUSY, `openSettings().then(() => showPane('team'))`], auto: [{}, `openSettings().then(() => showPane('auto'))`], inbox: [{}, 'openInbox()'], prompts: [{}, 'openPrompts()'], market: [{}, 'openMarket()'], teambox: [{}, 'askTeam()'], installed: [{}, `openMarket().then(() => { $('markettabs').children[1].click() }).then(() => new Promise(r => setTimeout(r, 50)))`], updating: [{}, `openMarket().then(() => { $('markettabs').children[1].click() }).then(() => new Promise(r => setTimeout(r, 50))).then(() => { jobs.set('lazy@outrauser', { text: 'Atualizando lazy…', row: 'Atualizando…' }); drawMarket() })`], stores: [{}, `openMarket().then(() => $('markettabs').lastElementChild.click())`], palette: [{}, 'openPalette()'],
   english: [{ ...BUSY, storage: { lang: 'en' } }, 'openChanges()'], englishsettings: [{ storage: { lang: 'en' } }, 'openSettings()'], englishwelcome: [{ welcome: true, storage: { lang: 'en' } }],
   mac: [{ ...BUSY, mac: true }], right: [{ storage: { fileside: 'right' } }],
 }
@@ -147,23 +147,48 @@ const ACTIONS = {
     await page.run(`$('marketskills').click(); $('marketstore').value = 'outra'; $('marketstore').onchange()`); same('one store', await names(), ['lazy'])
     await page.run(`$('marketstore').value = ''; $('markettext').value = 'p40'; $('markettext').oninput()`)
     await page.click('#marketlist button'); same('asks first', [await page.calls('InstallPlugin'), await page.run(`$('discardtext').textContent.includes('anthropics/claude-plugins-official')`)], [[], true])
-    await page.click('#discardyes'); await page.until(`!marketBusy && $('marketcount').textContent.startsWith('p40 instalado')`); same('installed', await page.calls('InstallPlugin'), [['p40@claude-plugins-official']])
+    await page.click('#discardyes'); await page.until(`!jobs.size && $('marketcount').textContent.startsWith('p40 instalado')`); same('installed', await page.calls('InstallPlugin'), [['p40@claude-plugins-official']])
     await page.run(`$('markettext').value = ''; window.reply.UpdatePlugin = () => '2.0.0'`)
-    await page.click('#markettabs [data-tab=installed]'); await page.until(`!marketBusy`); same('looks for new versions once', [await names(), (await page.calls('CheckUpdates')).length], [['lazy', 'novo', 'mudo'], 1])
+    await page.click('#markettabs [data-tab=installed]'); await page.until(`!jobs.size`); same('looks for new versions once', [await names(), (await page.calls('CheckUpdates')).length], [['lazy', 'novo', 'mudo'], 1])
     same('the versions', await page.run(`[...$('marketlist').children].map(li => [li.querySelector('small').textContent.split(' · ').at(-1), li.querySelectorAll('button').length])`), [['versão 1.0.0 → 2.0.0', 2], ['versão 3.1.0, a mais nova', 1], ['versão 0.1.0-60f1a033fb09, a loja não informa a nova', 2]])
-    await page.run(`window.slow = new Promise(ok => { window.finish = ok }); changeMarket = (go => (text, run, doing) => go(text, async () => { const r = run(); await slow; return r }, doing))(changeMarket)`)
-    await page.click('#marketupdate'); await page.until(`marketDoing.id`)
-    same('its row says so', await page.run(`[...$('marketlist').children].map(li => [li.querySelector('.doing .spin') ? li.querySelector('.doing').textContent : '', li.querySelectorAll('button:enabled').length])`), [['Atualizando…', 0], ['', 0], ['', 0]])
-    same('and the top', await page.run(`[$('marketspin').hidden, $('marketcount').textContent]`), [false, 'Atualizando lazy…'])
-    await page.run('finish()'); await page.until(`!marketBusy`); same('then it stops', await page.run(`[$('marketspin').hidden, document.querySelectorAll('.doing').length]`), [true, 0])
-    same('updated', [await page.calls('UpdatePlugin'), await said()], [[['lazy@outra']], 'Atualizado: lazy 2.0.0.'])
+    await page.click('#marketupdate'); await page.until(`!jobs.size`); same('updated', [await page.calls('UpdatePlugin'), await said()], [[['lazy@outra', 'user']], 'lazy atualizado para 2.0.0. Vale a partir da próxima mensagem com o PM parado.'])
     await page.run(`market.plugins.find(p => p.name === 'lazy').latest = '1.0.0'; drawMarket()`); same('nothing to update', await page.run(`$('marketupdate').textContent`), 'Procurar atualizações')
     await page.run(`window.reply.RemovePlugin = () => { throw 'não deu' }`)
-    await page.click('#marketlist .quiet'); await page.click('#discardyes'); await page.until(`!$('marketfault').hidden && !marketBusy`); same('a failure shows', await page.run(`$('marketfault').textContent`), 'não deu')
+    await page.click('#marketlist .quiet'); await page.click('#discardyes'); await page.until(`!$('marketfault').hidden && !jobs.size`); same('a failure shows', await page.run(`$('marketfault').textContent`), 'lazy: não deu')
     await page.click('#markettabs [data-tab=stores]'); same('the official store stays', await page.run(`$('marketlist').querySelectorAll('button').length`), 1)
     await page.click('#marketlist button'); same('tells what goes with it', await page.run(`$('discardtext').textContent`), 'O que veio dela também é desinstalado: lazy, novo, mudo.')
-    await page.click('#discardyes'); await page.until(`!marketBusy && $('marketcount').textContent === 'outra removida.'`); same('removed', await page.calls('RemoveStore'), [['outra']])
+    await page.click('#discardyes'); await page.until(`!jobs.size && $('marketcount').textContent === 'outra removida.'`); same('removed', await page.calls('RemoveStore'), [['outra']])
     await page.run(`$('storesource').value = ' a/b '`); await page.click('#storeadd'); await page.until(`$('storesource').value === ''`); same('added', await page.calls('AddStore'), [['a/b']])
+    await page.close()
+  },
+  async 'several skills change at once'() {
+    const page = await open(), rows = () => page.run(`[...$('marketlist').children].slice(0, 3).map(li => li.querySelector('.doing .spin') ? li.querySelector('.doing').textContent : li.querySelectorAll('button:enabled').length)`)
+    const top = () => page.run(`[$('marketspin').hidden, $('marketcount').textContent]`)
+    await page.run(`window.ends = {}; window.held = id => new Promise((ok, no) => { ends[id] = [ok, no] })
+      const change = changeMarket; changeMarket = (key, job, go) => change(key, job, async () => { const text = await go(); if (key !== 'load') await held(key); return text })
+      openMarket()`)
+    await page.until(`!jobs.size && $('marketlist').children.length`)
+    await page.run(`$('markettext').value = 'p1'; $('markettext').oninput()`)
+    await page.click('#marketlist li:nth-child(1) button'); await page.click('#discardyes'); await page.until(`ends['p1@claude-plugins-official']`)
+    same('one', [await rows(), await top()], [['Instalando…', 1, 1], [false, 'Instalando p1…']])
+    await page.click('#marketlist li:nth-child(2) button'); await page.click('#discardyes'); await page.until(`ends['p10@claude-plugins-official']`)
+    same('two', [await rows(), await top()], [['Instalando…', 'Instalando…', 1], [false, '2 em andamento…']])
+    await page.click('#markettabs [data-tab=stores]'); same('no store leaves meanwhile', await page.run(`$('marketlist').querySelector('button').disabled`), true); await page.click('#markettabs [data-tab=catalog]')
+    await page.run(`$('marketlist').children[2].querySelector('button').focus(); ends['p1@claude-plugins-official'][0]()`); await page.until(`jobs.size === 1`)
+    same('the other goes on, and the focus stays', [await rows(), await page.run(`document.activeElement.ariaLabel`)], [[1, 'Instalando…', 1], 'Instalar p11'])
+    await page.run(`ends['p10@claude-plugins-official'][1]('sem rede')`); await page.until(`!jobs.size`)
+    same('both are told', [await top(), await page.run(`$('marketfault').textContent`)], [[true, 'p1 instalado. Vale a partir da próxima mensagem com o PM parado.'], 'p10: sem rede'])
+    await page.close()
+  },
+  async 'a team is built for a goal'() {
+    const page = await open(), sent = async () => (await page.calls('Send')).map(c => c.find(x => typeof x === 'string' && x.length > 200))
+    await page.run(`openPalette()`); same('by name', await page.run(`$('palettelist').textContent.includes('Montar uma equipe')`), true); await page.key('Escape')
+    await page.run('askTeam()'); await page.click('#teamideas button'); same('an example', (await page.run(`$('teamgoal').value`)).startsWith('Fazer o lançamento'), true)
+    await page.run(`$('teamgoal').value = ' Lançar o \${app} '`); await page.click('#teamform .primary'); await page.until(`window.calls.some(c => c[0] === 'Send')`)
+    const [text] = await sent(); same('the goal goes', [text.includes('\n\nLançar o ${app}\n\n'), text.includes('--scope local'), await page.run(`$('teambox').open`)], [true, true, false])
+    await page.until(`$('teamgoal').value === ''`)
+    await page.run(`window.calls.length = 0; askTeam()`); await page.click('#teamform .primary'); await page.until(`window.calls.some(c => c[0] === 'Send')`)
+    same('without one, for the project', (await sent())[0].startsWith('Analise este projeto'), true)
     await page.close()
   },
   async 'the language is chosen in the settings'() {

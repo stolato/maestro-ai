@@ -79,7 +79,7 @@
     <div id="limited" role="status" hidden><span></span><button id="limitedauto">Continuar sozinho</button></div>
     <div id="prepare" hidden><details><summary role="status"></summary><pre></pre></details><button id="prepareask" type="button"></button><button id="preparego" type="button"></button><button id="prepareclose" type="button" class="quiet" aria-label="Dispensar aviso">×</button></div>
     <section id="away" aria-label="Enquanto você estava fora" hidden></section>
-    <div id="invite" hidden><span>Este projeto não tem agentes. Quer que o Claude analise e proponha uma equipe? Nada é criado sem o seu OK.</span><button id="inviteyes">Analisar</button><button id="inviteno" class="quiet">Agora não</button></div>
+    <div id="invite" hidden><span>Este projeto não tem agentes. Quer que o Claude proponha uma equipe? Nada é criado sem o seu OK.</span><button id="inviteyes">Montar equipe…</button><button id="inviteno" class="quiet">Agora não</button></div>
     <div id="big" role="status" hidden><span></span><button id="bignew">Nova conversa</button><button id="bigclose" class="quiet" aria-label="Dispensar aviso">×</button></div>
     <form id="request" class="request" aria-label="Pedido do agente" hidden></form>
     <section id="queue" aria-label="Fila de mensagens" hidden><header><span role="status"></span><button id="queueauto" type="button" hidden>Continuar sozinho</button><button id="queuego" type="button">Continuar</button></header><ol></ol></section>
@@ -243,6 +243,16 @@
     <div class="row"><button id="promptsave" class="primary">Salvar prompt</button><button id="promptcancel" type="button" class="quiet">Cancelar edição</button></div>
   </form>
 </dialog>
+<dialog id="teambox" aria-labelledby="teamtitle">
+  <form id="teamform">
+    <h2 id="teamtitle">Montar uma equipe</h2>
+    <p class="hint">O Claude lê o projeto, procura skills no catálogo e propõe os agentes. Você escolhe antes de qualquer coisa ser criada ou instalada, e vale só para este projeto.</p>
+    <label for="teamgoal">O que você quer fazer?</label>
+    <textarea id="teamgoal" rows="4" placeholder="Quero fazer o lançamento deste projeto. Deixe vazio para uma equipe que cuide do próprio projeto."></textarea>
+    <div id="teamideas" role="group" aria-label="Exemplos"></div>
+    <footer><button id="teamno" type="button">Cancelar</button><button class="primary">Propor equipe</button></footer>
+  </form>
+</dialog>
 <dialog id="marketbox" aria-labelledby="markettitle">
   <header><h2 id="markettitle">Skills</h2><button id="marketclose" type="button" class="quiet" aria-label="Fechar">✕</button></header>
   <nav id="markettabs" aria-label="Skills"><button type="button" data-tab="catalog">Catálogo</button><button type="button" data-tab="installed">Instaladas</button><button type="button" data-tab="stores">Lojas</button></nav>
@@ -323,7 +333,7 @@
       <section id="pane-team" aria-label="Equipe e modelos">
         <div id="models"></div>
         <p class="hint" id="modelshint">Fica gravado em <code>.claude/agents</code>, vale também na IDE e entra na próxima mensagem com o PM parado.</p>
-        <div id="noteam"><p>Este projeto não tem agentes.</p><button type="button" id="propose">Analisar e propor uma equipe de agentes</button></div>
+        <p id="noteam">Este projeto não tem agentes.</p><button type="button" id="propose">Montar uma equipe…</button>
       </section>
       <section id="pane-auto" aria-label="Automação">
         <form id="setcheck">

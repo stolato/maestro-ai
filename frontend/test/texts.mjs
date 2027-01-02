@@ -39,7 +39,7 @@ export function texts() {
   return [...keys].filter(k => /\p{L}/u.test(k.replace(/\{\d+\}/g, '')))
 }
 // The same in both languages.
-const SAME = ['Aa', 'Branch', 'Branches', 'Commit', 'Commits', 'Editor', 'English', 'Git', 'Normal', 'Português', 'Skills', '/ Prompts', '⌘K', '← PM', 'discarded', 'gofmt', '.claude/agents', 'go test ./...', 'npm install']
+const SAME = ['Aa', 'Branch', 'Branches', 'Commit', 'Commits', 'Design', 'Marketing', 'Editor', 'English', 'Git', 'Normal', 'Português', 'Skills', '/ Prompts', '⌘K', '← PM', 'discarded', 'gofmt', '.claude/agents', 'go test ./...', 'npm install']
 // untranslated lists what is wrong in en.js: a text without translation, or one that lost or made up a value.
 export function untranslated() {
   const english = new Function(read('en.js') + '; return ENGLISH')(), values = s => [...new Set(s.match(/\{\d+\}/g))].sort().join()

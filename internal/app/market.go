@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/stolato/maestro-ai/internal/lang"
@@ -27,6 +28,7 @@ type Plugin struct {
 	Source    string `json:"source"` // where its code comes from, empty when it is the store itself
 	Installs  int    `json:"installs"`
 	Installed bool   `json:"installed"`
+	Scope     string `json:"scope"` // of an installed one: user is every project; local and project are only the open one
 	Version   string `json:"version"`
 	Latest    string `json:"latest"` // of an installed one, empty when it could not be found out
 }
@@ -44,14 +46,22 @@ type Market struct {
 
 const officialStore = "claude-plugins-official"
 
+// Claude Code locks the files that changes share, so several run at once. Not too many: each is a program and a download.
+var pluginSlots = make(chan struct{}, 4)
+
 var pluginID = regexp.MustCompile(`^\w[\w.-]*@\w[\w.-]*$`)
 
 // runPlugin runs claude plugin in the home folder, so the project on screen does not change what it answers.
 func runPlugin(args ...string) ([]byte, error) {
+	home, _ := os.UserHomeDir()
+	return runPluginIn(home, args...)
+}
+
+func runPluginIn(dir string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "claude", append([]string{"plugin"}, args...)...)
-	cmd.Dir, _ = os.UserHomeDir()
+	cmd.Dir = dir
 	cmd.WaitDelay = 5 * time.Second // git may outlive claude
 	var fault bytes.Buffer
 	cmd.Stderr = &fault
@@ -88,7 +98,11 @@ func (a *App) Market() (Market, error) {
 	if err != nil {
 		return Market{}, fmt.Errorf(lang.T("não consegui ler o catálogo: %w"), err)
 	}
-	m, err := parseMarket(list, stores)
+	project, err := filepath.EvalSymlinks(a.Project()) // as Claude Code writes it
+	if err != nil {
+		project = a.Project()
+	}
+	m, err := parseMarket(list, stores, project)
 	if err != nil {
 		return m, err
 	}
@@ -98,14 +112,42 @@ func (a *App) Market() (Market, error) {
 
 // CheckUpdates brings the lists of the stores up to date. Nothing is installed.
 func (a *App) CheckUpdates() error {
-	_, err := runPlugin("marketplace", "update")
+	out, err := runPlugin("marketplace", "list", "--json")
+	if err != nil {
+		return err
+	}
+	var stores []Store
+	if err := json.Unmarshal(out, &stores); err != nil {
+		return err
+	}
+	// The open directory is not in the list, but is updated like the others.
+	if _, err := os.Stat(directoryFile()); err == nil && !slices.ContainsFunc(stores, func(s Store) bool { return s.Name == openDirectory }) {
+		stores = append(stores, Store{Name: openDirectory})
+	}
+	faults := make([]error, len(stores))
+	var wait sync.WaitGroup
+	for i, s := range stores {
+		wait.Go(func() {
+			if err := refreshStore(s.Name); err != nil {
+				faults[i] = fmt.Errorf("%s: %w", s.Name, err)
+			}
+		})
+	}
+	wait.Wait()
+	return errors.Join(faults...)
+}
+
+func refreshStore(name string) error {
+	pluginSlots <- struct{}{}
+	defer func() { <-pluginSlots }()
+	_, err := runPlugin("marketplace", "update", name, "--json")
 	return err
 }
 
-func parseMarket(list, stores []byte) (Market, error) {
+func parseMarket(list, stores []byte, project string) (Market, error) {
 	var d struct {
 		Installed []struct {
-			ID, Version, Scope, InstallPath string
+			ID, Version, Scope, InstallPath, ProjectPath string
 		}
 		Available []struct {
 			PluginID, Name, Description, MarketplaceName, Version string
@@ -124,15 +166,20 @@ func parseMarket(list, stores []byte) (Market, error) {
 	for _, x := range s {
 		m.Stores = append(m.Stores, Store{x.Name, cmp.Or(x.Repo, x.URL, x.Path)})
 	}
+	here := map[string]bool{}
 	for _, x := range d.Installed {
 		name, store, _ := strings.Cut(x.ID, "@")
-		// The built-in ones cannot be removed, and the screen only handles what is installed for every project.
-		if store == "builtin" || x.Scope != "user" {
+		// The built-in ones cannot be removed.
+		if store == "builtin" || x.Scope != "user" && (!projectScope(x.Scope) || x.ProjectPath != project) {
 			continue
 		}
-		m.Plugins = append(m.Plugins, Plugin{ID: x.ID, Name: name, Text: pluginText(x.InstallPath), Store: store, Installed: true, Version: x.Version})
+		here[x.ID] = true
+		m.Plugins = append(m.Plugins, Plugin{ID: x.ID, Name: name, Text: pluginText(x.InstallPath), Store: store, Installed: true, Scope: x.Scope, Version: x.Version})
 	}
 	for _, x := range d.Available {
+		if here[x.PluginID] {
+			continue
+		}
 		m.Plugins = append(m.Plugins, Plugin{ID: x.PluginID, Name: x.Name, Text: x.Description, Store: x.MarketplaceName, Source: pluginSource(x.Source), Installs: x.InstallCount, Version: x.Version})
 	}
 	rank := func(p Plugin) int {
@@ -167,47 +214,43 @@ func pluginSource(raw json.RawMessage) string {
 	return cmp.Or(s.URL, s.Repo, s.Package)
 }
 
-// changePlugins runs a command that changes what is installed. An idle PM starts again with it on the next message.
-func (a *App) changePlugins(args ...string) ([]byte, error) {
-	out, err := runPlugin(append(args, "--json")...)
-	if err != nil {
-		return nil, err
+func projectScope(scope string) bool { return scope == "local" || scope == "project" }
+
+// changePlugin runs a command on an installed plugin, where it is installed.
+func (a *App) changePlugin(command, id, scope string) ([]byte, error) {
+	if !pluginID.MatchString(id) || scope != "user" && !projectScope(scope) {
+		return nil, lang.Error("plugin inválido")
 	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	for _, p := range a.procs {
-		p.stale = true
+	pluginSlots <- struct{}{}
+	defer func() { <-pluginSlots }()
+	args := []string{command, id, "--scope", scope, "--json"}
+	if scope == "user" {
+		return runPlugin(args...)
 	}
-	return out, nil
+	return runPluginIn(a.Project(), args...)
 }
 
+// InstallPlugin installs for every project. Without --yes: one that runs a command of its own to install is refused, with the reason.
 func (a *App) InstallPlugin(id string) error {
-	if !pluginID.MatchString(id) {
-		return lang.Error("plugin inválido")
-	}
-	// Without --yes: one that runs a command of its own to install is refused, with the reason.
-	_, err := a.changePlugins("install", id, "--scope", "user")
+	_, err := a.changePlugin("install", id, "user")
 	return err
 }
 
-func (a *App) RemovePlugin(id string) error {
-	if !pluginID.MatchString(id) {
-		return lang.Error("plugin inválido")
-	}
-	_, err := a.changePlugins("uninstall", id, "--scope", "user")
+func (a *App) RemovePlugin(id, scope string) error {
+	_, err := a.changePlugin("uninstall", id, scope)
 	return err
 }
 
 // UpdatePlugin gives the new version, empty when it was already the latest.
-func (a *App) UpdatePlugin(id string) (string, error) {
+func (a *App) UpdatePlugin(id, scope string) (string, error) {
 	if !pluginID.MatchString(id) {
 		return "", lang.Error("plugin inválido")
 	}
 	_, store, _ := strings.Cut(id, "@")
-	if _, err := runPlugin("marketplace", "update", store, "--json"); err != nil {
+	if err := refreshStore(store); err != nil {
 		return "", err
 	}
-	out, err := a.changePlugins("update", id, "--scope", "user")
+	out, err := a.changePlugin("update", id, scope)
 	if err != nil {
 		return "", err
 	}
@@ -238,6 +281,6 @@ func (a *App) RemoveStore(name string) error {
 	if !pluginID.MatchString("x@" + name) {
 		return lang.Error("loja inválida")
 	}
-	_, err := a.changePlugins("marketplace", "remove", name)
+	_, err := runPlugin("marketplace", "remove", name, "--json")
 	return err
 }

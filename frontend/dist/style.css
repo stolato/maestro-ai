@@ -204,7 +204,7 @@ dialog footer { display: flex; align-items: center; justify-content: space-betwe
 #setcheckcommand { flex: 1; min-width: 0; font-family: ui-monospace, monospace; font-size: 13px; }
 #setchecksaved:empty { display: none; }
 #settingserror { margin-bottom: 12px; color: var(--bad); overflow-wrap: anywhere; }
-#noteam button { margin-top: 10px; }
+#propose { margin-top: 10px; }
 #version { color: var(--muted); user-select: text; -webkit-user-select: text; }
 .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
 #log, #doc { zoom: var(--text-zoom, 1); }
@@ -476,6 +476,12 @@ button.ln:hover, .ln:focus-visible { background: var(--accent); color: var(--on-
 #slash b { font-weight: 600; white-space: nowrap; }
 #slash small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; line-height: 1.7; }
 #promptsopen { height: 30px; padding: 0 8px; border-color: transparent; font-size: 13px; color: var(--muted); white-space: nowrap; }
+#teambox { width: min(560px, 92vw); }
+#teambox label { display: block; margin: 14px 0 6px; font-weight: 600; }
+#teambox textarea { display: block; width: 100%; resize: vertical; max-height: 40vh; }
+#teamideas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#teamideas button { padding: 3px 10px; border-radius: 12px; font-size: 13px; }
+#teambox footer { justify-content: flex-end; gap: 8px; }
 /* A fixed height: it does not jump while a search is typed. */
 #marketbox { width: min(760px, 94vw); height: min(680px, 90vh); }
 #marketbox[open] { display: flex; flex-direction: column; }

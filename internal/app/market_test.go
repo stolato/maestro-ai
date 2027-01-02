@@ -15,21 +15,24 @@ func TestParseMarket(t *testing.T) {
 	path, _ := json.Marshal(dir)
 	m, err := parseMarket([]byte(`{"installed":[
 		{"id":"lazy@other","version":"1.0","scope":"user","installPath":`+string(path)+`},
-		{"id":"theirs@other","version":"1.0","scope":"project"},
+		{"id":"theirs@other","version":"1.0","scope":"project","projectPath":"/b"},
+		{"id":"mine@other","version":"1.0","scope":"local","projectPath":"/a"},
 		{"id":"core@builtin","version":"unknown","scope":"user"}],
 	"available":[
+		{"pluginId":"mine@other","name":"mine","marketplaceName":"other"},
 		{"pluginId":"z@open","name":"z","description":"Z","marketplaceName":"open","source":{"source":"url","url":"https://github.com/z/z.git"}},
 		{"pluginId":"a@open","name":"a","marketplaceName":"open","source":{"source":"github","repo":"a/a"}},
 		{"pluginId":"few@claude-plugins-official","name":"few","marketplaceName":"claude-plugins-official","installCount":3,"source":"./few"},
 		{"pluginId":"many@claude-plugins-official","name":"many","marketplaceName":"claude-plugins-official","installCount":9}]}`),
-		[]byte(`[{"name":"other","source":"github","repo":"o/other"}]`))
+		[]byte(`[{"name":"other","source":"github","repo":"o/other"}]`), "/a")
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []Plugin{
 		{ID: "many@claude-plugins-official", Name: "many", Store: officialStore, Installs: 9},
 		{ID: "few@claude-plugins-official", Name: "few", Store: officialStore, Installs: 3},
-		{ID: "lazy@other", Name: "lazy", Text: "Faz menos", Store: "other", Installed: true, Version: "1.0"},
+		{ID: "lazy@other", Name: "lazy", Text: "Faz menos", Store: "other", Installed: true, Scope: "user", Version: "1.0"},
+		{ID: "mine@other", Name: "mine", Store: "other", Installed: true, Scope: "local", Version: "1.0"},
 		{ID: "z@open", Name: "z", Text: "Z", Store: "open", Source: "https://github.com/z/z.git"},
 		{ID: "a@open", Name: "a", Store: "open", Source: "a/a"},
 	}
@@ -69,12 +72,15 @@ func TestPluginAnswers(t *testing.T) {
 func TestPluginNamesAreChecked(t *testing.T) {
 	a := &App{}
 	for _, id := range []string{"", "x", "--yes", "-x@y", "x@-y", "x y@z", "x@y@z"} {
-		if a.InstallPlugin(id) == nil || a.RemovePlugin(id) == nil {
+		if a.InstallPlugin(id) == nil || a.RemovePlugin(id, "user") == nil {
 			t.Errorf("%q accepted", id)
 		}
-		if _, err := a.UpdatePlugin(id); err == nil {
+		if _, err := a.UpdatePlugin(id, "user"); err == nil {
 			t.Errorf("%q accepted", id)
 		}
+	}
+	if a.RemovePlugin("x@y", "--yes") == nil {
+		t.Error("scope accepted")
 	}
 	for _, s := range []string{"", " ", "--scope"} {
 		if a.AddStore(s) == nil || a.RemoveStore(s) == nil {

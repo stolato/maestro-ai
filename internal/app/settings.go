@@ -172,12 +172,12 @@ func boss(project string) string {
 	return "PM"
 }
 
-// agentsChanged tells if agents were created, edited or removed, by anyone, after a moment.
+// agentsChanged tells if agents or skills were created, edited, installed or removed, by anyone, after a moment.
 // Claude Code only reads them when it starts.
 func agentsChanged(project string, since time.Time) bool {
 	dir := filepath.Join(project, ".claude", "agents")
 	files, _ := filepath.Glob(filepath.Join(dir, "*.md"))
-	for _, f := range append(files, dir) {
+	for _, f := range append(files, dir, filepath.Join(claudeDir(), "plugins", "installed_plugins.json")) {
 		if st, err := os.Stat(f); err == nil && st.ModTime().After(since) {
 			return true
 		}

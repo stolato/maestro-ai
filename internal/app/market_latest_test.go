@@ -50,7 +50,7 @@ func TestSetLatest(t *testing.T) {
 	for id := range want {
 		list += `{"id":"` + id + `","scope":"user"},`
 	}
-	m, err := parseMarket([]byte(list[:len(list)-1]+`]}`), []byte(`[]`))
+	m, err := parseMarket([]byte(list[:len(list)-1]+`]}`), []byte(`[]`), "")
 	if err != nil {
 		t.Fatal(err)
 	}
