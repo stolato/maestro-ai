@@ -63,6 +63,12 @@ func install(r release, bundle string) (string, error) {
 	if newID != id || version != r.version() {
 		return "", fmt.Errorf(lang.T("o arquivo baixado não é o Maestro %s"), r.version())
 	}
+	out, _ := run("/usr/bin/codesign", "-dvv", bundle)
+	if team := publisher(out); team != "" {
+		if _, err := run("/usr/bin/codesign", "--verify", "-R=anchor apple generic and certificate leaf[subject.OU] = \""+team+"\"", fresh); err != nil {
+			return "", lang.Error("a versão nova não foi assinada por quem fez este app")
+		}
+	}
 	if err := keepSignature(bundle, fresh); err != nil {
 		return "", err
 	}
@@ -89,6 +95,17 @@ func unpack(dmg, app string) error {
 	defer run("/usr/bin/hdiutil", "detach", mount, "-force")
 	_, err := run("/usr/bin/ditto", filepath.Join(mount, "Maestro.app"), app)
 	return err
+}
+
+var developerID = regexp.MustCompile(`(?m)^Authority=Developer ID Application: .*\(([0-9A-Z]{10})\)$`)
+
+// publisher gives the team that signed an app for other people's Macs, from what codesign tells. From then on only
+// that team can update it. Empty for an app signed just for this Mac, or not signed.
+func publisher(signature string) string {
+	if m := developerID.FindStringSubmatch(signature); m != nil {
+		return m[1]
+	}
+	return ""
 }
 
 var identity = regexp.MustCompile(`\b[0-9A-F]{40}\b`)

@@ -184,6 +184,7 @@ var english = map[string]string{
 	"o arquivo baixado está incompleto ou foi alterado":                        "the downloaded file is incomplete or was changed",
 	"a versão nova não tem um arquivo para este sistema":                       "the new version has no file for this system",
 	"mova o Maestro para a pasta Aplicativos e abra de lá":                     "move Maestro to the Applications folder and open it from there",
+	"a versão nova não foi assinada por quem fez este app":                     "the new version was not signed by who made this app",
 	"%w; o app anterior ficou em %s":                                           "%w; the previous app was left in %s",
 	"sem permissão para alterar %s. Abri a página da versão nova no navegador": "no permission to change %s. The page of the new version was opened in the browser",
 	"a versão nova não abre neste sistema: %w: %s":                             "the new version does not open on this system: %w: %s",

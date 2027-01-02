@@ -28,6 +28,8 @@
         <string>12.0</string>
         <key>NSHighResolutionCapable</key>
         <string>true</string>
+        <key>NSAppleEventsUsageDescription</key>
+        <string>A command run by an agent wants to control another app.</string>
         <key>NSHumanReadableCopyright</key>
         <string>{{.Info.Copyright}}</string>
         {{if .Info.FileAssociations}}

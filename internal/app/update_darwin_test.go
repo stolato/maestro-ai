@@ -93,3 +93,22 @@ func TestInstall(t *testing.T) {
 		t.Error("the DMG is still mounted")
 	}
 }
+
+func TestPublisher(t *testing.T) {
+	for signature, want := range map[string]string{
+		"Identifier=x\nAuthority=Developer ID Application: Ana (Lima) (AB12CD34EF)\nAuthority=Apple Root CA\n": "AB12CD34EF",
+		"Authority=Apple Development: a@b.c (2WH4H44TC2)\nTeamIdentifier=28ZUT94L43\n":                         "",
+		"Signature=adhoc\nTeamIdentifier=not set\n":                                                            "",
+	} {
+		if got := publisher(signature); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+	// The requirement is one codesign understands, and an app without a certificate does not meet it.
+	app := filepath.Join(t.TempDir(), "Maestro.app")
+	fakeApp(t, app, "0.1.0")
+	out, err := exec.Command("codesign", "--verify", `-R=anchor apple generic and certificate leaf[subject.OU] = "AB12CD34EF"`, app).CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "requirement") {
+		t.Errorf("%v: %s", err, out)
+	}
+}
